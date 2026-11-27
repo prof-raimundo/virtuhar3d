@@ -18,12 +18,13 @@
       "id": "cp-m00-1",
       "pergunta": "Por que uma descarga eletrostática imperceptível ao tato humano pode danificar uma CPU ou memória RAM?",
       "opcoes": [
-        "Porque componentes eletrônicos operam com tensões baixas (1 V a 3,3 V) e trilhas microscópicas sensíveis a picos de milhares de volts",
         "Porque a eletricidade estática desmagnetiza o plástico do gabinete",
+        "Porque componentes eletrônicos operam com tensões baixas (1 V a 3,3 V) e trilhas microscópicas sensíveis a picos de milhares de volts",
         "Porque derrete os cabos de energia externos"
       ],
-      "correta": 0,
-      "explicacao": "Uma faísca que mal sentimos já ultrapassa 3.000 V, suficiente para perfurar camadas nanométricas de óxido em chips."
+      "correta": 1,
+      "explicacao": "Uma faísca que mal sentimos já ultrapassa 3.000 V, suficiente para perfurar camadas nanométricas de óxido em chips.",
+      "regras": ["RN-11", "RN-12"]
     }
   ],
   "microaula": {

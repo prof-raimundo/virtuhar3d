@@ -68,8 +68,8 @@
         "saidaVideo": true,
         "conectoresEnergia": ["ATX_24P", "EPS_8P"]
       },
-      "descricao": "Placa-mãe padrão ATX com soquete LGA1151, dois slots DDR4, saída de vídeo integrada e pinos de painel frontal identificados.",
-      "textoAlternativo": "Placa de circuito impresso escura com soquete metálico central, dois slots de memória RAM e conectores de alimentação.",
+      "descricao": "Placa-mãe padrão ATX com soquete LGA1151, dois slots DDR4, saída de vídeo integrada e pinos de painel frontal identificados (PWR_SW e RESET_SW).",
+      "textoAlternativo": "Placa de circuito impresso escura com soquete metálico central, marcação de alinhamento, dois slots de memória RAM DDR4, conectores ATX 24p/EPS 8p e serigrafia PWR_SW e RESET_SW.",
       "licenca": {
         "tipo": "CC-BY",
         "autor": "Acervo Educacional OpenHardware 3D",
@@ -152,7 +152,7 @@
         "funcao": "pasta_termica"
       },
       "descricao": "Composto térmico condutor aplicado em pequena gota no centro do processador antes do cooler.",
-      "textoAlternativo": "Seringa plástica com composto térmico cinza para aplicação sobre o processador.",
+      "textoAlternativo": "Seringa plástica com composto térmico cinza; após a aplicação, exibe gota cinza visível sobre o centro da CPU.",
       "licenca": {
         "tipo": "CC0",
         "autor": "Equipe VIRTUHAR3D (Asset Base)",
@@ -214,7 +214,7 @@
         "conectores": ["ATX_24P", "EPS_8P", "PCIE_6P", "SATA"]
       },
       "descricao": "Fonte de alimentação chaveada ATX de 500 W reais com chave liga/desliga traseira.",
-      "textoAlternativo": "Caixa metálica preta de fonte ATX com grade de ventilação e chave seletora traseira I/O.",
+      "textoAlternativo": "Caixa metálica preta de fonte ATX com grade de ventilação, etiqueta lateral indicando 500W reais e chave seletora traseira I/O.",
       "licenca": {
         "tipo": "CC0",
         "autor": "Equipe VIRTUHAR3D (Asset Base)",
@@ -293,7 +293,7 @@
         "funcao": "esd_protecao"
       },
       "descricao": "Pulseira com resistor de 1 MΩ ligada ao aterramento da bancada para descarregar eletricidade estática com segurança.",
-      "textoAlternativo": "Pulseira azul ajustável com fio espiralado e garra jacaré conectada ao ponto de aterramento.",
+      "textoAlternativo": "Pulseira azul ajustável com fio espiralado e garra jacaré visível conectada ao borne de aterramento quando equipada.",
       "licenca": {
         "tipo": "CC0",
         "autor": "Equipe VIRTUHAR3D (Asset Base)",

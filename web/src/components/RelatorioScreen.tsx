@@ -122,6 +122,7 @@ export function RelatorioScreen({
         notaTempo: detalhe.notaTempo ?? relatorioRecemConcluido?.pontuacao.notaTempo ?? 0,
         aprovado: notaTotal >= 70,
         erros: detalhe.erros,
+        respostas: detalhe.respostas ?? [],
         autoavaliacao: detalhe.autoavaliacao ?? relatorioRecemConcluido?.autoavaliacao ?? null,
         insignias: relatorioRecemConcluido?.insigniasConcedidas ?? [],
         nivelAluno: relatorioRecemConcluido?.nivelAluno ?? null,
@@ -144,6 +145,7 @@ export function RelatorioScreen({
         notaTempo: relatorioRecemConcluido.pontuacao.notaTempo,
         aprovado: relatorioRecemConcluido.pontuacao.aprovado,
         erros: [] as Array<{ tipo: string; regra: string; quantidade: number }>,
+        respostas: [] as Array<{ questaoId: string; resposta: number; correta: boolean }>,
         autoavaliacao: relatorioRecemConcluido.autoavaliacao ?? null,
         insignias: relatorioRecemConcluido.insigniasConcedidas,
         nivelAluno: relatorioRecemConcluido.nivelAluno,
@@ -458,6 +460,34 @@ export function RelatorioScreen({
               </ul>
             )}
           </section>
+
+          {/* Questões de verificação respondidas */}
+          {dadosExibidos.respostas.length > 0 && (
+            <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold text-slate-50">
+                  Verificação Conceitual da Missão
+                </h2>
+                <span className="font-mono text-sm tabular-nums text-sky-300">
+                  {dadosExibidos.respostas.filter((r) => r.correta).length}/
+                  {dadosExibidos.respostas.length} acertos
+                </span>
+              </div>
+              <ul className="mt-3 space-y-2 text-sm">
+                {dadosExibidos.respostas.map((r) => (
+                  <li
+                    key={r.questaoId}
+                    className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-4 py-2.5"
+                  >
+                    <span className="font-mono text-slate-200">{r.questaoId}</span>
+                    <span className={r.correta ? 'text-emerald-300' : 'text-amber-300'}>
+                      {r.correta ? 'Acertou' : 'Revisar conceito'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* Autoavaliação */}
           {dadosExibidos.autoavaliacao && (

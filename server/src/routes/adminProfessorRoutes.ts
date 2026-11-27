@@ -402,10 +402,11 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       aluno_id: string;
       missao_id: string;
       estado: string;
+      iniciada_em: Date | string;
       nota_total: number | null;
       tempo_seg: number;
     }>(
-      `SELECT sm.id, sm.aluno_id, sm.missao_id, sm.estado, sm.nota_total, sm.tempo_seg
+      `SELECT sm.id, sm.aluno_id, sm.missao_id, sm.estado, sm.iniciada_em, sm.nota_total, sm.tempo_seg
        FROM sessoes_missao sm
        JOIN matriculas m ON m.aluno_id = sm.aluno_id
        WHERE m.turma_id = $1`,
@@ -427,6 +428,143 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       [params.turmaId],
     );
 
+    const eventosTurmaRes = await authCtx.db.query<{
+      sessao_id: string;
+      aluno_id: string;
+      instante_ms: number;
+      tipo: string;
+      regra: string | null;
+      detalhe: unknown;
+    }>(
+      `SELECT ev.sessao_id, sm.aluno_id, ev.instante_ms, ev.tipo, ev.regra, ev.detalhe
+       FROM eventos_sessao ev
+       JOIN sessoes_missao sm ON sm.id = ev.sessao_id
+       JOIN matriculas m ON m.aluno_id = sm.aluno_id
+       WHERE m.turma_id = $1
+       ORDER BY ev.instante_ms ASC`,
+      [params.turmaId],
+    );
+
+    const alunosPorId = new Map(alunosRes.rows.map((a) => [a.id, a]));
+    const agoraMs = (authCtx.nowProvider ? authCtx.nowProvider() : new Date()).getTime();
+
+    const ultimoPassoPorSessao = new Map<
+      string,
+      { ultimoInstanteMs: number; passoAtualId: string | null }
+    >();
+    const errosRepetidosMapa = new Map<
+      string,
+      {
+        alunoId: string;
+        alunoNome: string;
+        regra: string;
+        subcodigo: string | null;
+        pecaId: string | null;
+        quantidade: number;
+      }
+    >();
+    const dicasPorEtapaMapa = new Map<string, number>();
+    let totalViolacoesEsd = 0;
+
+    for (const ev of eventosTurmaRes.rows) {
+      const detalheObj =
+        typeof ev.detalhe === 'string'
+          ? (JSON.parse(ev.detalhe) as Record<string, unknown>)
+          : ((ev.detalhe ?? {}) as Record<string, unknown>);
+
+      if (ev.tipo === 'passo_concluido') {
+        const atual = ultimoPassoPorSessao.get(ev.sessao_id);
+        const passoAtualId =
+          typeof detalheObj.passoAtualId === 'string'
+            ? detalheObj.passoAtualId
+            : typeof detalheObj.passoId === 'string'
+              ? detalheObj.passoId
+              : null;
+        if (!atual || ev.instante_ms >= atual.ultimoInstanteMs) {
+          ultimoPassoPorSessao.set(ev.sessao_id, {
+            ultimoInstanteMs: ev.instante_ms,
+            passoAtualId,
+          });
+        }
+      }
+
+      if (ev.tipo === 'dica_usada') {
+        const passoId =
+          typeof detalheObj.passoId === 'string' && detalheObj.passoId.length > 0
+            ? detalheObj.passoId
+            : 'geral';
+        dicasPorEtapaMapa.set(passoId, (dicasPorEtapaMapa.get(passoId) ?? 0) + 1);
+      }
+
+      if (ev.tipo === 'regra_violada' || ev.tipo.startsWith('erro_')) {
+        const regra = ev.regra ?? 'GERAL';
+        const subcodigo =
+          typeof detalheObj.subcodigo === 'string' && detalheObj.subcodigo.length > 0
+            ? detalheObj.subcodigo
+            : null;
+        const pecaId =
+          typeof detalheObj.pecaId === 'string' && detalheObj.pecaId.length > 0
+            ? detalheObj.pecaId
+            : null;
+
+        if (regra === 'RN-11' || regra === 'RN-12') {
+          totalViolacoesEsd += 1;
+        }
+
+        const chave = `${ev.aluno_id}|${regra}|${subcodigo ?? ''}|${pecaId ?? ''}`;
+        const existente = errosRepetidosMapa.get(chave);
+        if (existente) {
+          existente.quantidade += 1;
+        } else {
+          errosRepetidosMapa.set(chave, {
+            alunoId: ev.aluno_id,
+            alunoNome: alunosPorId.get(ev.aluno_id)?.nome ?? ev.aluno_id,
+            regra,
+            subcodigo,
+            pecaId,
+            quantidade: 1,
+          });
+        }
+      }
+    }
+
+    const alunosParados: Array<{
+      alunoId: string;
+      alunoNome: string;
+      sessaoId: string;
+      missaoId: string;
+      passoAtualId: string | null;
+      paradoSeg: number;
+    }> = [];
+
+    for (const s of sessoesRes.rows) {
+      if (s.estado !== 'em_andamento') {
+        continue;
+      }
+      const iniciadaMs = new Date(s.iniciada_em).getTime();
+      const ultimoPasso = ultimoPassoPorSessao.get(s.id);
+      const refAtividadeMs = ultimoPasso ? iniciadaMs + ultimoPasso.ultimoInstanteMs : iniciadaMs;
+      const paradoSeg = Math.max(0, Math.floor((agoraMs - refAtividadeMs) / 1000));
+      if (paradoSeg >= 300) {
+        alunosParados.push({
+          alunoId: s.aluno_id,
+          alunoNome: alunosPorId.get(s.aluno_id)?.nome ?? s.aluno_id,
+          sessaoId: s.id,
+          missaoId: s.missao_id,
+          passoAtualId: ultimoPasso?.passoAtualId ?? null,
+          paradoSeg,
+        });
+      }
+    }
+
+    const errosRepetidos = Array.from(errosRepetidosMapa.values())
+      .filter((e) => e.quantidade >= 3)
+      .sort((a, b) => b.quantidade - a.quantidade);
+
+    const dicasPorEtapa = Array.from(dicasPorEtapaMapa.entries())
+      .map(([passoId, quantidade]) => ({ passoId, quantidade }))
+      .sort((a, b) => b.quantidade - a.quantidade);
+
     return reply.send({
       turmaId: params.turmaId,
       alunos: alunosRes.rows.map((a) => ({
@@ -445,11 +583,22 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
             tempoSeg: s.tempo_seg,
           })),
       })),
-      errosFrequentes: errosRes.rows.map((e) => ({
-        tipo: e.tipo,
-        regra: e.regra,
-        quantidade: Number(e.total),
-      })),
+      errosFrequentes: errosRes.rows.map((e) => {
+        const [regraBase, subcodigo] = e.regra.split(':');
+        return {
+          tipo: e.tipo,
+          regra: e.regra,
+          regraBase: regraBase ?? e.regra,
+          subcodigo: subcodigo ?? null,
+          quantidade: Number(e.total),
+        };
+      }),
+      sinaisPedagogicos: {
+        alunosParados,
+        errosRepetidos,
+        totalViolacoesEsd,
+        dicasPorEtapa,
+      },
     });
   });
 }

@@ -4,6 +4,7 @@ import {
   fetchMe,
   logout,
   type MissaoCompleta,
+  type QuestaoItem,
   type RelatorioConcluido,
   type UsuarioSessao,
 } from './api/client.js';
@@ -25,6 +26,7 @@ type RotaMvp =
       missao: MissaoCompleta;
       pecas: PecaCatalogo[];
       regras: RegrasParametros;
+      questoes: QuestaoItem[];
       modo: ModoMissao;
     }
   | {
@@ -129,6 +131,7 @@ export function VirtuharApp() {
         missao={rota.missao}
         pecas={rota.pecas}
         regras={rota.regras}
+        questoes={rota.questoes}
         modo={rota.modo}
         onExitToTrail={() => setRota({ tela: 'trilha' })}
         onSessionCompleted={(relatorio) =>
@@ -169,8 +172,8 @@ export function VirtuharApp() {
           missaoId={rota.missaoId}
           modo={rota.modo}
           onBack={() => setRota({ tela: 'trilha' })}
-          onStartBancada={({ sessaoId, missao, pecas, regras, modo }) =>
-            setRota({ tela: 'bancada', sessaoId, missao, pecas, regras, modo })
+          onStartBancada={({ sessaoId, missao, pecas, regras, questoes, modo }) =>
+            setRota({ tela: 'bancada', sessaoId, missao, pecas, regras, questoes, modo })
           }
         />
       )}

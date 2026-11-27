@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@virtuhar3d/rules': path.resolve(__dirname, '../rules/src/index.ts'),
-      '@virtuhar3d/content': path.resolve(__dirname, '../content/src/schemas.ts'),
+      '@virtuhar3d/rules': path.resolve(import.meta.dirname, '../rules/src/index.ts'),
+      '@virtuhar3d/content': path.resolve(import.meta.dirname, '../content/src/schemas.ts'),
     },
   },
   server: {

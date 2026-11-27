@@ -17,6 +17,7 @@ const IniciarSessaoSchema = z.object({
 });
 
 const EventoItemSchema = z.object({
+  seq: z.number().int().nonnegative().optional(),
   instanteMs: z.number().int().nonnegative(),
   tipo: z.string().min(1).max(64),
   regra: z.string().max(64).optional(),
@@ -27,6 +28,12 @@ const EventosLoteSchema = z.object({
   eventos: z.array(EventoItemSchema).min(1).max(200),
 });
 
+const RespostaQuestaoSchema = z.object({
+  questaoId: z.string().min(2).max(64),
+  resposta: z.number().int().nonnegative(),
+  correta: z.boolean(),
+});
+
 const ConcluirSessaoSchema = z.object({
   tempoSeg: z.number().int().nonnegative(),
   dicasUsadas: z.number().int().nonnegative().default(0),
@@ -34,6 +41,7 @@ const ConcluirSessaoSchema = z.object({
   errosOrdem: z.number().int().nonnegative().default(0),
   pecasRecusadasCompatibilidade: z.array(z.string()).default([]),
   postExibido: z.boolean().default(true),
+  respostas: z.array(RespostaQuestaoSchema).max(50).optional(),
   autoavaliacao: z
     .object({
       explica: z.string().max(1000),
@@ -170,10 +178,16 @@ export function registerMissoesSessoesRoutes(
       .map((id) => content.pecasById[id])
       .filter(Boolean);
 
+    const questoesById = new Map(content.questoes.map((q) => [q.id, q]));
+    const questoes = missao.questoes
+      .map((id) => questoesById.get(id))
+      .filter((q): q is NonNullable<typeof q> => Boolean(q));
+
     return reply.send({
       missao,
       pecas,
       regras: content.regras,
+      questoes,
     });
   });
 
@@ -202,10 +216,11 @@ export function registerMissoesSessoesRoutes(
     }
 
     const sessaoId = crypto.randomUUID();
+    const iniciadaEm = authCtx.nowProvider ? authCtx.nowProvider() : new Date();
     await authCtx.db.query(
-      `INSERT INTO sessoes_missao (id, aluno_id, missao_id, modo, estado)
-       VALUES ($1, $2, $3, $4, 'em_andamento')`,
-      [sessaoId, user.id, missaoId, modo],
+      `INSERT INTO sessoes_missao (id, aluno_id, missao_id, modo, estado, iniciada_em)
+       VALUES ($1, $2, $3, $4, 'em_andamento', $5)`,
+      [sessaoId, user.id, missaoId, modo, iniciadaEm],
     );
 
     return reply.status(201).send({
@@ -245,23 +260,48 @@ export function registerMissoesSessoesRoutes(
       return reply.status(409).send({ erro: 'A sessão já foi encerrada.' });
     }
 
+    const seqsExistentesRes = await authCtx.db.query<{ seq: number | null }>(
+      'SELECT seq FROM eventos_sessao WHERE sessao_id = $1 AND seq IS NOT NULL',
+      [params.id],
+    );
+    const seqsVistos = new Set<number>(
+      seqsExistentesRes.rows
+        .map((r) => r.seq)
+        .filter((s): s is number => typeof s === 'number'),
+    );
+
+    let inseridos = 0;
+    let ignorados = 0;
+
     for (const ev of parsed.data.eventos) {
+      if (ev.seq !== undefined) {
+        if (seqsVistos.has(ev.seq)) {
+          ignorados += 1;
+          continue;
+        }
+        seqsVistos.add(ev.seq);
+      }
+
       await authCtx.db.query(
-        `INSERT INTO eventos_sessao (id, sessao_id, instante_ms, tipo, regra, detalhe)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO eventos_sessao (id, sessao_id, seq, instante_ms, tipo, regra, detalhe)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           crypto.randomUUID(),
           params.id,
+          ev.seq ?? null,
           ev.instanteMs,
           ev.tipo,
           ev.regra ?? null,
           JSON.stringify(ev.detalhe ?? {}),
         ],
       );
+      inseridos += 1;
     }
 
     return reply.status(202).send({
       recebidos: parsed.data.eventos.length,
+      inseridos,
+      ignorados,
     });
   });
 
@@ -349,27 +389,63 @@ export function registerMissoesSessoesRoutes(
       ],
     );
 
-    // Resumo de erros da sessão a partir dos eventos persistidos (para consulta rápida do painel)
+    // Resumo de erros da sessão a partir dos eventos persistidos (suporta formato novo regra_violada + legado erro_*)
     const eventosErroRes = await authCtx.db.query<{
       tipo: string;
       regra: string | null;
-      qtd: number | string;
+      detalhe: unknown;
     }>(
-      `SELECT tipo, COALESCE(regra, 'GERAL') AS regra, COUNT(*) AS qtd
+      `SELECT tipo, regra, detalhe
        FROM eventos_sessao
-       WHERE sessao_id = $1 AND tipo LIKE 'erro_%'
-       GROUP BY tipo, COALESCE(regra, 'GERAL')`,
+       WHERE sessao_id = $1 AND (tipo = 'regra_violada' OR tipo LIKE 'erro_%')`,
       [sessao.id],
     );
 
-    for (const errRow of eventosErroRes.rows) {
+    const contagemErros = new Map<string, { tipo: string; regra: string; quantidade: number }>();
+    for (const row of eventosErroRes.rows) {
+      const detalheObj =
+        typeof row.detalhe === 'string'
+          ? (JSON.parse(row.detalhe) as Record<string, unknown>)
+          : ((row.detalhe ?? {}) as Record<string, unknown>);
+      const tipoErro =
+        row.tipo === 'regra_violada' && typeof detalheObj.tipoErro === 'string'
+          ? `erro_${detalheObj.tipoErro}`
+          : row.tipo;
+      const regraBase = row.regra ?? 'GERAL';
+      const subcodigo =
+        typeof detalheObj.subcodigo === 'string' && detalheObj.subcodigo.length > 0
+          ? detalheObj.subcodigo
+          : null;
+      const regraChave = subcodigo ? `${regraBase}:${subcodigo}` : regraBase;
+      const key = `${tipoErro}|${regraChave}`;
+      const atual = contagemErros.get(key);
+      if (atual) {
+        atual.quantidade += 1;
+      } else {
+        contagemErros.set(key, { tipo: tipoErro, regra: regraChave, quantidade: 1 });
+      }
+    }
+
+    for (const errRow of contagemErros.values()) {
       await authCtx.db.query(
         `INSERT INTO erros_sessao (sessao_id, tipo, regra, quantidade)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (sessao_id, tipo, regra)
          DO UPDATE SET quantidade = EXCLUDED.quantidade`,
-        [sessao.id, errRow.tipo, errRow.regra ?? 'GERAL', Number(errRow.qtd)],
+        [sessao.id, errRow.tipo, errRow.regra, errRow.quantidade],
       );
+    }
+
+    if (payload.respostas && payload.respostas.length > 0) {
+      for (const resp of payload.respostas) {
+        await authCtx.db.query(
+          `INSERT INTO respostas (sessao_id, questao_id, resposta, correta)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (sessao_id, questao_id)
+           DO UPDATE SET resposta = EXCLUDED.resposta, correta = EXCLUDED.correta`,
+          [sessao.id, resp.questaoId, resp.resposta, resp.correta],
+        );
+      }
     }
 
     if (payload.autoavaliacao) {
@@ -613,6 +689,12 @@ export function registerMissoesSessoesRoutes(
       revisar: string;
     }>('SELECT explica, executa, revisar FROM autoavaliacoes WHERE sessao_id = $1', [sessao.id]);
 
+    const respostasRes = await authCtx.db.query<{
+      questao_id: string;
+      resposta: number;
+      correta: boolean;
+    }>('SELECT questao_id, resposta, correta FROM respostas WHERE sessao_id = $1', [sessao.id]);
+
     return reply.send({
       relatorio: {
         sessaoId: sessao.id,
@@ -632,6 +714,11 @@ export function registerMissoesSessoesRoutes(
         notaTempo: sessao.nota_tempo,
         erros: errosRes.rows,
         eventos: eventosRes.rows,
+        respostas: respostasRes.rows.map((r) => ({
+          questaoId: r.questao_id,
+          resposta: r.resposta,
+          correta: r.correta,
+        })),
         autoavaliacao: autoRes.rows[0] ?? null,
       },
     });

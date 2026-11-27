@@ -18,12 +18,13 @@
       "id": "cp-m01-1",
       "pergunta": "Quais componentes formam o conjunto mínimo para que uma placa-mãe execute o POST e exiba vídeo?",
       "opcoes": [
-        "Placa-mãe, CPU (com cooler), pelo menos um módulo de RAM, fonte conectada e saída de vídeo ligada ao monitor",
         "Apenas placa-mãe e disco rígido SATA",
-        "Gabinete metálico completo com leitor de DVD"
+        "Gabinete metálico completo com leitor de DVD",
+        "Placa-mãe, CPU (com cooler), pelo menos um módulo de RAM, fonte conectada e saída de vídeo ligada ao monitor"
       ],
-      "correta": 0,
-      "explicacao": "O POST ocorre antes de carregar o sistema operacional; armazenamento não é exigido para exibir o vídeo inicial da BIOS."
+      "correta": 2,
+      "explicacao": "O POST ocorre antes de carregar o sistema operacional; armazenamento não é exigido para exibir o vídeo inicial da BIOS.",
+      "regras": ["RN-10"]
     }
   ],
   "microaula": {
@@ -185,5 +186,5 @@
       "conteudo": "Testar o kit mínimo fora do gabinete isola curtos-circuitos causados por espaçadores mal posicionados."
     }
   ],
-  "questoes": ["q-m01-01", "q-m01-02"]
+  "questoes": ["q-m01-01", "q-m01-02", "q-m01-03", "q-m01-04", "q-m01-05"]
 }

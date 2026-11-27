@@ -321,7 +321,8 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
         );
       }
 
-      if (parsed.snapPoints.length === 0) {
+      const isAuxiliarSemPontos = relFromPublic === 'modelos/ferramentas/pasta-gota.glb';
+      if (parsed.snapPoints.length === 0 && !isAuxiliarSemPontos) {
         errors.push(`Asset "${relFromPublic}" não possui nós de encaixe "ponto_*".`);
       }
 
@@ -350,7 +351,13 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
           );
         }
         for (const ponto of pecaAssociada.pontosDeEncaixe) {
-          if (!parsed.snapPoints.includes(ponto)) {
+          // Decisão D-14: módulos encaixáveis em múltiplos slots numerados (ex.: RAM -> ponto_ram1, ponto_ram2)
+          // podem declarar um único empty de origem sem o sufixo numérico (ex.: ponto_ram) no GLB.
+          const basePrefixo = ponto.replace(/\d+$/, '');
+          const corresponde =
+            parsed.snapPoints.includes(ponto) ||
+            (basePrefixo !== ponto && parsed.snapPoints.includes(basePrefixo));
+          if (!corresponde) {
             errors.push(
               `Asset "${relFromPublic}" não contém ponto de encaixe "${ponto}" declarado em pecas.json.`,
             );
@@ -361,6 +368,12 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
         if (parsed.triangles > cpuBudget) {
           errors.push(
             `Asset "${relFromPublic}" excede orçamento de CPU (${parsed.triangles} > ${cpuBudget}).`,
+          );
+        }
+      } else if (relFromPublic === 'modelos/ferramentas/pasta-gota.glb') {
+        if (parsed.triangles > 200) {
+          errors.push(
+            `Asset auxiliar "${relFromPublic}" excede orçamento de 200 triângulos (${parsed.triangles}).`,
           );
         }
       } else {

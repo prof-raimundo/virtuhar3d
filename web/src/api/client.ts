@@ -43,6 +43,25 @@ export interface ConhecimentoPrevioItem {
   opcoes: string[];
   correta: number;
   explicacao: string;
+  regras?: string[];
+}
+
+export interface QuestaoItem {
+  id: string;
+  missao: string;
+  nivel: 'fixacao' | 'compreensao' | 'aplicacao' | 'analise' | 'projeto' | 'integracao';
+  enunciado: string;
+  opcoes: string[];
+  correta: number;
+  explicacao: string;
+  regras?: string[];
+  tags: string[];
+}
+
+export interface RespostaQuestaoPayload {
+  questaoId: string;
+  resposta: number;
+  correta: boolean;
 }
 
 export interface CartaoPedagogicoItem {
@@ -79,6 +98,7 @@ export interface MissaoCompleta extends MissaoDefinicao {
 }
 
 export interface EventoSessaoPayload {
+  seq?: number;
   instanteMs: number;
   tipo: string;
   regra?: string;
@@ -134,6 +154,7 @@ export interface RelatorioDetalhado extends RelatorioListaItem {
     regra: string | null;
     detalhe: unknown;
   }>;
+  respostas?: RespostaQuestaoPayload[];
   autoavaliacao: AutoavaliacaoPayload | null;
 }
 
@@ -142,6 +163,30 @@ export interface TurmaItem {
   nome: string;
   anoLetivo: number;
   professorId: string;
+}
+
+export interface SinaisPedagogicosTurma {
+  alunosParados: Array<{
+    alunoId: string;
+    alunoNome: string;
+    sessaoId: string;
+    missaoId: string;
+    passoAtualId: string | null;
+    paradoSeg: number;
+  }>;
+  errosRepetidos: Array<{
+    alunoId: string;
+    alunoNome: string;
+    regra: string;
+    subcodigo: string | null;
+    pecaId: string | null;
+    quantidade: number;
+  }>;
+  totalViolacoesEsd: number;
+  dicasPorEtapa: Array<{
+    passoId: string;
+    quantidade: number;
+  }>;
 }
 
 export interface PainelTurmaData {
@@ -163,8 +208,11 @@ export interface PainelTurmaData {
   errosFrequentes: Array<{
     tipo: string;
     regra: string;
+    regraBase?: string;
+    subcodigo?: string | null;
     quantidade: number;
   }>;
+  sinaisPedagogicos?: SinaisPedagogicosTurma;
 }
 
 export class ApiError extends Error {
@@ -256,6 +304,7 @@ export async function fetchMissaoDetalhe(missaoId: string): Promise<{
   missao: MissaoCompleta;
   pecas: PecaCatalogo[];
   regras: RegrasParametros;
+  questoes?: QuestaoItem[];
 }> {
   return apiFetch(`/missoes/${encodeURIComponent(missaoId)}`);
 }
@@ -292,6 +341,7 @@ export async function concluirSessao(
     errosOrdem: number;
     pecasRecusadasCompatibilidade: string[];
     postExibido: boolean;
+    respostas?: RespostaQuestaoPayload[];
     autoavaliacao?: AutoavaliacaoPayload;
   },
 ): Promise<RelatorioConcluido> {

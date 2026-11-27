@@ -1,4 +1,9 @@
-import type { EstadoBancada, RelatorioPontuacao, ResultadoRegra } from '@virtuhar3d/rules';
+import type {
+  EstadoBancada,
+  OrientacaoEncaixe,
+  RelatorioPontuacao,
+  ResultadoRegra,
+} from '@virtuhar3d/rules';
 import type { BenchmarkMetrics, GlbPrototypeStatus } from '../three/BancadaScene.js';
 
 export interface VirtuharTestBridge {
@@ -14,12 +19,12 @@ export interface VirtuharTestBridge {
   };
   equipEsd: () => ResultadoRegra;
   removeEsd: () => ResultadoRegra;
-  snapPart: (pecaId: string, pontoId: string) => ResultadoRegra;
+  snapPart: (pecaId: string, pontoId: string, orientacao?: OrientacaoEncaixe) => ResultadoRegra;
   inspectPart: (pecaId: string, pontoId: string) => ResultadoRegra;
   removePart: (pontoId: string) => ResultadoRegra;
   applyThermalPaste: () => ResultadoRegra;
   toggleFonte: (ligada: boolean) => ResultadoRegra;
-  triggerJumpPower: () => ResultadoRegra;
+  triggerJumpPower: (pontoId?: string) => ResultadoRegra;
   resetMission: () => void;
 }
 

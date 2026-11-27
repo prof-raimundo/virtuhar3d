@@ -7,8 +7,13 @@ import {
   Gauge,
   HelpCircle,
   Info,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Power,
   RotateCcw,
+  RotateCw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -17,12 +22,19 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  MOTOR_REGRAS_VERSAO,
   calcularPontuacao,
   criarEstadoInicial,
+  criarEventoQuestaoRespondida,
+  criarEventoSessaoConcluida,
+  criarEventoSessaoIniciada,
+  derivarEventos,
   executarAcaoBancada,
+  serializarEventoParaApi,
   type AcaoBancada,
   type EstadoBancada,
   type ModoMissao,
+  type OrientacaoEncaixe,
   type PecaCatalogo,
   type RegrasParametros,
   type ResultadoRegra,
@@ -34,7 +46,9 @@ import {
   type CartaoPedagogicoItem,
   type EventoSessaoPayload,
   type MissaoCompleta,
+  type QuestaoItem,
   type RelatorioConcluido,
+  type RespostaQuestaoPayload,
 } from '../api/client.js';
 import { emitAudioCue } from '../audio/biosAudio.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
@@ -44,6 +58,7 @@ import {
   type BenchmarkMetrics,
   type GlbPrototypeStatus,
 } from '../three/BancadaScene.js';
+import { embaralharOpcoes } from '../utils/shuffleOptions.js';
 
 const PONTOS_SELECIONAVEIS = Object.keys(SNAP_POINTS_WORLD).filter(
   (p) => p !== 'ponto_placa_mae' && p !== 'ponto_monitor',
@@ -54,6 +69,7 @@ interface BancadaWorkspaceProps {
   missao: MissaoCompleta;
   pecas: PecaCatalogo[];
   regras: RegrasParametros;
+  questoes?: QuestaoItem[];
   modo: ModoMissao;
   onExitToTrail: () => void;
   onSessionCompleted: (relatorio: RelatorioConcluido) => void;
@@ -64,6 +80,7 @@ export function BancadaWorkspace({
   missao,
   pecas,
   regras,
+  questoes = [],
   modo,
   onExitToTrail,
   onSessionCompleted,
@@ -78,6 +95,7 @@ export function BancadaWorkspace({
 
   const [estado, setEstado] = useState<EstadoBancada>(() => criarEstadoInicial(missao, modo));
   const [selectedPecaId, setSelectedPecaId] = useState<string | null>(null);
+  const [selectedOrientacao, setSelectedOrientacao] = useState<OrientacaoEncaixe>(0);
   const [selectedInstalledPonto, setSelectedInstalledPonto] = useState<string | null>(null);
   const [activeSnapPoint, setActiveSnapPoint] = useState<string | null>(null);
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
@@ -89,9 +107,14 @@ export function BancadaWorkspace({
   const [benchmark, setBenchmark] = useState<BenchmarkMetrics | null>(null);
   const [glbStatus, setGlbStatus] = useState<GlbPrototypeStatus | null>(null);
   const [elapsedSeg, setElapsedSeg] = useState(0);
+  const [painelPecasAberto, setPainelPecasAberto] = useState(true);
+  const [painelPassosAberto, setPainelPassosAberto] = useState(true);
 
-  // Modal de finalização e autoavaliação (Doc 8, Seção 6)
+  // Modal de finalização, questões de verificação e autoavaliação (Doc 8, Seção 6)
   const [modalAutoavaliacao, setModalAutoavaliacao] = useState(false);
+  const [respostasQuiz, setRespostasQuiz] = useState<Record<string, number>>({});
+  const [tentativasQuiz, setTentativasQuiz] = useState<Record<string, number>>({});
+  const modalAbertoEmRef = useRef<number>(Date.now());
   const [explica, setExplica] = useState('');
   const [executa, setExecuta] = useState('');
   const [revisar, setRevisar] = useState('');
@@ -102,7 +125,29 @@ export function BancadaWorkspace({
   estadoRef.current = estado;
 
   const startedAtMsRef = useRef(Date.now());
+  const seqRef = useRef(1);
   const eventQueueRef = useRef<EventoSessaoPayload[]>([]);
+
+  const questoesEmbaralhadas = useMemo(() => {
+    const mapa: Record<string, ReturnType<typeof embaralharOpcoes>> = {};
+    for (const q of questoes) {
+      mapa[q.id] = embaralharOpcoes(q.opcoes, `${sessaoId}-${q.id}`);
+    }
+    return mapa;
+  }, [questoes, sessaoId]);
+
+  useEffect(() => {
+    const evInicio = criarEventoSessaoIniciada({
+      sessaoId,
+      seq: seqRef.current++,
+      instanteMs: 0,
+      missaoId: missao.id,
+      modo,
+      versaoMotor: MOTOR_REGRAS_VERSAO,
+      versaoConteudo: '1.0.0',
+    });
+    eventQueueRef.current.push(serializarEventoParaApi(evInicio));
+  }, [sessaoId, missao.id, modo]);
 
   const todosPassosConcluidos = estado.passosConcluidos.length >= missao.passos.length;
   const missaoProntaParaConcluir =
@@ -138,45 +183,15 @@ export function BancadaWorkspace({
     };
   }, [flushEvents]);
 
-  const enqueueActionEvent = useCallback((acao: AcaoBancada, resultado: ResultadoRegra) => {
-    const instanteMs = Math.max(0, Date.now() - startedAtMsRef.current);
-    if (!resultado.permitido) {
-      const tipoErro = resultado.tipoErro ? `erro_${resultado.tipoErro}` : 'erro_montagem';
-      eventQueueRef.current.push({
-        instanteMs,
-        tipo: tipoErro,
-        regra: resultado.regraId,
-        detalhe: { acao: acao.tipo, mensagem: resultado.mensagem },
-      });
-      return;
-    }
-
-    const mapaTipo: Record<AcaoBancada['tipo'], string> = {
-      vestir_esd: 'esd_pulseira_colocada',
-      retirar_esd: 'esd_pulseira_retirada',
-      encaixar: 'peca_encaixada',
-      retirar: 'peca_retirada',
-      aplicar_pasta: 'pasta_aplicada',
-      instalar_espacadores: 'espacadores_instalados',
-      conectar_cabo: 'cabo_conectado',
-      alternar_fonte: 'fonte_alternada',
-      jump_power: 'jump_power_post',
-      inspecionar: 'inspecao_peca',
-      usar_dica: 'dica_usada',
-    };
-
-    eventQueueRef.current.push({
-      instanteMs,
-      tipo: mapaTipo[acao.tipo],
-      detalhe: acao,
-    });
-  }, []);
-
   const aplicarAcao = useCallback(
     (acao: AcaoBancada): ResultadoRegra => {
+      const estadoAntes = estadoRef.current;
+      const passoAtualId = missao.passos.find(
+        (p) => !estadoAntes.passosConcluidos.includes(p.id),
+      )?.id;
       const { novoEstado, resultado } = executarAcaoBancada(
         acao,
-        estadoRef.current,
+        estadoAntes,
         catalogo,
         regras,
         missao,
@@ -184,7 +199,22 @@ export function BancadaWorkspace({
       estadoRef.current = novoEstado;
       setEstado(novoEstado);
       setUltimoResultado(resultado);
-      enqueueActionEvent(acao, resultado);
+
+      const instanteMs = Math.max(0, Date.now() - startedAtMsRef.current);
+      const { eventos, proximoSeq } = derivarEventos({
+        sessaoId,
+        seqInicial: seqRef.current,
+        instanteMs,
+        passoAtualId,
+        acao,
+        estadoAntes,
+        resultado,
+        estadoDepois: novoEstado,
+      });
+      seqRef.current = proximoSeq;
+      for (const ev of eventos) {
+        eventQueueRef.current.push(serializarEventoParaApi(ev));
+      }
 
       if (!resultado.permitido) {
         setLegendaAudio(emitAudioCue('erro', audioMuted));
@@ -202,17 +232,19 @@ export function BancadaWorkspace({
 
       if (resultado.permitido) {
         setSelectedPecaId(null);
+        setSelectedOrientacao(0);
         setActiveSnapPoint(null);
       }
 
       return resultado;
     },
-    [catalogo, regras, missao, enqueueActionEvent, audioMuted],
+    [catalogo, regras, missao, sessaoId, audioMuted],
   );
 
   const reiniciarBancada = useCallback(() => {
     setEstado(criarEstadoInicial(missao, modo));
     setSelectedPecaId(null);
+    setSelectedOrientacao(0);
     setSelectedInstalledPonto(null);
     setActiveSnapPoint(null);
     setUltimoResultado(null);
@@ -223,7 +255,7 @@ export function BancadaWorkspace({
   }, [missao, modo]);
 
   const handleSnapAttempt = useCallback(
-    (pecaId: string, ponto: string): ResultadoRegra => {
+    (pecaId: string, ponto: string, orientacaoOverride?: OrientacaoEncaixe): ResultadoRegra => {
       const peca = catalogo[pecaId];
       if (!peca) {
         return { permitido: false, mensagem: `Peça ${pecaId} não encontrada.` };
@@ -236,7 +268,7 @@ export function BancadaWorkspace({
         return aplicarAcao({ tipo: 'aplicar_pasta' });
       }
       if (pecaId === 'chave-fenda') {
-        return aplicarAcao({ tipo: 'jump_power' });
+        return aplicarAcao({ tipo: 'jump_power', ponto, ferramentaId: 'chave-fenda' });
       }
       if (peca.tipo === 'cabo') {
         return aplicarAcao({ tipo: 'conectar_cabo', pecaId, ponto });
@@ -250,13 +282,16 @@ export function BancadaWorkspace({
       ) {
         return aplicarAcao({ tipo: 'inspecionar', pecaId, ponto: 'ponto_placa_mae' });
       }
-      return aplicarAcao({ tipo: 'encaixar', pecaId, ponto });
+      const orientacaoFinal =
+        orientacaoOverride ?? (peca.tipo === 'cpu' || peca.tipo === 'ram' ? selectedOrientacao : 0);
+      return aplicarAcao({ tipo: 'encaixar', pecaId, ponto, orientacao: orientacaoFinal });
     },
-    [aplicarAcao, catalogo, missao.passos],
+    [aplicarAcao, catalogo, missao.passos, selectedOrientacao],
   );
 
   const handleSelectTrayPart = (pecaId: string) => {
     setSelectedInstalledPonto(null);
+    setSelectedOrientacao(0);
 
     // Em M00, selecionar a placa-mãe já posicionada sobre a bancada permite inspecionar diretamente
     const precisaInspecionar = missao.passos.some(
@@ -316,16 +351,27 @@ export function BancadaWorkspace({
     setSelectedInstalledPonto(null);
   }, [selectedInstalledPonto, aplicarAcao]);
 
+  const girarOrientacao = useCallback(() => {
+    setSelectedOrientacao((prev) => ((prev + 90) % 360) as OrientacaoEncaixe);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Delete' && selectedInstalledPonto) {
         e.preventDefault();
         handleDeleteSelectedInstalled();
+      } else if (
+        (e.key === 'r' || e.key === 'R') &&
+        selectedPecaId &&
+        (catalogo[selectedPecaId]?.tipo === 'cpu' || catalogo[selectedPecaId]?.tipo === 'ram')
+      ) {
+        e.preventDefault();
+        girarOrientacao();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedInstalledPonto, handleDeleteSelectedInstalled]);
+  }, [selectedInstalledPonto, handleDeleteSelectedInstalled, selectedPecaId, catalogo, girarOrientacao]);
 
   const pontuacao = useMemo(
     () => calcularPontuacao(estado, elapsedSeg, missao.tempoReferenciaSeg, regras),
@@ -346,13 +392,18 @@ export function BancadaWorkspace({
       }),
       equipEsd: () => aplicarAcao({ tipo: 'vestir_esd' }),
       removeEsd: () => aplicarAcao({ tipo: 'retirar_esd' }),
-      snapPart: (pecaId, pontoId) => handleSnapAttempt(pecaId, pontoId),
+      snapPart: (pecaId, pontoId, orientacao) => handleSnapAttempt(pecaId, pontoId, orientacao),
       inspectPart: (pecaId, pontoId) =>
         aplicarAcao({ tipo: 'inspecionar', pecaId, ponto: pontoId }),
       removePart: (pontoId) => aplicarAcao({ tipo: 'retirar', ponto: pontoId }),
       applyThermalPaste: () => aplicarAcao({ tipo: 'aplicar_pasta' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
-      triggerJumpPower: () => aplicarAcao({ tipo: 'jump_power' }),
+      triggerJumpPower: (pontoId) =>
+        aplicarAcao({
+          tipo: 'jump_power',
+          ...(pontoId ? { ponto: pontoId } : {}),
+          ferramentaId: 'chave-fenda',
+        }),
       resetMission: () => reiniciarBancada(),
     });
 
@@ -401,7 +452,7 @@ export function BancadaWorkspace({
     if (modo !== 'guiado' || !proximoPasso) {
       return;
     }
-    aplicarAcao({ tipo: 'usar_dica' });
+    aplicarAcao({ tipo: 'usar_dica', passoId: proximoPasso.id });
     setDicaAtual(proximoPasso.dica ?? `Próxima etapa recomendada: ${proximoPasso.descricao}`);
   };
 
@@ -424,13 +475,57 @@ export function BancadaWorkspace({
         ? 'Fonte desligada (chave em 0)'
         : 'Aguardando jump PWR_SW';
 
+  const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
+    const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
+    setTentativasQuiz((prev) => ({ ...prev, [questao.id]: tentativa }));
+    setRespostasQuiz((prev) => ({ ...prev, [questao.id]: indiceOriginal }));
+
+    const evQuestao = criarEventoQuestaoRespondida({
+      sessaoId,
+      seq: seqRef.current++,
+      instanteMs: Math.max(0, Date.now() - startedAtMsRef.current),
+      questaoId: questao.id,
+      escolhida: indiceOriginal,
+      correta: indiceOriginal === questao.correta,
+      tentativa,
+      duracaoMs: Math.max(0, Date.now() - modalAbertoEmRef.current),
+    });
+    eventQueueRef.current.push(serializarEventoParaApi(evQuestao));
+  };
+
+  const abrirModalConclusao = () => {
+    modalAbertoEmRef.current = Date.now();
+    setModalAutoavaliacao(true);
+  };
+
   const handleConcluirSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setConcluindo(true);
     setErroConclusao(null);
 
     try {
+      const evFim = criarEventoSessaoConcluida({
+        sessaoId,
+        seq: seqRef.current++,
+        instanteMs: Math.max(0, Date.now() - startedAtMsRef.current),
+        notaTotal: pontuacao.notaTotal,
+        aprovado: pontuacao.aprovado,
+      });
+      eventQueueRef.current.push(serializarEventoParaApi(evFim));
+
       await flushEvents();
+
+      const respostasPayload: RespostaQuestaoPayload[] = questoes
+        .filter((q) => respostasQuiz[q.id] !== undefined)
+        .map((q) => {
+          const resp = respostasQuiz[q.id] ?? 0;
+          return {
+            questaoId: q.id,
+            resposta: resp,
+            correta: resp === q.correta,
+          };
+        });
+
       const relatorio = await concluirSessao(sessaoId, {
         tempoSeg: elapsedSeg,
         dicasUsadas: estado.dicasUsadas,
@@ -438,6 +533,7 @@ export function BancadaWorkspace({
         errosOrdem: estado.errosOrdem,
         pecasRecusadasCompatibilidade: estado.pecasRecusadasCompatibilidade,
         postExibido: estado.postExibido || missao.id === 'M00',
+        ...(respostasPayload.length > 0 ? { respostas: respostasPayload } : {}),
         autoavaliacao: {
           explica:
             explica.trim() ||
@@ -461,34 +557,65 @@ export function BancadaWorkspace({
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
       {/* Barra superior (Documento 9, Seção 4) */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900 px-5 py-2.5">
-        <div className="flex items-center gap-4">
+      <header className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-3 py-1.5">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onExitToTrail}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Trilha</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Cpu className="h-5 w-5 text-sky-400" aria-hidden="true" />
-            <span className="text-base font-bold tracking-tight text-white">VIRTUHAR3D</span>
+            <span className="text-sm font-bold tracking-tight text-white">VIRTUHAR3D</span>
           </div>
 
-          <div className="hidden items-center gap-2 text-sm text-slate-300 xl:flex">
+          <div className="hidden items-center gap-1.5 text-xs text-slate-300 xl:flex">
             <span className="font-semibold text-slate-100">{missao.id}</span>
             <span aria-hidden="true">·</span>
-            <span className="max-w-xs truncate text-slate-200">{missao.titulo}</span>
+            <span className="max-w-[200px] truncate text-slate-200">{missao.titulo}</span>
             <span aria-hidden="true">·</span>
             <span className="text-slate-400">
-              {modo === 'guiado' ? 'Modo Guiado' : 'Prática Livre'}
+              {modo === 'guiado' ? 'Guiado' : 'Livre'}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPainelPecasAberto((v) => !v)}
+            aria-expanded={painelPecasAberto}
+            aria-label={painelPecasAberto ? 'Recolher painel de peças' : 'Abrir painel de peças'}
+            title={painelPecasAberto ? 'Recolher painel de peças' : 'Abrir painel de peças'}
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 lg:inline-flex"
+          >
+            {painelPecasAberto ? (
+              <PanelLeftClose className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            )}
+            <span>Peças</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPainelPassosAberto((v) => !v)}
+            aria-expanded={painelPassosAberto}
+            aria-label={painelPassosAberto ? 'Recolher painel de passos' : 'Abrir painel de passos'}
+            title={painelPassosAberto ? 'Recolher painel de passos' : 'Abrir painel de passos'}
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 lg:inline-flex"
+          >
+            {painelPassosAberto ? (
+              <PanelRightClose className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            ) : (
+              <PanelRightOpen className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            )}
+            <span>Passos</span>
+          </button>
           {/* Estado ESD (nunca só cor: ícone + texto explícito) */}
           <button
             type="button"
@@ -579,7 +706,7 @@ export function BancadaWorkspace({
           {missaoProntaParaConcluir && (
             <button
               type="button"
-              onClick={() => setModalAutoavaliacao(true)}
+              onClick={abrirModalConclusao}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -589,71 +716,86 @@ export function BancadaWorkspace({
         </div>
       </header>
 
-      {/* Área principal em 3 colunas (Documento 9, Seção 4) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_1fr_340px]">
+      {/* Área principal em 3 colunas responsivas e recolhíveis (otimizada para 1600x900) */}
+      <div
+        className={`grid min-h-0 flex-1 grid-cols-1 ${
+          painelPecasAberto && painelPassosAberto
+            ? 'lg:grid-cols-[224px_minmax(0,1fr)_256px]'
+            : painelPecasAberto
+              ? 'lg:grid-cols-[224px_minmax(0,1fr)]'
+              : painelPassosAberto
+                ? 'lg:grid-cols-[minmax(0,1fr)_256px]'
+                : 'lg:grid-cols-[minmax(0,1fr)]'
+        }`}
+      >
         {/* Coluna esquerda: Bandeja de peças e ferramentas */}
-        <aside
-          aria-label="Peças e ferramentas disponíveis"
-          className="flex flex-col border-r border-slate-800 bg-slate-900"
-        >
-          <div className="border-b border-slate-800 px-4 py-3">
-            <h2 className="text-sm font-semibold text-white">Peças e Ferramentas</h2>
-            <p className="mt-0.5 text-sm text-slate-400">
-              Use o mouse ou Tab + Enter para selecionar.
-            </p>
-          </div>
-          <ul className="flex-1 space-y-2 overflow-y-auto p-3">
-            {pecasDisponiveis.map((peca) => {
-              const isSelected = selectedPecaId === peca.id;
-              const isInstalled =
-                Object.values(estado.instaladas).includes(peca.id) ||
-                (peca.id === 'pulseira-esd' && estado.esdColocada) ||
-                (peca.id === 'pasta-termica' && estado.pastaTermicaAplicada);
+        {painelPecasAberto && (
+          <aside
+            aria-label="Peças e ferramentas disponíveis"
+            className="flex min-h-0 flex-col overflow-hidden border-r border-slate-800 bg-slate-900"
+          >
+            <div className="border-b border-slate-800 px-3 py-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-white">
+                Peças e Ferramentas
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">Clique ou Tab + Enter.</p>
+            </div>
+            <ul className="flex-1 space-y-1.5 overflow-y-auto p-2">
+              {pecasDisponiveis.map((peca) => {
+                const isSelected = selectedPecaId === peca.id;
+                const isInstalled =
+                  Object.values(estado.instaladas).includes(peca.id) ||
+                  (peca.id === 'pulseira-esd' && estado.esdColocada) ||
+                  (peca.id === 'pasta-termica' && estado.pastaTermicaAplicada);
 
-              return (
-                <li key={peca.id}>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTrayPart(peca.id)}
-                    aria-pressed={isSelected}
-                    className={`min-h-[44px] w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
-                      isSelected
-                        ? 'border-sky-400 bg-sky-950 text-white'
-                        : 'border-slate-800 bg-slate-950 text-slate-200 hover:border-slate-600'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-semibold text-white">{peca.nome}</span>
-                      {isInstalled && (
-                        <CheckCircle2
-                          role="img"
-                          className="h-4 w-4 shrink-0 text-emerald-400"
-                          aria-label="Instalada"
-                        />
-                      )}
-                    </div>
-                    <div className="mt-1 flex items-center gap-2 text-sm text-slate-400">
-                      <span className="capitalize">{peca.tipo.replace('_', ' ')}</span>
-                      {peca.sensivelESD && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-300">Sensível ESD</span>
-                        </>
-                      )}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
+                return (
+                  <li key={peca.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTrayPart(peca.id)}
+                      aria-pressed={isSelected}
+                      className={`min-h-[40px] w-full rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                        isSelected
+                          ? 'border-sky-400 bg-sky-950 text-white'
+                          : 'border-slate-800 bg-slate-950 text-slate-200 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="text-xs font-semibold leading-snug text-white">
+                          {peca.nome}
+                        </span>
+                        {isInstalled && (
+                          <CheckCircle2
+                            role="img"
+                            className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                            aria-label="Instalada"
+                          />
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+                        <span className="capitalize">{peca.tipo.replace('_', ' ')}</span>
+                        {peca.sensivelESD && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-amber-300">ESD</span>
+                          </>
+                        )}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        )}
 
         {/* Centro: Cena 3D + Controles HTML acessíveis sobre o canvas */}
-        <main className="relative min-h-[380px] flex-1 bg-slate-950">
+        <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-950">
           <BancadaScene
             estado={estado}
             catalogo={catalogo}
             selectedPecaId={selectedPecaId}
+            selectedOrientacao={selectedOrientacao}
             activeSnapPoint={activeSnapPoint}
             hoveredLabel={hoveredLabel}
             statusMonitor={statusMonitorTexto}
@@ -662,6 +804,7 @@ export function BancadaWorkspace({
             onSnapAttempt={handleSnapAttempt}
             onCancelSelection={() => {
               setSelectedPecaId(null);
+              setSelectedOrientacao(0);
               setActiveSnapPoint(null);
             }}
             onMetrics={setBenchmark}
@@ -685,7 +828,7 @@ export function BancadaWorkspace({
               <span>Todas as etapas concluídas!</span>
               <button
                 type="button"
-                onClick={() => setModalAutoavaliacao(true)}
+                onClick={abrirModalConclusao}
                 className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
               >
                 Gerar Relatório
@@ -707,6 +850,16 @@ export function BancadaWorkspace({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {(pecaSelecionada.tipo === 'cpu' || pecaSelecionada.tipo === 'ram') && (
+                      <button
+                        type="button"
+                        onClick={girarOrientacao}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                      >
+                        <RotateCw className="h-4 w-4 text-sky-400" aria-hidden="true" />
+                        <span>Girar ({selectedOrientacao}°)</span>
+                      </button>
+                    )}
                     <select
                       aria-label="Selecionar ponto de encaixe"
                       value={activeSnapPoint ?? ''}
@@ -734,6 +887,7 @@ export function BancadaWorkspace({
                       type="button"
                       onClick={() => {
                         setSelectedPecaId(null);
+                        setSelectedOrientacao(0);
                         setActiveSnapPoint(null);
                       }}
                       className="min-h-[44px] rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-sm text-slate-200 hover:bg-slate-700"
@@ -763,99 +917,105 @@ export function BancadaWorkspace({
         </main>
 
         {/* Coluna direita: Ordem de Serviço, Cartões e Lista de Passos */}
-        <aside
-          aria-label="Ordem de serviço, passos e pontuação"
-          className="flex flex-col border-l border-slate-800 bg-slate-900"
-        >
-          <div className="border-b border-slate-800 p-4">
-            <div className="flex items-center justify-between text-sm text-slate-300">
-              <span className="font-semibold text-white">Ordem de Serviço</span>
-              <span className="font-mono tabular-nums">
-                {estado.passosConcluidos.length}/{missao.passos.length} passos
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-slate-300">{missao.ordemServico?.relato ?? ''}</p>
-            <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5 font-mono text-sm tabular-nums text-slate-200">
-              <span>Prévia: {pontuacao.notaTotal}/100</span>
-              <span>Tempo: {elapsedSeg}s</span>
-            </div>
-          </div>
-
-          {dicaAtual && (
-            <div
-              role="note"
-              className="mx-3 mt-3 rounded-lg border border-sky-700 bg-sky-950/70 p-3 text-sm text-sky-100"
-            >
-              <div className="flex items-center gap-2 font-semibold text-sky-300">
-                <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Dica do Modo Guiado</span>
+        {painelPassosAberto && (
+          <aside
+            aria-label="Ordem de serviço, passos e pontuação"
+            className="flex min-h-0 flex-col overflow-hidden border-l border-slate-800 bg-slate-900"
+          >
+            <div className="border-b border-slate-800 p-3">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span className="font-semibold uppercase tracking-wide text-white">
+                  Ordem de Serviço
+                </span>
+                <span className="font-mono tabular-nums">
+                  {estado.passosConcluidos.length}/{missao.passos.length} passos
+                </span>
               </div>
-              <p className="mt-1">{dicaAtual}</p>
-            </div>
-          )}
-
-          {cartaoAtivo && (
-            <div
-              role="region"
-              aria-label={`Cartão pedagógico: ${cartaoAtivo.titulo}`}
-              className="mx-3 mt-3 rounded-lg border border-amber-700 bg-slate-950 p-3 text-sm text-slate-200"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold text-amber-300">{cartaoAtivo.titulo}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCartoesDispensados((prev) => [
-                      ...prev,
-                      `${cartaoAtivo.tipo}-${cartaoAtivo.titulo}`,
-                    ])
-                  }
-                  className="text-sm text-slate-400 hover:text-slate-100"
-                >
-                  Fechar
-                </button>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                {missao.ordemServico?.relato ?? ''}
+              </p>
+              <div className="mt-2 flex items-center justify-between border-t border-slate-800 pt-2 font-mono text-xs tabular-nums text-slate-200">
+                <span>Prévia: {pontuacao.notaTotal}/100</span>
+                <span>Tempo: {elapsedSeg}s</span>
               </div>
-              <p className="mt-1 text-slate-300">{cartaoAtivo.conteudo}</p>
             </div>
-          )}
 
-          <ol className="flex-1 space-y-2 overflow-y-auto p-3">
-            {missao.passos.map((passo, idx) => {
-              const concluido = estado.passosConcluidos.includes(passo.id);
-              const ehAtual = proximoPasso?.id === passo.id;
-              return (
-                <li
-                  key={passo.id}
-                  className={`rounded-lg border p-3 text-sm ${
-                    concluido
-                      ? 'border-emerald-800 bg-emerald-950/40 text-emerald-100'
-                      : ehAtual
-                        ? 'border-sky-500 bg-slate-950 text-white'
-                        : 'border-slate-800 bg-slate-950/50 text-slate-400'
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {concluido ? (
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Wrench
-                        className="mt-0.5 h-4 w-4 shrink-0 text-slate-500"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>
-                      <strong className="font-mono tabular-nums">{idx + 1}.</strong>{' '}
-                      {passo.descricao}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </aside>
+            {dicaAtual && (
+              <div
+                role="note"
+                className="mx-2 mt-2 rounded-lg border border-sky-700 bg-sky-950/70 p-2.5 text-xs text-sky-100"
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-sky-300">
+                  <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Dica do Modo Guiado</span>
+                </div>
+                <p className="mt-1">{dicaAtual}</p>
+              </div>
+            )}
+
+            {cartaoAtivo && (
+              <div
+                role="region"
+                aria-label={`Cartão pedagógico: ${cartaoAtivo.titulo}`}
+                className="mx-2 mt-2 rounded-lg border border-amber-700 bg-slate-950 p-2.5 text-xs text-slate-200"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-semibold text-amber-300">{cartaoAtivo.titulo}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCartoesDispensados((prev) => [
+                        ...prev,
+                        `${cartaoAtivo.tipo}-${cartaoAtivo.titulo}`,
+                      ])
+                    }
+                    className="text-xs text-slate-400 hover:text-slate-100"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <p className="mt-1 text-slate-300">{cartaoAtivo.conteudo}</p>
+              </div>
+            )}
+
+            <ol className="flex-1 space-y-1.5 overflow-y-auto p-2">
+              {missao.passos.map((passo, idx) => {
+                const concluido = estado.passosConcluidos.includes(passo.id);
+                const ehAtual = proximoPasso?.id === passo.id;
+                return (
+                  <li
+                    key={passo.id}
+                    className={`rounded-lg border px-2.5 py-2 text-xs leading-snug ${
+                      concluido
+                        ? 'border-emerald-800 bg-emerald-950/40 text-emerald-100'
+                        : ehAtual
+                          ? 'border-sky-500 bg-slate-950 text-white'
+                          : 'border-slate-800 bg-slate-950/50 text-slate-400'
+                    }`}
+                  >
+                    <div className="flex items-start gap-1.5">
+                      {concluido ? (
+                        <CheckCircle2
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Wrench
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        <strong className="font-mono tabular-nums">{idx + 1}.</strong>{' '}
+                        {passo.descricao}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+        )}
       </div>
 
       {/* Barra inferior: Feedback imediato (< 1s) + Legenda visual obrigatória para bipes */}
@@ -910,15 +1070,75 @@ export function BancadaWorkspace({
           aria-labelledby="titulo-autoavaliacao"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-6"
         >
-          <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-6 text-slate-100">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-6 text-slate-100">
             <h2 id="titulo-autoavaliacao" className="text-xl font-bold text-slate-50">
               Concluir Ordem de Serviço e Autoavaliação
             </h2>
             <p className="mt-1.5 text-sm text-slate-300">
-              Registre sua autoavaliação antes de gerar o relatório oficial da sessão.
+              Responda às questões de verificação e registre sua autoavaliação antes de gerar o
+              relatório oficial da sessão.
             </p>
 
-            <form onSubmit={handleConcluirSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleConcluirSubmit} className="mt-5 space-y-5">
+              {questoes.length > 0 && (
+                <section
+                  aria-label="Questões de verificação da missão"
+                  className="space-y-4 rounded-lg border border-slate-800 bg-slate-950/70 p-4"
+                >
+                  <h3 className="text-sm font-semibold text-sky-300">
+                    Verificação Conceitual ({questoes.length}{' '}
+                    {questoes.length === 1 ? 'questão' : 'questões'})
+                  </h3>
+                  {questoes.map((q, qIdx) => {
+                    const escolhida = respostasQuiz[q.id];
+                    const acertou = escolhida === q.correta;
+                    return (
+                      <fieldset key={q.id} className="space-y-2 border-t border-slate-800 pt-3 first:border-t-0 first:pt-0">
+                        <legend className="text-sm font-medium text-slate-100">
+                          {qIdx + 1}. {q.enunciado}{' '}
+                          <span className="ml-1 font-mono text-xs text-slate-400">
+                            [{q.nivel}
+                            {q.regras && q.regras.length > 0 ? ` · ${q.regras.join(', ')}` : ''}]
+                          </span>
+                        </legend>
+                        <div className="space-y-1.5">
+                          {(questoesEmbaralhadas[q.id] ?? []).map((opt) => {
+                            const marcada = escolhida === opt.indiceOriginal;
+                            return (
+                              <label
+                                key={opt.indiceOriginal}
+                                className={`flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                                  marcada
+                                    ? 'border-sky-500 bg-sky-950/60 text-white'
+                                    : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`quiz-${q.id}`}
+                                  checked={marcada}
+                                  onChange={() => handleResponderQuestao(q, opt.indiceOriginal)}
+                                  className="h-4 w-4 accent-sky-500"
+                                />
+                                <span>{opt.texto}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {escolhida !== undefined && (
+                          <p
+                            role="status"
+                            className={`text-xs ${acertou ? 'text-emerald-300' : 'text-amber-300'}`}
+                          >
+                            {acertou ? 'Correto! ' : 'Revisão: '}
+                            {q.explicacao}
+                          </p>
+                        )}
+                      </fieldset>
+                    );
+                  })}
+                </section>
+              )}
               <div>
                 <label htmlFor="auto-explica" className="block text-sm font-medium text-slate-200">
                   O que eu consigo explicar após esta prática?

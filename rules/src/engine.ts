@@ -3,6 +3,7 @@ import type {
   EstadoBancada,
   MissaoDefinicao,
   ModoMissao,
+  OrientacaoEncaixe,
   PecaCabo,
   PecaCatalogo,
   PecaFonte,
@@ -76,13 +77,13 @@ function obterFonteInstalada(
   return encontrarPecaInstaladaPorTipo(estado, catalogo, 'fonte')[0]?.peca;
 }
 
-function registrarErroCompatibilidade(estado: EstadoBancada, pecaId: string): EstadoBancada {
-  if (estado.pecasRecusadasCompatibilidade.includes(pecaId)) {
+function registrarErroCompatibilidade(estado: EstadoBancada, chaveErro: string): EstadoBancada {
+  if (estado.pecasRecusadasCompatibilidade.includes(chaveErro)) {
     return estado;
   }
   return {
     ...estado,
-    pecasRecusadasCompatibilidade: [...estado.pecasRecusadasCompatibilidade, pecaId],
+    pecasRecusadasCompatibilidade: [...estado.pecasRecusadasCompatibilidade, chaveErro],
   };
 }
 
@@ -116,6 +117,7 @@ function verificarEsdParaPeca(
     return {
       permitido: false,
       regraId: 'RN-12',
+      subcodigo: 'pulseira_esd_retirada',
       tipoErro: 'esd',
       mensagem:
         'Violação ESD: você retirou a pulseira antiestática antes de manusear um componente sensível.',
@@ -126,6 +128,7 @@ function verificarEsdParaPeca(
   return {
     permitido: false,
     regraId: 'RN-11',
+    subcodigo: 'sem_pulseira_esd',
     tipoErro: 'esd',
     mensagem:
       'Protocolo ESD obrigatório: coloque a pulseira antiestática antes de tocar em CPU, memória, placa-mãe, armazenamento ou GPU.',
@@ -149,6 +152,7 @@ function validarCaboNoPonto(cabo: PecaCabo, ponto: string): ResultadoRegra {
     return {
       permitido: false,
       regraId: 'RN-09',
+      subcodigo: 'conector_incompativel',
       tipoErro: 'compatibilidade',
       mensagem: `O cabo "${cabo.nome}" não corresponde ao conector "${ponto}".`,
       comoCorrigir: 'Conecte o cabo no encaixe específico de mesma pinagem e orientação.',
@@ -166,6 +170,7 @@ export function validarCompatibilidadePeca(
   ponto: string,
   estado: EstadoBancada,
   catalogo: Record<string, PecaCatalogo>,
+  orientacao: OrientacaoEncaixe = 0,
 ): ResultadoRegra {
   if (peca.tipo === 'cabo') {
     return validarCaboNoPonto(peca, ponto);
@@ -177,9 +182,11 @@ export function validarCompatibilidadePeca(
     const atual = catalogo[pecaAtualNoPonto];
     // Permite substituir fonte se o aluno estiver trocando a fonte da bancada
     if (!(peca.tipo === 'fonte' && atual?.tipo === 'fonte')) {
+      const regraOcupado = peca.tipo === 'ram' ? 'RN-02' : peca.tipo === 'gpu' ? 'RN-08' : 'RN-09';
       return {
         permitido: false,
-        regraId: peca.tipo === 'ram' ? 'RN-02' : 'RN-08',
+        regraId: regraOcupado,
+        subcodigo: 'ponto_ocupado',
         tipoErro: 'compatibilidade',
         mensagem: `O ponto "${ponto}" já está ocupado por "${atual?.nome ?? pecaAtualNoPonto}".`,
         comoCorrigir: 'Retire a peça instalada ou escolha um slot livre compatível.',
@@ -198,6 +205,7 @@ export function validarCompatibilidadePeca(
     return {
       permitido: false,
       regraId: 'RN-09',
+      subcodigo: 'ponto_invalido',
       tipoErro: 'compatibilidade',
       mensagem: `A peça "${peca.nome}" não pode ser encaixada em "${ponto}".`,
       comoCorrigir: 'Posicione a peça no encaixe correspondente ao seu formato.',
@@ -213,9 +221,21 @@ export function validarCompatibilidadePeca(
         return {
           permitido: false,
           regraId: 'RN-01',
+          subcodigo: 'soquete_incompativel',
           tipoErro: 'compatibilidade',
           mensagem: `CPU incompatível: o processador usa soquete ${peca.atributos.soquete}, mas a placa-mãe exige ${placaMae.atributos.soquete}.`,
           comoCorrigir: `Escolha um processador com soquete ${placaMae.atributos.soquete}.`,
+        };
+      }
+      if (orientacao !== 0) {
+        return {
+          permitido: false,
+          regraId: 'RN-09',
+          subcodigo: 'orientacao_incorreta',
+          tipoErro: 'compatibilidade',
+          mensagem: `Orientação incorreta (${orientacao}°): o triângulo dourado da CPU não está alinhado à marcação do soquete.`,
+          comoCorrigir:
+            'Gire o processador (tecla R) até alinhar o triângulo dourado (0°) ao canto indicado no soquete.',
         };
       }
       return { permitido: true, mensagem: `CPU "${peca.nome}" encaixada no soquete.` };
@@ -227,6 +247,7 @@ export function validarCompatibilidadePeca(
           return {
             permitido: false,
             regraId: 'RN-02',
+            subcodigo: 'tipo_incompativel',
             tipoErro: 'compatibilidade',
             mensagem: `Memória incompatível: o módulo é ${peca.atributos.tipo}, mas a placa-mãe suporta apenas ${placaMae.atributos.tipoRam}.`,
             comoCorrigir: `Selecione um módulo de memória do padrão ${placaMae.atributos.tipoRam}.`,
@@ -237,11 +258,23 @@ export function validarCompatibilidadePeca(
           return {
             permitido: false,
             regraId: 'RN-02',
+            subcodigo: 'slots_esgotados',
             tipoErro: 'compatibilidade',
             mensagem: 'Todos os slots de memória RAM da placa-mãe já estão ocupados.',
             comoCorrigir: 'Retire um módulo existente antes de instalar outro.',
           };
         }
+      }
+      if (orientacao !== 0) {
+        return {
+          permitido: false,
+          regraId: 'RN-09',
+          subcodigo: 'orientacao_incorreta',
+          tipoErro: 'compatibilidade',
+          mensagem: `Orientação incorreta (${orientacao}°): o chanfro do módulo ${peca.atributos.tipo} não coincide com a trava do slot.`,
+          comoCorrigir:
+            'Gire o módulo de memória (tecla R) até alinhar o chanfro físico (0°) ao slot.',
+        };
       }
       return { permitido: true, mensagem: `Memória "${peca.nome}" instalada em ${ponto}.` };
     }
@@ -251,6 +284,7 @@ export function validarCompatibilidadePeca(
         return {
           permitido: false,
           regraId: 'RN-03',
+          subcodigo: 'formato_incompativel',
           tipoErro: 'compatibilidade',
           mensagem: `Formato incompatível: a placa-mãe é ${peca.atributos.formato}, e o gabinete aceita apenas ${gabinete.atributos.formatosAceitos.join(', ')}.`,
           comoCorrigir: 'Selecione uma placa-mãe menor ou um gabinete compatível com o formato.',
@@ -266,6 +300,7 @@ export function validarCompatibilidadePeca(
         return {
           permitido: false,
           regraId: 'RN-04',
+          subcodigo: 'soquete_incompativel',
           tipoErro: 'compatibilidade',
           mensagem: `Cooler incompatível com o soquete ${soqueteAlvo}. Suportados: ${peca.atributos.soquetesCompativeis.join(', ')}.`,
           comoCorrigir: `Utilize um cooler compatível com o soquete ${soqueteAlvo}.`,
@@ -275,6 +310,7 @@ export function validarCompatibilidadePeca(
         return {
           permitido: false,
           regraId: 'RN-04',
+          subcodigo: 'altura_excedida',
           tipoErro: 'compatibilidade',
           mensagem: `O cooler possui ${peca.atributos.alturaMm} mm de altura, ultrapassando o limite de ${gabinete.atributos.alturaMaxCoolerMm} mm do gabinete.`,
           comoCorrigir: 'Escolha um cooler mais baixo para caber na tampa lateral do gabinete.',
@@ -294,6 +330,7 @@ export function validarCompatibilidadePeca(
         return {
           permitido: false,
           regraId: 'RN-07',
+          subcodigo: 'interface_incompativel',
           tipoErro: 'compatibilidade',
           mensagem: `Interface incompatível: o armazenamento exige ${peca.atributos.interface}, ausente nesta placa-mãe.`,
           comoCorrigir: `Use uma unidade com interface ${placaMae.atributos.interfacesArmazenamento.join(' ou ')}.`,
@@ -309,6 +346,7 @@ export function validarCompatibilidadePeca(
           return {
             permitido: false,
             regraId: 'RN-08',
+            subcodigo: 'slots_pcie_esgotados',
             tipoErro: 'compatibilidade',
             mensagem: 'Não há slot PCIe x16 livre disponível na placa-mãe.',
             comoCorrigir: 'Remova a placa de vídeo instalada ou use uma placa-mãe com mais slots.',
@@ -340,6 +378,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-10',
+      subcodigo: 'fonte_ausente',
       tipoErro: 'energia',
       mensagem: 'Nenhuma fonte de alimentação conectada à bancada.',
       comoCorrigir: 'Posicione a fonte ATX e conecte os cabos 24 pinos e EPS.',
@@ -350,6 +389,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-10',
+      subcodigo: 'chave_desligada',
       tipoErro: 'ordem',
       mensagem: 'A chave traseira da fonte de alimentação está desligada (0).',
       comoCorrigir:
@@ -365,6 +405,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-06',
+      subcodigo: 'cabos_obrigatorios_ausentes',
       tipoErro: 'energia',
       mensagem: 'Cabos de energia obrigatórios desconectados (ATX 24 pinos e/ou EPS da CPU).',
       comoCorrigir:
@@ -387,6 +428,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-05',
+      subcodigo: 'potencia_insuficiente',
       tipoErro: 'energia',
       mensagem: `Potência insuficiente: consumo estimado de ${consumoTotalW} W exige fonte de pelo menos ${potenciaMinimaRecomendadaW} W (margem de +${regras.fonte.margemSegurancaPercentual}%), mas a fonte fornece ${fonte.atributos.potenciaW} W.`,
       comoCorrigir: `Instale uma fonte com pelo menos ${potenciaMinimaRecomendadaW} W reais.`,
@@ -400,6 +442,7 @@ export function validarEnergiaEPost(
         return {
           permitido: false,
           regraId: 'RN-06',
+          subcodigo: 'conector_ausente',
           tipoErro: 'energia',
           mensagem: `A fonte "${fonte.nome}" não possui o conector ${conectorExigido} exigido pela placa-mãe.`,
           comoCorrigir: `Substitua por uma fonte equipada com conector ${conectorExigido}.`,
@@ -416,6 +459,7 @@ export function validarEnergiaEPost(
         return {
           permitido: false,
           regraId: 'RN-08',
+          subcodigo: 'energia_pcie_ausente',
           tipoErro: 'energia',
           mensagem: `A placa de vídeo "${gpuTipada.nome}" exige conector auxiliar ${conectorPcie} ausente na fonte.`,
           comoCorrigir: `Escolha uma fonte que forneça conector ${conectorPcie}.`,
@@ -429,6 +473,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-10',
+      subcodigo: 'conjunto_minimo',
       tipoErro: 'montagem',
       mensagem:
         'Monitor sem imagem: faltam componentes essenciais para o POST (placa-mãe, CPU ou memória RAM).',
@@ -440,7 +485,8 @@ export function validarEnergiaEPost(
   if (!cooler) {
     return {
       permitido: false,
-      regraId: 'ordem',
+      regraId: 'ORDEM',
+      subcodigo: 'cooler_ausente',
       tipoErro: 'ordem',
       mensagem: 'Operação bloqueada por segurança térmica: o cooler sobre a CPU não foi instalado.',
       comoCorrigir: 'Aplique a pasta térmica e instale o cooler antes de energizar o equipamento.',
@@ -452,6 +498,7 @@ export function validarEnergiaEPost(
     return {
       permitido: false,
       regraId: 'RN-10',
+      subcodigo: 'sem_video',
       tipoErro: 'montagem',
       mensagem: 'Equipamento ligou, mas o monitor permaneceu sem sinal de vídeo.',
       comoCorrigir: 'Conecte o cabo HDMI da saída de vídeo até o monitor virtual de bancada.',
@@ -492,6 +539,30 @@ function registrarPassoSeAplicavel(
   };
 }
 
+function revogarPassosDependentes(
+  passosConcluidos: string[],
+  missao: MissaoDefinicao | undefined,
+  passosInvalidadosIniciais: string[],
+): string[] {
+  if (!missao || passosInvalidadosIniciais.length === 0) {
+    return passosConcluidos;
+  }
+
+  const invalidados = new Set<string>(passosInvalidadosIniciais);
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const passo of missao.passos) {
+      if (!invalidados.has(passo.id) && passo.preRequisitos.some((req) => invalidados.has(req))) {
+        invalidados.add(passo.id);
+        mudou = true;
+      }
+    }
+  }
+
+  return passosConcluidos.filter((id) => !invalidados.has(id));
+}
+
 function validarPreRequisitosMissao(
   estado: EstadoBancada,
   missao: MissaoDefinicao | undefined,
@@ -521,6 +592,7 @@ function validarPreRequisitosMissao(
   return {
     permitido: false,
     regraId: 'ORDEM',
+    subcodigo: 'pre_requisito',
     tipoErro: 'ordem',
     mensagem: `Etapa fora de ordem antes de "${passo.descricao}".`,
     comoCorrigir: `Conclua primeiro: ${descricoesFaltando}.`,
@@ -586,7 +658,8 @@ export function executarAcaoBancada(
           novoEstado: registrarErroOrdem(estado),
           resultado: {
             permitido: false,
-            regraId: 'ORDEM-PASTA',
+            regraId: 'ORDEM',
+            subcodigo: 'pasta_sem_cpu',
             tipoErro: 'ordem',
             mensagem:
               'Não é possível aplicar pasta térmica sem o processador instalado no soquete.',
@@ -609,18 +682,69 @@ export function executarAcaoBancada(
     }
 
     case 'alternar_fonte': {
-      const novoEstado = registrarPassoSeAplicavel(
-        { ...estado, fonteLigada: acao.ligada },
+      if (acao.ligada) {
+        const fonteInstalada = obterFonteInstalada(estado, catalogo);
+        if (!fonteInstalada) {
+          return {
+            novoEstado: registrarErroOrdem(estado),
+            resultado: {
+              permitido: false,
+              regraId: 'ORDEM',
+              subcodigo: 'fonte_nao_posicionada',
+              tipoErro: 'ordem',
+              mensagem: 'Não é possível ligar a chave da fonte antes de posicioná-la na bancada.',
+              comoCorrigir: 'Posicione a fonte ATX na bancada e conecte os cabos de energia.',
+            },
+          };
+        }
+
+        const preReq = validarPreRequisitosMissao(estado, missao, 'ligar_fonte');
+        if (preReq) {
+          return {
+            novoEstado: registrarErroOrdem(estado),
+            resultado: preReq,
+          };
+        }
+
+        const novoEstado = registrarPassoSeAplicavel(
+          { ...estado, fonteLigada: true },
+          missao,
+          'ligar_fonte',
+        );
+        return {
+          novoEstado,
+          resultado: {
+            permitido: true,
+            mensagem: 'Chave da fonte ligada (posição I).',
+          },
+        };
+      }
+
+      const passosLigacao = missao
+        ? missao.passos
+            .filter((p) => p.acaoEsperada.tipo === 'ligar_fonte' || p.acaoEsperada.tipo === 'jump_power')
+            .map((p) => p.id)
+        : [];
+      const passosAtualizados = revogarPassosDependentes(
+        estado.passosConcluidos,
         missao,
-        acao.ligada ? 'ligar_fonte' : 'desligar_fonte',
+        passosLigacao,
+      );
+      const novoEstado = registrarPassoSeAplicavel(
+        {
+          ...estado,
+          fonteLigada: false,
+          postExibido: false,
+          passosConcluidos: passosAtualizados,
+        },
+        missao,
+        'desligar_fonte',
       );
       return {
         novoEstado,
         resultado: {
           permitido: true,
-          mensagem: acao.ligada
-            ? 'Chave da fonte ligada (posição I).'
-            : 'Chave da fonte desligada (posição 0).',
+          mensagem: 'Chave da fonte desligada (posição 0).',
         },
       };
     }
@@ -650,13 +774,47 @@ export function executarAcaoBancada(
           },
         };
       }
+
+      const peca = catalogo[pecaId];
+      if (peca) {
+        const falhaEsd = verificarEsdParaPeca(peca, estado, regras);
+        if (falhaEsd) {
+          return {
+            novoEstado: registrarViolacaoEsd(estado),
+            resultado: falhaEsd,
+          };
+        }
+      }
+
       const novasInstaladas = Object.fromEntries(
         Object.entries(estado.instaladas).filter(([chave]) => chave !== acao.ponto),
       );
+      const pontoPasso = acao.ponto === 'ponto_cooler' ? 'ponto_soquete' : acao.ponto;
+      const passosDiretos = missao
+        ? missao.passos
+            .filter(
+              (p) =>
+                (p.acaoEsperada.peca === pecaId && p.acaoEsperada.em === pontoPasso) ||
+                p.acaoEsperada.tipo === 'jump_power',
+            )
+            .map((p) => p.id)
+        : [];
+      const passosAtualizados = revogarPassosDependentes(
+        estado.passosConcluidos,
+        missao,
+        passosDiretos,
+      );
+
+      const retirouCpu = peca?.tipo === 'cpu';
+      const retirouFonte = peca?.tipo === 'fonte';
+
       return {
         novoEstado: {
           ...estado,
           instaladas: novasInstaladas,
+          pastaTermicaAplicada: retirouCpu ? false : estado.pastaTermicaAplicada,
+          fonteLigada: retirouFonte ? false : estado.fonteLigada,
+          passosConcluidos: passosAtualizados,
           postExibido: false,
         },
         resultado: {
@@ -724,7 +882,8 @@ export function executarAcaoBancada(
           novoEstado: registrarErroOrdem(estado),
           resultado: {
             permitido: false,
-            regraId: 'ORDEM-FONTE-DESLIGADA',
+            regraId: 'ORDEM',
+            subcodigo: 'fonte_ligada_ao_cabear',
             tipoErro: 'ordem',
             mensagem: 'Risco elétrico: não conecte cabos internos com a fonte ligada.',
             comoCorrigir: 'Desligue a chave traseira da fonte (0) antes de plugar o cabo.',
@@ -805,7 +964,8 @@ export function executarAcaoBancada(
             novoEstado: registrarErroOrdem(estado),
             resultado: {
               permitido: false,
-              regraId: 'ORDEM-ESPACADORES',
+              regraId: 'ORDEM',
+              subcodigo: 'espacadores_ausentes',
               tipoErro: 'ordem',
               mensagem:
                 'Não é possível fixar a placa-mãe no gabinete antes de instalar os espaçadores metálicos.',
@@ -823,7 +983,8 @@ export function executarAcaoBancada(
             novoEstado: registrarErroOrdem(estado),
             resultado: {
               permitido: false,
-              regraId: 'ORDEM-COOLER-CPU',
+              regraId: 'ORDEM',
+              subcodigo: 'cooler_sem_cpu',
               tipoErro: 'ordem',
               mensagem: 'O cooler não pode ser instalado antes do processador.',
               comoCorrigir: 'Encaixe a CPU e aplique a pasta térmica antes do cooler.',
@@ -835,7 +996,8 @@ export function executarAcaoBancada(
             novoEstado: registrarErroOrdem(estado),
             resultado: {
               permitido: false,
-              regraId: 'ORDEM-COOLER-PASTA',
+              regraId: 'ORDEM',
+              subcodigo: 'cooler_sem_pasta',
               tipoErro: 'ordem',
               mensagem:
                 'Etapa ausente: aplique a pasta térmica sobre a CPU antes de instalar o cooler.',
@@ -845,11 +1007,19 @@ export function executarAcaoBancada(
         }
       }
 
-      // 3. Verificar compatibilidade física/elétrica (RN-01..RN-09)
-      const compat = validarCompatibilidadePeca(peca, acao.ponto, estado, catalogo);
+      // 3. Verificar compatibilidade física/elétrica e orientação (RN-01..RN-09)
+      const compat = validarCompatibilidadePeca(
+        peca,
+        acao.ponto,
+        estado,
+        catalogo,
+        acao.orientacao ?? 0,
+      );
       if (!compat.permitido) {
+        const chaveErro =
+          compat.subcodigo === 'orientacao_incorreta' ? `${peca.id}:orientacao` : peca.id;
         return {
-          novoEstado: registrarErroCompatibilidade(estado, peca.id),
+          novoEstado: registrarErroCompatibilidade(estado, chaveErro),
           resultado: compat,
         };
       }
@@ -889,6 +1059,38 @@ export function executarAcaoBancada(
     }
 
     case 'jump_power': {
+      if (acao.ferramentaId !== undefined) {
+        const ferramenta = catalogo[acao.ferramentaId];
+        if (!ferramenta || ferramenta.tipo !== 'ferramenta' || ferramenta.atributos.funcao !== 'jump_power') {
+          return {
+            novoEstado: registrarErroOrdem(estado),
+            resultado: {
+              permitido: false,
+              regraId: 'RN-09',
+              subcodigo: 'ferramenta_invalida',
+              tipoErro: 'ordem',
+              mensagem: 'Ferramenta inadequada para fechar o contato nos pinos do painel frontal.',
+              comoCorrigir: 'Selecione a chave de fenda isolada para realizar o jump em PWR_SW.',
+            },
+          };
+        }
+      }
+
+      if (acao.ponto !== undefined && acao.ponto !== 'ponto_f_panel_power') {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-09',
+            subcodigo: 'pino_painel_incorreto',
+            tipoErro: 'ordem',
+            mensagem: `Pino incorreto (${acao.ponto}): o jump de energização deve ser feito exclusivamente nos pinos PWR_SW.`,
+            comoCorrigir:
+              'Leia a serigrafia do painel frontal na placa-mãe e feche contato apenas no par PWR_SW (não em RESET_SW).',
+          },
+        };
+      }
+
       const preReq = validarPreRequisitosMissao(estado, missao, 'jump_power');
       if (preReq) {
         return {

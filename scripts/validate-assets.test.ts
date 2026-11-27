@@ -2,6 +2,11 @@ import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  validarCompatibilidadePeca,
+  type EstadoBancada,
+  type PecaCatalogo,
+} from '../rules/src/index.js';
 import { MAX_GLB_BYTES, parseGlbBuffer, validateProjectAssets } from './validate-assets.js';
 
 describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
@@ -27,5 +32,88 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
 
   it('rejeita arquivo GLB corrompido ou truncado', () => {
     expect(() => parseGlbBuffer(Buffer.from('NOT_A_GLB_FILE_HEADER_1234'))).toThrow();
+  });
+
+  it('valida Fatia Vertical (AC-22): placa-mae-lga1151 + DDR4 aceita e DDR3 rejeitada com RN-02', () => {
+    const moboPath = path.resolve(process.cwd(), 'public/modelos/placa_mae/placa-mae-lga1151.glb');
+    const ddr4Path = path.resolve(process.cwd(), 'public/modelos/ram/ram-ddr4-8gb.glb');
+    const ddr3Path = path.resolve(process.cwd(), 'public/modelos/ram/ram-ddr3-4gb.glb');
+
+    const moboGlb = parseGlbBuffer(fs.readFileSync(moboPath));
+    const ddr4Glb = parseGlbBuffer(fs.readFileSync(ddr4Path));
+    const ddr3Glb = parseGlbBuffer(fs.readFileSync(ddr3Path));
+
+    expect(moboGlb.snapPoints).toContain('ponto_ram1');
+    expect(moboGlb.snapPoints).toContain('ponto_ram2');
+    expect(moboGlb.snapPoints).toContain('ponto_soquete');
+    expect(ddr4Glb.snapPoints).toContain('ponto_ram');
+    expect(ddr3Glb.snapPoints).toContain('ponto_ram');
+
+    const pecasJson = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'content/data/pecas.json'), 'utf-8'),
+    ) as { pecas: PecaCatalogo[] };
+    const catalogo = Object.fromEntries(pecasJson.pecas.map((p) => [p.id, p]));
+
+    const estadoBase: EstadoBancada = {
+      esdColocada: true,
+      fonteLigada: false,
+      pastaTermicaAplicada: false,
+      espacadoresInstalados: true,
+      instaladas: { ponto_placa_mae: 'placa-mae-lga1151' },
+      passosConcluidos: [],
+      violacoesEsd: 0,
+      errosOrdem: 0,
+      pecasRecusadasCompatibilidade: [],
+      dicasUsadas: 0,
+      modo: 'livre',
+      postExibido: false,
+    };
+
+    const ddr4 = catalogo['ram-ddr4-8gb'];
+    const ddr3 = catalogo['ram-ddr3-4gb'];
+    expect(ddr4).toBeDefined();
+    expect(ddr3).toBeDefined();
+    if (!ddr4 || !ddr3) {
+      throw new Error('Peças DDR4/DDR3 ausentes no catálogo.');
+    }
+
+    const resDdr4 = validarCompatibilidadePeca(ddr4, 'ponto_ram1', estadoBase, catalogo);
+    expect(resDdr4.permitido).toBe(true);
+
+    const resDdr3 = validarCompatibilidadePeca(ddr3, 'ponto_ram1', estadoBase, catalogo);
+    expect(resDdr3.permitido).toBe(false);
+    expect(resDdr3.regraId).toBe('RN-02');
+  });
+
+  it('valida pacote completo MVP (Lotes A–D): 15 peças do catálogo + auxiliar pasta-gota + nós AC-16/D-07', () => {
+    const report = validateProjectAssets(process.cwd());
+    expect(report.ok).toBe(true);
+    expect(report.errors).toEqual([]);
+    // 15 peças do catálogo + pasta-gota + cpu-teste = 17 GLBs válidos
+    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(16);
+
+    const cooler = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/cooler/cooler-lga1151.glb')),
+    );
+    expect(cooler.nodes).toContain('ventoinha');
+    expect(cooler.nodes).toContain('dissipador');
+    expect(cooler.snapPoints).toContain('ponto_soquete');
+
+    const fonte = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/fonte/fonte-500w.glb')),
+    );
+    expect(fonte.nodes).toContain('ventoinha');
+    expect(fonte.nodes).toContain('interruptor');
+
+    const monitor = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/perifericos/monitor-virtual.glb')),
+    );
+    expect(monitor.nodes).toContain('tela');
+    expect(monitor.snapPoints).toContain('ponto_hdmi_monitor');
+
+    const gota = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/ferramentas/pasta-gota.glb')),
+    );
+    expect(gota.triangles).toBeLessThanOrEqual(200);
   });
 });

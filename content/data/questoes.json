@@ -7,14 +7,15 @@
       "nivel": "fixacao",
       "enunciado": "Qual equipamento de segurança deve ser conectado ao ponto de aterramento antes de manusear CPU ou memória RAM?",
       "opcoes": [
-        "Pulseira antiestática (ESD)",
         "Óculos escuros de solda",
+        "Pulseira antiestática (ESD)",
         "Chave de fenda magnetizada",
         "Multímetro em escala de corrente"
       ],
-      "correta": 0,
+      "correta": 1,
       "explicacao": "A pulseira antiestática iguala o potencial elétrico do corpo ao da bancada, evitando descargas eletrostáticas (ESD) nos circuitos.",
-      "tags": ["esd", "seguranca"]
+      "regras": ["RN-11", "RN-12"],
+      "tags": ["RN-11", "RN-12", "esd", "seguranca"]
     },
     {
       "id": "q-m01-01",
@@ -22,14 +23,15 @@
       "nivel": "compreensao",
       "enunciado": "Por que é obrigatório aplicar pasta térmica antes de fixar o cooler sobre o processador?",
       "opcoes": [
-        "Para preencher microimperfeições entre o IHS da CPU e a base do dissipador",
         "Para colar definitivamente o cooler na placa-mãe",
         "Para isolar eletricamente o soquete da placa-mãe",
+        "Para preencher microimperfeições entre o IHS da CPU e a base do dissipador",
         "Para aumentar a velocidade do barramento de memória"
       ],
-      "correta": 0,
+      "correta": 2,
       "explicacao": "O ar é mau condutor térmico; a pasta preenche as microfissuras microscópicas e melhora a transferência de calor para o dissipador.",
-      "tags": ["pasta-termica", "ordem-montagem"]
+      "regras": ["ORDEM"],
+      "tags": ["ORDEM", "pasta-termica", "ordem-montagem"]
     },
     {
       "id": "q-m01-02",
@@ -37,14 +39,63 @@
       "nivel": "aplicacao",
       "enunciado": "Em um teste de bancada sem gabinete, como é feito o acionamento seguro da placa-mãe para iniciar o POST?",
       "opcoes": [
-        "Fechando contato momentâneo (jump) entre os dois pinos PWR_SW com chave de fenda isolada após ligar a fonte",
         "Conectando o cabo de 24 pinos com a fonte já ligada na tomada",
+        "Fechando contato momentâneo (jump) entre os dois pinos PWR_SW com chave de fenda isolada após ligar a fonte",
         "Removendo a bateria CR2032 com o sistema energizado",
-        "Pressionando diretamente os contatos da memória RAM"
+        "Fechando contato contínuo nos pinos RESET_SW enquanto a fonte está desligada"
       ],
-      "correta": 0,
-      "explicacao": "O botão Power do gabinete apenas fecha momentaneamente o circuito PWR_SW; na bancada simulamos esse pulso com a chave de fenda.",
-      "tags": ["jump-power", "post", "bancada"]
+      "correta": 1,
+      "explicacao": "O botão Power do gabinete apenas fecha momentaneamente o circuito PWR_SW; na bancada simulamos esse pulso com a chave de fenda isolada lendo a serigrafia correta.",
+      "regras": ["RN-09", "RN-10"],
+      "tags": ["RN-09", "RN-10", "jump-power", "post", "bancada"]
+    },
+    {
+      "id": "q-m01-03",
+      "missao": "M01",
+      "nivel": "analise",
+      "enunciado": "Na bancada com placa-mãe LGA1151 DDR4, por que o processador Ryzen AM4 e o módulo DDR3 são fisicamente recusados?",
+      "opcoes": [
+        "Porque o monitor HDMI só aceita processadores de 6 núcleos e memórias DDR3",
+        "Porque a fonte de 500 W bloqueia automaticamente peças de fabricantes diferentes",
+        "Porque o soquete LGA1151 usa contatos na placa-mãe (diferente dos pinos inferiores PGA do AM4) e o chanfro da RAM DDR3 não coincide com o slot DDR4",
+        "Porque a pulseira ESD impede o uso de memórias com frequência abaixo de 2666 MHz"
+      ],
+      "correta": 2,
+      "explicacao": "Compatibilidade física e elétrica exige mesmo soquete (RN-01) e mesmo padrão de memória com chanfro correspondente (RN-02).",
+      "regras": ["RN-01", "RN-02"],
+      "tags": ["RN-01", "RN-02", "compatibilidade", "soquete", "memoria"]
+    },
+    {
+      "id": "q-m01-04",
+      "missao": "M01",
+      "nivel": "projeto",
+      "enunciado": "Um kit de bancada consome 115 W no total e a placa-mãe exige conectores ATX 24 pinos e EPS 8 pinos. Qual critério define uma fonte adequada?",
+      "opcoes": [
+        "Qualquer fonte de 120 W apenas com cabo ATX 24 pinos",
+        "Fonte com potência mínima acima de 138 W (margem de +20%) e conectores físicos ATX 24 pinos e EPS 8 pinos",
+        "Fonte de 100 W com adaptador improvisado no conector HDMI",
+        "Fonte ligada na posição (I) durante o encaixe dos cabos para testar tensão"
+      ],
+      "correta": 1,
+      "explicacao": "Pela RN-05 a fonte deve ter ao menos +20% de margem sobre o consumo (115 × 1,2 = 138 W) e pela RN-06 deve possuir todos os conectores exigidos pela placa-mãe.",
+      "regras": ["RN-05", "RN-06"],
+      "tags": ["RN-05", "RN-06", "fonte", "energia", "conectores"]
+    },
+    {
+      "id": "q-m01-05",
+      "missao": "M01",
+      "nivel": "integracao",
+      "enunciado": "Após montar a bancada e fazer o jump em PWR_SW, o monitor continua sem imagem. Qual verificação integrada diagnostica corretamente as causas de falha de POST?",
+      "opcoes": [
+        "Trocar apenas o tapete antiestático por um pano comum",
+        "Remover os módulos de memória RAM para reduzir o consumo elétrico",
+        "Desinstalar o cooler da CPU para observar se o processador aquece",
+        "Conferir chave da fonte em (I), cabos ATX 24p e EPS 8p conectados, orientação correta da CPU/RAM, presença de cooler e cabo HDMI ligado ao monitor"
+      ],
+      "correta": 3,
+      "explicacao": "O POST exige o conjunto mínimo energizado e alinhado corretamente (RN-06, RN-09, RN-10 e segurança térmica do cooler).",
+      "regras": ["RN-06", "RN-09", "RN-10"],
+      "tags": ["RN-06", "RN-09", "RN-10", "post", "diagnostico"]
     }
   ]
 }

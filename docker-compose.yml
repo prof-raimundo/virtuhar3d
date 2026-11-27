@@ -7,6 +7,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-virtuhar3d}
       POSTGRES_USER: ${POSTGRES_USER:-virtuhar3d_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_DEV_PASSWORD}
+    ports:
+      - '127.0.0.1:5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -57,7 +59,7 @@ services:
       - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
       - ./dist:/usr/share/nginx/html:ro
-      - ./content/data:/usr/share/nginx/html/content:ro
+      - ./content/data:/usr/share/nginx/content:ro
     networks:
       - virtuhar_net
 

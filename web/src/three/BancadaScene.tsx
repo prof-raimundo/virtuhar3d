@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { EstadoBancada, PecaCatalogo } from '@virtuhar3d/rules';
+import type { EstadoBancada, OrientacaoEncaixe, PecaCatalogo } from '@virtuhar3d/rules';
 import {
   buildBancadaGroup,
   buildCaboGroup,
@@ -55,6 +55,7 @@ export const SNAP_POINTS_WORLD: Record<string, [number, number, number]> = {
   ponto_eps: [-0.24, 0.046, -0.105],
   ponto_cpu_fan: [-0.06, 0.032, -0.08],
   ponto_f_panel_power: [0.09, 0.04, 0.205],
+  ponto_f_panel_reset: [0.05, 0.04, 0.205],
   ponto_hdmi_placa: [-0.308, 0.032, -0.045],
 };
 
@@ -126,16 +127,19 @@ interface CameraRigProps {
   controlsRef: React.RefObject<ComponentRef<typeof OrbitControls> | null>;
 }
 
+const INITIAL_CAMERA_POS: [number, number, number] = [0.06, 1.04, 1.38];
+const INITIAL_CAMERA_TARGET: [number, number, number] = [0, 0.06, 0.0];
+
 function CameraRig({ isSoftwareGl, controlsRef }: CameraRigProps) {
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      target={[0, 0.06, 0.02]}
+      target={INITIAL_CAMERA_TARGET}
       enableDamping={!isSoftwareGl}
       dampingFactor={0.07}
       minDistance={0.45}
-      maxDistance={2.5}
+      maxDistance={3.2}
       minPolarAngle={0.2}
       maxPolarAngle={Math.PI * 0.47}
     />
@@ -227,11 +231,33 @@ function buildInstalledGroup(
     case 'fonte-500w':
       return buildFonteGroup(estado.fonteLigada);
     case 'cabo-atx-24p':
-      return buildCaboGroup('#f59e0b', 0.24);
+      // Conector ATX 24p da placa-mãe -> contorna a borda superior da placa -> saída lateral da fonte ATX
+      return buildCaboGroup('#f59e0b', 0.6, 'atx24', [
+        SNAP_POINTS_WORLD['ponto_24pinos'] ?? [0.115, 0.046, 0.04],
+        [0.145, 0.095, 0.02],
+        [0.12, 0.06, -0.18],
+        [-0.18, 0.042, -0.22],
+        [-0.38, 0.048, -0.16],
+        [-0.46, 0.05, -0.13],
+      ]);
     case 'cabo-eps-8p':
-      return buildCaboGroup('#eab308', 0.2);
+      // Conector EPS 8p da CPU -> saída lateral traseira da fonte ATX
+      return buildCaboGroup('#eab308', 0.28, 'eps8', [
+        SNAP_POINTS_WORLD['ponto_eps'] ?? [-0.24, 0.046, -0.105],
+        [-0.24, 0.095, -0.13],
+        [-0.35, 0.072, -0.19],
+        [-0.46, 0.05, -0.22],
+      ]);
     case 'cabo-video-hdmi':
-      return buildCaboGroup('#38bdf8', 0.26);
+      // Saída HDMI traseira da placa-mãe -> corredor livre atrás da placa -> entrada HDMI traseira do monitor
+      return buildCaboGroup('#38bdf8', 0.95, 'hdmi', [
+        SNAP_POINTS_WORLD['ponto_hdmi_placa'] ?? [-0.308, 0.032, -0.045],
+        [-0.375, 0.032, -0.045],
+        [-0.385, 0.024, -0.28],
+        [-0.08, 0.022, -0.36],
+        [0.24, 0.045, -0.36],
+        [0.37, 0.125, -0.3],
+      ]);
     case 'pulseira-esd':
       return buildPulseiraEsdGroup();
     case 'chave-fenda':
@@ -245,6 +271,7 @@ export interface BancadaSceneProps {
   estado: EstadoBancada;
   catalogo: Record<string, PecaCatalogo>;
   selectedPecaId: string | null;
+  selectedOrientacao?: OrientacaoEncaixe;
   activeSnapPoint: string | null;
   hoveredLabel: string | null;
   statusMonitor: string;
@@ -260,6 +287,7 @@ export function BancadaScene({
   estado,
   catalogo,
   selectedPecaId,
+  selectedOrientacao = 0,
   activeSnapPoint,
   statusMonitor,
   onHoverChange,
@@ -331,6 +359,16 @@ export function BancadaScene({
     }
   }, [selectedPecaId]);
 
+  const resetCamera = useCallback(() => {
+    const controls = controlsRef.current;
+    if (!controls) {
+      return;
+    }
+    controls.object.position.set(...INITIAL_CAMERA_POS);
+    controls.target.set(...INITIAL_CAMERA_TARGET);
+    controls.update();
+  }, []);
+
   const orbitByKeyboard = useCallback((dAzimuth: number, dPolar: number, dZoom: number) => {
     const controls = controlsRef.current;
     if (!controls) {
@@ -342,7 +380,7 @@ export function BancadaScene({
 
     _spherical.theta += dAzimuth;
     _spherical.phi = Math.max(0.2, Math.min(Math.PI * 0.47, _spherical.phi + dPolar));
-    _spherical.radius = Math.max(0.45, Math.min(2.5, _spherical.radius + dZoom));
+    _spherical.radius = Math.max(0.45, Math.min(3.2, _spherical.radius + dZoom));
 
     _offsetVec.setFromSpherical(_spherical);
     camera.position.copy(controls.target).add(_offsetVec);
@@ -479,7 +517,7 @@ export function BancadaScene({
       <Canvas
         dpr={isSoftwareGl ? 1 : [1, 2]}
         shadows={false}
-        camera={{ position: [0.65, 0.72, 0.92], fov: 42, near: 0.05, far: 25 }}
+        camera={{ position: INITIAL_CAMERA_POS, fov: 45, near: 0.05, far: 25 }}
         gl={{
           antialias: !isSoftwareGl,
           powerPreference: 'high-performance',
@@ -498,7 +536,7 @@ export function BancadaScene({
         }}
       >
         <color attach="background" args={['#0b1120']} />
-        <fog attach="fog" args={['#0b1120', 2.4, 6.5]} />
+        <fog attach="fog" args={['#0b1120', 3.2, 8.5]} />
 
         <SceneEnvironment />
         <BenchmarkProbe isSoftwareGl={isSoftwareGl} onMetrics={onMetrics} />
@@ -541,8 +579,8 @@ export function BancadaScene({
                 isInfra
                   ? undefined
                   : () => {
-                      onSelectInstalled(ponto, pecaId);
-                    }
+                    onSelectInstalled(ponto, pecaId);
+                  }
               }
               onHover={(hovered) => {
                 if (!isInfra) {
@@ -590,12 +628,21 @@ export function BancadaScene({
             );
           })}
 
-        {/* Indicador visual da peça sendo posicionada por proximidade */}
+        {/* Indicador visual da peça sendo posicionada por proximidade (com rotação de orientação) */}
         {selectedPecaId && ghostPos && (
-          <mesh position={nearestSnapPonto ? SNAP_POINTS_WORLD[nearestSnapPonto] : ghostPos}>
+          <mesh
+            position={nearestSnapPonto ? SNAP_POINTS_WORLD[nearestSnapPonto] : ghostPos}
+            rotation={[0, (selectedOrientacao * Math.PI) / 180, 0]}
+          >
             <boxGeometry args={[0.06, 0.016, 0.06]} />
             <meshStandardMaterial
-              color={nearestSnapPonto ? '#34d399' : '#38bdf8'}
+              color={
+                selectedOrientacao !== 0
+                  ? '#f59e0b'
+                  : nearestSnapPonto
+                    ? '#34d399'
+                    : '#38bdf8'
+              }
               transparent
               opacity={0.55}
               roughness={0.3}
@@ -603,6 +650,14 @@ export function BancadaScene({
           </mesh>
         )}
       </Canvas>
+      <button
+        type="button"
+        onClick={resetCamera}
+        aria-label="Recentralizar câmera na bancada inteira"
+        className="absolute right-3 bottom-3 z-10 min-h-[36px] rounded-lg border border-slate-700 bg-slate-900/90 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+      >
+        Enquadrar bancada
+      </button>
     </div>
   );
 }

@@ -141,25 +141,30 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       // US-05: RAM DDR3 incompatível com placa DDR4 (RN-02)
       const ramIncomp = api.snapPart('ram-ddr3-4gb', 'ponto_ram1');
 
-      // US-06: Cooler antes da pasta térmica (ORDEM-COOLER-PASTA)
-      const cpuOk = api.snapPart('cpu-lga1151-i3', 'ponto_soquete');
+      // Orientação incorreta na CPU (RN-09 / orientacao_incorreta)
+      const cpuGirada = api.snapPart('cpu-lga1151-i3', 'ponto_soquete', 90);
+
+      // US-06: Cooler antes da pasta térmica (ORDEM / cooler_sem_pasta)
+      const cpuOk = api.snapPart('cpu-lga1151-i3', 'ponto_soquete', 0);
       const coolerSemPasta = api.snapPart('cooler-lga1151', 'ponto_soquete');
 
       const pastaOk = api.applyThermalPaste();
       const coolerOk = api.snapPart('cooler-lga1151', 'ponto_soquete');
-      const ram1Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram1');
-      const ram2Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram2');
+      const ram1Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram1', 0);
+      const ram2Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram2', 0);
       const fonteOk = api.snapPart('fonte-500w', 'ponto_fonte');
       const atx24Ok = api.snapPart('cabo-atx-24p', 'ponto_24pinos');
       const epsOk = api.snapPart('cabo-eps-8p', 'ponto_eps');
       const hdmiOk = api.snapPart('cabo-video-hdmi', 'ponto_hdmi_placa');
       const chaveOk = api.toggleFonte(true);
-      const jumpOk = api.triggerJumpPower();
+      const jumpResetErrado = api.triggerJumpPower('ponto_f_panel_reset');
+      const jumpOk = api.triggerJumpPower('ponto_f_panel_power');
 
       return {
         esdOk,
         cpuIncomp,
         ramIncomp,
+        cpuGirada,
         cpuOk,
         coolerSemPasta,
         pastaOk,
@@ -171,6 +176,7 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
         epsOk,
         hdmiOk,
         chaveOk,
+        jumpResetErrado,
         jumpOk,
         state: api.getState(),
       };
@@ -181,9 +187,13 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     expect(resultadoM01.cpuIncomp.regraId).toBe('RN-01');
     expect(resultadoM01.ramIncomp.permitido).toBe(false);
     expect(resultadoM01.ramIncomp.regraId).toBe('RN-02');
+    expect(resultadoM01.cpuGirada.permitido).toBe(false);
+    expect(resultadoM01.cpuGirada.regraId).toBe('RN-09');
+    expect(resultadoM01.cpuGirada.subcodigo).toBe('orientacao_incorreta');
     expect(resultadoM01.cpuOk.permitido).toBe(true);
     expect(resultadoM01.coolerSemPasta.permitido).toBe(false);
-    expect(resultadoM01.coolerSemPasta.regraId).toBe('ORDEM-COOLER-PASTA');
+    expect(resultadoM01.coolerSemPasta.regraId).toBe('ORDEM');
+    expect(resultadoM01.coolerSemPasta.subcodigo).toBe('cooler_sem_pasta');
     expect(resultadoM01.pastaOk.permitido).toBe(true);
     expect(resultadoM01.coolerOk.permitido).toBe(true);
     expect(resultadoM01.ram1Ok.permitido).toBe(true);
@@ -193,6 +203,8 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     expect(resultadoM01.epsOk.permitido).toBe(true);
     expect(resultadoM01.hdmiOk.permitido).toBe(true);
     expect(resultadoM01.chaveOk.permitido).toBe(true);
+    expect(resultadoM01.jumpResetErrado.permitido).toBe(false);
+    expect(resultadoM01.jumpResetErrado.subcodigo).toBe('pino_painel_incorreto');
     expect(resultadoM01.jumpOk.permitido).toBe(true);
     expect(resultadoM01.state.estado.postExibido).toBe(true);
 
@@ -206,7 +218,7 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M01/ })).toBeVisible();
     await expect(page.getByText('Pontuação por Critério Técnico')).toBeVisible();
     await expect(page.getByText(/Regra RN-01/)).toBeVisible();
-    await expect(page.getByText(/Regra ORDEM-COOLER-PASTA/)).toBeVisible();
+    await expect(page.getByText(/Regra ORDEM:cooler_sem_pasta/)).toBeVisible();
   });
 
   test('US-02, US-15, US-16 e US-21: Painel do professor, importação em lote, troca de senha e WCAG AA', async ({

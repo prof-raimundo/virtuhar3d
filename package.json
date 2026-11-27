@@ -27,6 +27,7 @@
     "test:watch": "vitest",
     "validate:content": "tsx content/src/validate.ts",
     "validate:assets": "tsx scripts/validate-assets.ts",
+    "assets:build": "node scripts/build-assets.mjs",
     "ci": "npm run format:check && npm run lint && npm run validate:content && npm run validate:assets && npm run test:traceability && npm run test:coverage"
   },
   "dependencies": {
@@ -61,6 +62,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@playwright/test": "^1.65.1",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
@@ -68,9 +72,16 @@
     "@types/react-dom": "^19.3.0",
     "@vitest/coverage-v8": "^5.1.1",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
+    "gltf-validator": "^2.0.0-dev.3.10",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "6.0.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "argon2@0.45.2": true,
+    "protobufjs@7.6.6": true,
+    "@google/genai@2.32.0": true
   }
 }

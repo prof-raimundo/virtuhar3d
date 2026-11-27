@@ -503,11 +503,18 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
             </div>
           </div>
 
-          {/* Erros frequentes e sinais de alerta */}
+          {/* Erros frequentes e sinais de alerta pedagógicos (Doc 8 §7) */}
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
-            <div className="flex items-center gap-2 text-slate-100">
-              <ShieldAlert className="h-5 w-5 text-amber-400" aria-hidden="true" />
-              <h2 className="text-lg font-semibold">Erros Mais Frequentes da Turma</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-100">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-5 w-5 text-amber-400" aria-hidden="true" />
+                <h2 className="text-lg font-semibold">Erros Frequentes e Sinais da Turma</h2>
+              </div>
+              {painel?.sinaisPedagogicos && (
+                <span className="font-mono text-xs text-amber-300">
+                  Violações ESD (RN-11/12): {painel.sinaisPedagogicos.totalViolacoesEsd}
+                </span>
+              )}
             </div>
 
             {!painel || painel.errosFrequentes.length === 0 ? (
@@ -532,6 +539,53 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
                 ))}
               </ul>
             )}
+
+            {painel?.sinaisPedagogicos &&
+              (painel.sinaisPedagogicos.alunosParados.length > 0 ||
+                painel.sinaisPedagogicos.errosRepetidos.length > 0 ||
+                painel.sinaisPedagogicos.dicasPorEtapa.length > 0) && (
+                <div className="mt-4 space-y-3 border-t border-slate-800 pt-4 text-sm">
+                  {painel.sinaisPedagogicos.alunosParados.length > 0 && (
+                    <div className="rounded-lg border border-amber-800 bg-amber-950/40 p-3 text-amber-100">
+                      <p className="font-semibold">Alunos parados há mais de 5 min:</p>
+                      <ul className="mt-1 space-y-1">
+                        {painel.sinaisPedagogicos.alunosParados.map((a) => (
+                          <li key={a.sessaoId}>
+                            {a.alunoNome} ({a.missaoId} · passo {a.passoAtualId ?? 'inicial'} ·{' '}
+                            {Math.floor(a.paradoSeg / 60)} min)
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {painel.sinaisPedagogicos.errosRepetidos.length > 0 && (
+                    <div className="rounded-lg border border-red-800 bg-red-950/40 p-3 text-red-100">
+                      <p className="font-semibold">Mesmo erro repetido 3+ vezes (reforço individual):</p>
+                      <ul className="mt-1 space-y-1">
+                        {painel.sinaisPedagogicos.errosRepetidos.map((r) => (
+                          <li key={`${r.alunoId}-${r.regra}-${r.subcodigo ?? ''}-${r.pecaId ?? ''}`}>
+                            {r.alunoNome}: {r.regra}
+                            {r.subcodigo ? `:${r.subcodigo}` : ''}
+                            {r.pecaId ? ` (${r.pecaId})` : ''} — {r.quantidade}x
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {painel.sinaisPedagogicos.dicasPorEtapa.length > 0 && (
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-slate-200">
+                      <p className="font-semibold text-sky-300">Dicas usadas por etapa:</p>
+                      <p className="mt-1 font-mono text-xs text-slate-300">
+                        {painel.sinaisPedagogicos.dicasPorEtapa
+                          .map((d) => `${d.passoId}: ${d.quantidade}x`)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
           </div>
 
           {/* Lista de alunos e sessões */}

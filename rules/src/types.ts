@@ -229,9 +229,45 @@ export interface EstadoBancada {
 
 export type TipoErroRegra = 'compatibilidade' | 'ordem' | 'esd' | 'energia' | 'montagem';
 
+export type OrientacaoEncaixe = 0 | 90 | 180 | 270;
+
+export type SubcodigoRegra =
+  | 'sem_pulseira_esd'
+  | 'pulseira_esd_retirada'
+  | 'soquete_incompativel'
+  | 'tipo_incompativel'
+  | 'slots_esgotados'
+  | 'ponto_ocupado'
+  | 'formato_incompativel'
+  | 'altura_excedida'
+  | 'potencia_insuficiente'
+  | 'cabos_obrigatorios_ausentes'
+  | 'conector_ausente'
+  | 'interface_incompativel'
+  | 'slots_pcie_esgotados'
+  | 'energia_pcie_ausente'
+  | 'conector_incompativel'
+  | 'ponto_invalido'
+  | 'orientacao_incorreta'
+  | 'pino_painel_incorreto'
+  | 'ferramenta_invalida'
+  | 'fonte_ausente'
+  | 'chave_desligada'
+  | 'conjunto_minimo'
+  | 'sem_video'
+  | 'pre_requisito'
+  | 'pasta_sem_cpu'
+  | 'cooler_sem_cpu'
+  | 'cooler_sem_pasta'
+  | 'espacadores_ausentes'
+  | 'fonte_ligada_ao_cabear'
+  | 'cooler_ausente'
+  | 'fonte_nao_posicionada';
+
 export interface ResultadoRegra {
   permitido: boolean;
   regraId?: string;
+  subcodigo?: SubcodigoRegra;
   tipoErro?: TipoErroRegra;
   mensagem: string;
   comoCorrigir?: string;
@@ -241,15 +277,15 @@ export interface ResultadoRegra {
 export type AcaoBancada =
   | { tipo: 'vestir_esd' }
   | { tipo: 'retirar_esd' }
-  | { tipo: 'encaixar'; pecaId: string; ponto: string }
+  | { tipo: 'encaixar'; pecaId: string; ponto: string; orientacao?: OrientacaoEncaixe }
   | { tipo: 'retirar'; ponto: string }
   | { tipo: 'aplicar_pasta' }
   | { tipo: 'instalar_espacadores' }
   | { tipo: 'conectar_cabo'; pecaId: string; ponto: string }
   | { tipo: 'alternar_fonte'; ligada: boolean }
-  | { tipo: 'jump_power' }
+  | { tipo: 'jump_power'; ponto?: string; ferramentaId?: string }
   | { tipo: 'inspecionar'; pecaId: string; ponto: string }
-  | { tipo: 'usar_dica' };
+  | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {
   notaTotal: number;

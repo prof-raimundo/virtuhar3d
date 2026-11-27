@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,7 +10,14 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { ModoMissao, PecaCatalogo, RegrasParametros } from '@virtuhar3d/rules';
-import { ApiError, fetchMissaoDetalhe, iniciarSessao, type MissaoCompleta } from '../api/client.js';
+import {
+  ApiError,
+  fetchMissaoDetalhe,
+  iniciarSessao,
+  type MissaoCompleta,
+  type QuestaoItem,
+} from '../api/client.js';
+import { embaralharOpcoes } from '../utils/shuffleOptions.js';
 
 interface OrdemServicoScreenProps {
   missaoId: string;
@@ -21,6 +28,7 @@ interface OrdemServicoScreenProps {
     missao: MissaoCompleta;
     pecas: PecaCatalogo[];
     regras: RegrasParametros;
+    questoes: QuestaoItem[];
     modo: ModoMissao;
   }) => void;
 }
@@ -34,11 +42,24 @@ export function OrdemServicoScreen({
   const [missao, setMissao] = useState<MissaoCompleta | null>(null);
   const [pecas, setPecas] = useState<PecaCatalogo[]>([]);
   const [regras, setRegras] = useState<RegrasParametros | null>(null);
+  const [questoes, setQuestoes] = useState<QuestaoItem[]>([]);
   const [etapa, setEtapa] = useState<'os' | 'microaula'>('os');
   const [respostasPrevias, setRespostasPrevias] = useState<Record<string, number>>({});
+  const [shuffleSeed] = useState(() => `${missaoId}-${Date.now()}`);
   const [carregando, setCarregando] = useState(true);
   const [iniciando, setIniciando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  const opcoesPreviasEmbaralhadas = useMemo(() => {
+    if (!missao) {
+      return {};
+    }
+    const mapa: Record<string, ReturnType<typeof embaralharOpcoes>> = {};
+    for (const item of missao.conhecimentosPrevios) {
+      mapa[item.id] = embaralharOpcoes(item.opcoes, `${shuffleSeed}-${item.id}`);
+    }
+    return mapa;
+  }, [missao, shuffleSeed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +72,7 @@ export function OrdemServicoScreen({
           setMissao(data.missao);
           setPecas(data.pecas);
           setRegras(data.regras);
+          setQuestoes(data.questoes ?? []);
         }
       })
       .catch((err: unknown) => {
@@ -86,6 +108,7 @@ export function OrdemServicoScreen({
         missao,
         pecas,
         regras,
+        questoes,
         modo,
       });
     } catch (err) {
@@ -241,11 +264,11 @@ export function OrdemServicoScreen({
                         {idx + 1}. {item.pergunta}
                       </legend>
                       <div className="space-y-2.5">
-                        {item.opcoes.map((opcao, optIdx) => {
-                          const marcada = selecionada === optIdx;
+                        {(opcoesPreviasEmbaralhadas[item.id] ?? []).map((opcao) => {
+                          const marcada = selecionada === opcao.indiceOriginal;
                           return (
                             <label
-                              key={opcao}
+                              key={opcao.indiceOriginal}
                               className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors ${
                                 marcada
                                   ? 'border-sky-500 bg-sky-950/60 text-slate-50'
@@ -259,12 +282,12 @@ export function OrdemServicoScreen({
                                 onChange={() =>
                                   setRespostasPrevias((prev) => ({
                                     ...prev,
-                                    [item.id]: optIdx,
+                                    [item.id]: opcao.indiceOriginal,
                                   }))
                                 }
                                 className="h-4 w-4 accent-sky-500"
                               />
-                              <span>{opcao}</span>
+                              <span>{opcao.texto}</span>
                             </label>
                           );
                         })}

@@ -857,16 +857,17 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
     expect(comEspacadores.resultado.permitido).toBe(true);
     expect(comEspacadores.novoEstado.espacadoresInstalados).toBe(true);
 
-    // Cooler antes da CPU retorna ORDEM-COOLER-CPU
+    // Cooler antes da CPU retorna ORDEM / cooler_sem_cpu
     const coolerSemCpu = executarAcaoBancada(
       { tipo: 'encaixar', pecaId: 'cooler-1151', ponto: 'ponto_soquete' },
       comEspacadores.novoEstado,
       catalogoFixture,
       regrasPadrao,
     );
-    expect(coolerSemCpu.resultado.regraId).toBe('ORDEM-COOLER-CPU');
+    expect(coolerSemCpu.resultado.regraId).toBe('ORDEM');
+    expect(coolerSemCpu.resultado.subcodigo).toBe('cooler_sem_cpu');
 
-    // Peça em ponto errado retorna RN-09
+    // Peça em ponto errado retorna RN-09 / ponto_invalido
     const pontoInvalido = executarAcaoBancada(
       { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_ram1' },
       comEspacadores.novoEstado,
@@ -874,6 +875,7 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
       regrasPadrao,
     );
     expect(pontoInvalido.resultado.regraId).toBe('RN-09');
+    expect(pontoInvalido.resultado.subcodigo).toBe('ponto_invalido');
 
     // 2º pente de RAM em placa-mãe que só possui 1 slot RAM retorna RN-02
     const placa1Slot: PecaCatalogo = {
@@ -1021,10 +1023,14 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
       catalogoFixture,
       regrasPadrao,
     ).novoEstado;
-    expect(
-      executarAcaoBancada({ tipo: 'jump_power' }, estado, catalogoFixture, regrasPadrao).resultado
-        .regraId,
-    ).toBe('ordem');
+    const semCoolerRes = executarAcaoBancada(
+      { tipo: 'jump_power' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+    ).resultado;
+    expect(semCoolerRes.regraId).toBe('ORDEM');
+    expect(semCoolerRes.subcodigo).toBe('cooler_ausente');
 
     // 6. Instala pasta e cooler, mas sem cabo HDMI -> monitor sem sinal
     estado = executarAcaoBancada(
@@ -1039,10 +1045,14 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
       catalogoFixture,
       regrasPadrao,
     ).novoEstado;
-    expect(
-      executarAcaoBancada({ tipo: 'jump_power' }, estado, catalogoFixture, regrasPadrao).resultado
-        .regraId,
-    ).toBe('RN-10');
+    const semVideoRes = executarAcaoBancada(
+      { tipo: 'jump_power' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+    ).resultado;
+    expect(semVideoRes.regraId).toBe('RN-10');
+    expect(semVideoRes.subcodigo).toBe('sem_video');
 
     // 7. GPU que exige PCIE_6P com fonte sem PCIE_6P -> RN-08
     const catalogoFonteSemPcie: Record<string, PecaCatalogo> = {
@@ -1080,5 +1090,211 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
     // 8. Tempo >= limiteZero zera nota de tempo
     const notaTempoZero = calcularPontuacao(estado, 2500, 900, regrasPadrao);
     expect(notaTempoZero.notaTempo).toBe(0);
+  });
+
+  it('valida orientação de CPU/RAM, ESD ao retirar, fonte em alternar_fonte, revogação de passos e pinos distratores', () => {
+    let estado = criarEstadoInicial(missaoBancadaFixture, 'guiado');
+
+    // Ligar fonte sem fonte instalada -> ORDEM / fonte_nao_posicionada
+    const ligarSemFonte = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(ligarSemFonte.resultado.permitido).toBe(false);
+    expect(ligarSemFonte.resultado.regraId).toBe('ORDEM');
+    expect(ligarSemFonte.resultado.subcodigo).toBe('fonte_nao_posicionada');
+
+    estado = executarAcaoBancada(
+      { tipo: 'vestir_esd' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+
+    // CPU com orientação 90° -> RN-09 / orientacao_incorreta
+    const cpuGirada = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_soquete', orientacao: 90 },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(cpuGirada.resultado.permitido).toBe(false);
+    expect(cpuGirada.resultado.regraId).toBe('RN-09');
+    expect(cpuGirada.resultado.subcodigo).toBe('orientacao_incorreta');
+
+    // RAM com orientação 180° -> RN-09 / orientacao_incorreta
+    const ramGirada = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'ram-ddr4', ponto: 'ponto_ram1', orientacao: 180 },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(ramGirada.resultado.permitido).toBe(false);
+    expect(ramGirada.resultado.regraId).toBe('RN-09');
+    expect(ramGirada.resultado.subcodigo).toBe('orientacao_incorreta');
+
+    // Instalar CPU + pasta + cooler e tentar encaixar segunda CPU no mesmo soquete -> RN-09 / ponto_ocupado (não RN-08)
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_soquete', orientacao: 0 },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+    const soqueteOcupado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(soqueteOcupado.resultado.permitido).toBe(false);
+    expect(soqueteOcupado.resultado.regraId).toBe('RN-09');
+    expect(soqueteOcupado.resultado.subcodigo).toBe('ponto_ocupado');
+
+    estado = executarAcaoBancada(
+      { tipo: 'aplicar_pasta' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cooler-1151', ponto: 'ponto_soquete' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+    expect(estado.passosConcluidos).toContain('instalar-cpu');
+    expect(estado.passosConcluidos).toContain('aplicar-pasta');
+    expect(estado.passosConcluidos).toContain('instalar-cooler');
+
+    // Retirar pulseira ESD e tentar retirar CPU -> RN-12 / pulseira_esd_retirada
+    const semEsd = executarAcaoBancada(
+      { tipo: 'retirar_esd' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+    const retirarCpuSemEsd = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_soquete' },
+      semEsd,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(retirarCpuSemEsd.resultado.permitido).toBe(false);
+    expect(retirarCpuSemEsd.resultado.regraId).toBe('RN-12');
+    expect(retirarCpuSemEsd.resultado.subcodigo).toBe('pulseira_esd_retirada');
+    expect(retirarCpuSemEsd.novoEstado.violacoesEsd).toBe(1);
+
+    // Recolocar ESD e retirar CPU -> revoga passos dependentes e limpa pasta térmica
+    const comEsdDeNovo = executarAcaoBancada(
+      { tipo: 'vestir_esd' },
+      semEsd,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    ).novoEstado;
+    const retiradaCpuOk = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_soquete' },
+      comEsdDeNovo,
+      catalogoFixture,
+      regrasPadrao,
+      missaoBancadaFixture,
+    );
+    expect(retiradaCpuOk.resultado.permitido).toBe(true);
+    expect(retiradaCpuOk.novoEstado.pastaTermicaAplicada).toBe(false);
+    expect(retiradaCpuOk.novoEstado.passosConcluidos).not.toContain('instalar-cpu');
+    expect(retiradaCpuOk.novoEstado.passosConcluidos).not.toContain('aplicar-pasta');
+    expect(retiradaCpuOk.novoEstado.passosConcluidos).not.toContain('instalar-cooler');
+
+    // Jump no pino distrator RESET_SW -> RN-09 / pino_painel_incorreto
+    const jumpReset = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_reset' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+    );
+    expect(jumpReset.resultado.permitido).toBe(false);
+    expect(jumpReset.resultado.regraId).toBe('RN-09');
+    expect(jumpReset.resultado.subcodigo).toBe('pino_painel_incorreto');
+
+    // Jump com ferramenta inválida -> RN-09 / ferramenta_invalida
+    const jumpFerramentaErrada = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power', ferramentaId: 'ram-ddr4' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+    );
+    expect(jumpFerramentaErrada.resultado.permitido).toBe(false);
+    expect(jumpFerramentaErrada.resultado.regraId).toBe('RN-09');
+    expect(jumpFerramentaErrada.resultado.subcodigo).toBe('ferramenta_invalida');
+
+    // alternar_fonte respeita pré-requisitos da missão e revoga passo ao desligar
+    const missaoComFonte: MissaoDefinicao = {
+      ...missaoBancadaFixture,
+      passos: [
+        ...missaoBancadaFixture.passos,
+        {
+          id: 'ligar-fonte',
+          descricao: 'Ligar fonte',
+          preRequisitos: ['instalar-cooler'],
+          acaoEsperada: { tipo: 'ligar_fonte', peca: 'fonte-500w', em: 'ponto_fonte' },
+        },
+      ],
+    };
+    const comFonte = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+      retiradaCpuOk.novoEstado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoComFonte,
+    ).novoEstado;
+    const ligarAntesDoCooler = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      comFonte,
+      catalogoFixture,
+      regrasPadrao,
+      missaoComFonte,
+    );
+    expect(ligarAntesDoCooler.resultado.permitido).toBe(false);
+    expect(ligarAntesDoCooler.resultado.regraId).toBe('ORDEM');
+    expect(ligarAntesDoCooler.resultado.subcodigo).toBe('pre_requisito');
+
+    // Com pré-requisitos ok, ligar e depois desligar revoga 'ligar-fonte'
+    const prontoComFonte = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoComFonte,
+    ).novoEstado;
+    const ligadoOk = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      prontoComFonte,
+      catalogoFixture,
+      regrasPadrao,
+      missaoComFonte,
+    );
+    expect(ligadoOk.resultado.permitido).toBe(true);
+    expect(ligadoOk.novoEstado.passosConcluidos).toContain('ligar-fonte');
+    const desligadoOk = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      ligadoOk.novoEstado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoComFonte,
+    );
+    expect(desligadoOk.resultado.permitido).toBe(true);
+    expect(desligadoOk.novoEstado.passosConcluidos).not.toContain('ligar-fonte');
   });
 });

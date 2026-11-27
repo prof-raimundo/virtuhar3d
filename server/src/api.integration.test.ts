@@ -568,4 +568,193 @@ describe('API VIRTUHAR3D — Integração, Autenticação, Persistência e RBAC'
     });
     expect(profBCriaProf.statusCode).toBe(403);
   });
+
+  it('garante idempotência de eventos por seq, persiste respostas de questões e calcula sinais pedagógicos no painel', async () => {
+    const { app, advanceMinutes } = await setupApp();
+
+    const alunoLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'aluno.teste', senha: 'Aluno@Virtuhar2026' },
+    });
+    const alunoCookie = extractCookieValue(alunoLogin.headers['set-cookie'], 'vh3d_sessao');
+
+    const m01Detalhe = await app.inject({
+      method: 'GET',
+      url: '/api/missoes/M01',
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(m01Detalhe.statusCode).toBe(200);
+    expect(m01Detalhe.json<{ questoes: Array<{ id: string }> }>().questoes.length).toBeGreaterThanOrEqual(5);
+
+    // Sessão 1: eventos estruturados com seq (reenvio idempotente) + respostas + conclusão
+    const s1Res = await app.inject({
+      method: 'POST',
+      url: '/api/sessoes',
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { missaoId: 'M01', modo: 'guiado' },
+    });
+    const s1Id = s1Res.json<{ sessao: { id: string } }>().sessao.id;
+
+    const eventosPayload = [
+      {
+        seq: 1,
+        instanteMs: 500,
+        tipo: 'regra_violada',
+        regra: 'RN-11',
+        detalhe: { subcodigo: 'sem_pulseira_esd', tipoErro: 'esd', pecaId: 'cpu-lga1151-i3' },
+      },
+      {
+        seq: 2,
+        instanteMs: 1200,
+        tipo: 'regra_violada',
+        regra: 'RN-11',
+        detalhe: { subcodigo: 'sem_pulseira_esd', tipoErro: 'esd', pecaId: 'cpu-lga1151-i3' },
+      },
+      {
+        seq: 3,
+        instanteMs: 2100,
+        tipo: 'regra_violada',
+        regra: 'RN-11',
+        detalhe: { subcodigo: 'sem_pulseira_esd', tipoErro: 'esd', pecaId: 'cpu-lga1151-i3' },
+      },
+      {
+        seq: 4,
+        instanteMs: 3200,
+        tipo: 'dica_usada',
+        detalhe: { passoId: 'instalar-cooler' },
+      },
+    ];
+
+    const envio1 = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${s1Id}/eventos`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { eventos: eventosPayload },
+    });
+    expect(envio1.statusCode).toBe(202);
+    expect(envio1.json<{ inseridos: number; ignorados: number }>()).toMatchObject({
+      inseridos: 4,
+      ignorados: 0,
+    });
+
+    // Reenvio do mesmo lote com mesmos seq -> 100% idempotente
+    const envioDuplicado = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${s1Id}/eventos`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { eventos: eventosPayload },
+    });
+    expect(envioDuplicado.statusCode).toBe(202);
+    expect(envioDuplicado.json<{ inseridos: number; ignorados: number }>()).toMatchObject({
+      inseridos: 0,
+      ignorados: 4,
+    });
+
+    const concluirS1 = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${s1Id}/concluir`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: {
+        tempoSeg: 300,
+        dicasUsadas: 1,
+        violacoesEsd: 3,
+        errosOrdem: 0,
+        pecasRecusadasCompatibilidade: [],
+        postExibido: true,
+        respostas: [
+          { questaoId: 'q-m01-03', resposta: 2, correta: true },
+          { questaoId: 'q-m01-04', resposta: 0, correta: false },
+        ],
+      },
+    });
+    expect(concluirS1.statusCode).toBe(200);
+
+    const relS1 = await app.inject({
+      method: 'GET',
+      url: `/api/relatorios/${s1Id}`,
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(relS1.statusCode).toBe(200);
+    const relJson = relS1.json<{
+      relatorio: {
+        erros: Array<{ tipo: string; regra: string; quantidade: number }>;
+        respostas: Array<{ questaoId: string; correta: boolean }>;
+      };
+    }>().relatorio;
+    expect(relJson.erros).toContainEqual({
+      tipo: 'erro_esd',
+      regra: 'RN-11:sem_pulseira_esd',
+      quantidade: 3,
+    });
+    expect(relJson.respostas).toHaveLength(2);
+
+    // Sessão 2: em andamento parada por > 5 min -> aparece em alunosParados
+    const s2Res = await app.inject({
+      method: 'POST',
+      url: '/api/sessoes',
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { missaoId: 'M00', modo: 'guiado' },
+    });
+    const s2Id = s2Res.json<{ sessao: { id: string } }>().sessao.id;
+    await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${s2Id}/eventos`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: {
+        eventos: [
+          {
+            seq: 1,
+            instanteMs: 1000,
+            tipo: 'passo_concluido',
+            detalhe: { passoId: 'vestir-pulseira-esd', passoAtualId: 'inspecionar-placa-mae' },
+          },
+        ],
+      },
+    });
+
+    advanceMinutes(7);
+
+    const profLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'prof.raimundo', senha: 'Prof@Virtuhar2026' },
+    });
+    const profCookie = extractCookieValue(profLogin.headers['set-cookie'], 'vh3d_sessao');
+    const turmasRes = await app.inject({
+      method: 'GET',
+      url: '/api/professor/turmas',
+      cookies: { vh3d_sessao: profCookie },
+    });
+    const turmaId = turmasRes.json<{ turmas: Array<{ id: string }> }>().turmas[0]?.id;
+
+    const painelRes = await app.inject({
+      method: 'GET',
+      url: `/api/professor/turmas/${turmaId}/painel`,
+      cookies: { vh3d_sessao: profCookie },
+    });
+    expect(painelRes.statusCode).toBe(200);
+    const painel = painelRes.json<{
+      sinaisPedagogicos: {
+        alunosParados: Array<{ sessaoId: string; passoAtualId: string | null }>;
+        errosRepetidos: Array<{ regra: string; subcodigo: string | null; quantidade: number }>;
+        totalViolacoesEsd: number;
+        dicasPorEtapa: Array<{ passoId: string; quantidade: number }>;
+      };
+    }>();
+
+    expect(painel.sinaisPedagogicos.totalViolacoesEsd).toBe(3);
+    expect(painel.sinaisPedagogicos.errosRepetidos).toContainEqual(
+      expect.objectContaining({
+        regra: 'RN-11',
+        subcodigo: 'sem_pulseira_esd',
+        quantidade: 3,
+      }),
+    );
+    expect(painel.sinaisPedagogicos.dicasPorEtapa).toContainEqual({
+      passoId: 'instalar-cooler',
+      quantidade: 1,
+    });
+    expect(painel.sinaisPedagogicos.alunosParados.some((a) => a.sessaoId === s2Id)).toBe(true);
+  });
 });

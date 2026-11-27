@@ -7,13 +7,45 @@ import { loadValidatedContent } from './contentLoader.js';
 import { createPgPool, runMigrations, type DbPool, type QueryResultRow } from './db.js';
 import { seedInitialData } from './seed.js';
 
+const UNREACHABLE_DB_CODES = new Set(['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN', 'ETIMEDOUT']);
+
+function getUnreachableDbErrorCode(err: unknown): string | null {
+  if (typeof err !== 'object' || err === null) {
+    return null;
+  }
+  const code = 'code' in err && typeof err.code === 'string' ? err.code : null;
+  if (code && UNREACHABLE_DB_CODES.has(code)) {
+    return code;
+  }
+  if (err instanceof AggregateError) {
+    for (const inner of err.errors) {
+      const innerCode = getUnreachableDbErrorCode(inner);
+      if (innerCode) {
+        return innerCode;
+      }
+    }
+  }
+  return null;
+}
+
 async function createDevDatabase(): Promise<{ db: DbPool; mode: 'postgres' | 'pg-mem' }> {
   const url = process.env.DATABASE_URL;
   if (url) {
     const db = createPgPool(url);
-    await runMigrations(db);
-    await seedInitialData(db);
-    return { db, mode: 'postgres' };
+    try {
+      await runMigrations(db);
+      await seedInitialData(db);
+      return { db, mode: 'postgres' };
+    } catch (err: unknown) {
+      await db.end().catch(() => undefined);
+      const unreachableCode = getUnreachableDbErrorCode(err);
+      if (!unreachableCode) {
+        throw err;
+      }
+      console.warn(
+        `PostgreSQL indisponível em DATABASE_URL (${unreachableCode}); iniciando com banco em memória (pg-mem).`,
+      );
+    }
   }
 
   const mem = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });

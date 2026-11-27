@@ -270,6 +270,7 @@ export const MissaoSchema = z.object({
         opcoes: z.array(z.string().min(1)).min(2),
         correta: z.number().int().nonnegative(),
         explicacao: z.string().min(5),
+        regras: z.array(z.string().min(2)).optional(),
       }),
     )
     .min(1),
@@ -310,6 +311,7 @@ export const QuestaoSchema = z.object({
   opcoes: z.array(z.string().min(1)).min(2),
   correta: z.number().int().nonnegative(),
   explicacao: z.string().min(5),
+  regras: z.array(z.string().min(2)).optional(),
   tags: z.array(z.string().min(2)).min(1),
 });
 
