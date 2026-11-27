@@ -118,4 +118,43 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     );
     expect(gota.triangles).toBeLessThanOrEqual(200);
   });
+
+  it('valida pacote V1 M02 gerado pelo mak3d (25 GLBs Meshopt+WebP, D-21..D-25 e nós animáveis AC-16)', () => {
+    const mobo = parseGlbBuffer(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'public/modelos/placa_mae/placa-mae-lga1151.glb'),
+      ),
+    );
+    expect(mobo.snapPoints).toContain('ponto_f_panel_reset');
+    expect(mobo.snapPoints).toContain('ponto_sata1');
+    expect(mobo.snapPoints).toContain('ponto_m2');
+    expect(mobo.extensionsUsed).toContain('EXT_meshopt_compression');
+    expect(mobo.extensionsUsed).toContain('EXT_texture_webp');
+
+    const bancada = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/bancada/bancada-esd.glb')),
+    );
+    expect(bancada.snapPoints).toContain('ponto_gabinete');
+
+    const gabinete = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/gabinete/gabinete-atx.glb')),
+    );
+    expect(gabinete.nodes).toContain('botao_power');
+    expect(gabinete.extensionsUsed).toContain('EXT_meshopt_compression');
+    expect(gabinete.extensionsUsed).toContain('EXT_texture_webp');
+
+    const coolerTorre = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/cooler/cooler-torre-170mm.glb')),
+    );
+    expect(coolerTorre.nodes).toContain('ventoinha');
+    expect(coolerTorre.snapPoints).toContain('ponto_soquete');
+
+    const gpu = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/gpu/gpu-gtx-pcie.glb')),
+    );
+    expect(gpu.nodes).toContain('ventoinha_1');
+    expect(gpu.nodes).toContain('ventoinha_2');
+    expect(gpu.snapPoints).toContain('ponto_pcie1');
+    expect(gpu.snapPoints).toContain('ponto_pcie_energia');
+  });
 });

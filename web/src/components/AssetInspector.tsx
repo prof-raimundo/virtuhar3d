@@ -8,6 +8,7 @@ import {
   type ResultadoRegra,
 } from '@virtuhar3d/rules';
 import { disposeObject3D, extractSnapPoints, loadGlbAsset } from '../three/gltfLoader.js';
+import pecasCatalogJson from '../../../content/data/pecas.json';
 
 interface AssetOption {
   id: string;
@@ -16,162 +17,24 @@ interface AssetOption {
   url: string;
 }
 
+const CATALOGO_INSPECTOR: Record<string, PecaCatalogo> = Object.fromEntries(
+  (pecasCatalogJson.pecas as unknown as PecaCatalogo[]).map((p) => [p.id, p]),
+);
+
 const MVP_ASSETS: AssetOption[] = [
-  {
-    id: 'placa-mae-lga1151',
-    lote: 'A',
-    label: '[Lote A] Placa-Mãe ATX LGA1151 Completa',
-    url: '/modelos/placa_mae/placa-mae-lga1151.glb',
-  },
-  {
-    id: 'ram-ddr4-8gb',
-    lote: 'Fatia',
-    label: '[Fatia] RAM DDR4 8 GB (MO-309)',
-    url: '/modelos/ram/ram-ddr4-8gb.glb',
-  },
-  {
-    id: 'ram-ddr3-4gb',
-    lote: 'Fatia',
-    label: '[Fatia] RAM DDR3 4 GB (MO-269 — incompat.)',
-    url: '/modelos/ram/ram-ddr3-4gb.glb',
-  },
-  {
-    id: 'cpu-lga1151-i3',
-    lote: 'B',
-    label: '[Lote B] CPU LGA1151 (37,5 mm)',
-    url: '/modelos/cpu/cpu-lga1151-i3.glb',
-  },
-  {
-    id: 'cpu-am4-ryzen',
-    lote: 'B',
-    label: '[Lote B] CPU AM4 PGA (40 mm — incompat.)',
-    url: '/modelos/cpu/cpu-am4-ryzen.glb',
-  },
-  {
-    id: 'cooler-lga1151',
-    lote: 'B',
-    label: '[Lote B] Cooler Box PWM (ventoinha)',
-    url: '/modelos/cooler/cooler-lga1151.glb',
-  },
-  {
-    id: 'pasta-termica',
-    lote: 'B',
-    label: '[Lote B] Seringa de Pasta Térmica',
-    url: '/modelos/ferramentas/pasta-termica.glb',
-  },
+  ...(pecasCatalogJson.pecas as unknown as PecaCatalogo[]).map((p) => ({
+    id: p.id,
+    lote: p.tipo.toUpperCase(),
+    label: `[${p.tipo.toUpperCase()}] ${p.nome}`,
+    url: `/${p.modelo3d}`,
+  })),
   {
     id: 'pasta-gota',
-    lote: 'B',
-    label: '[Lote B] Gota de Pasta Térmica (D-09)',
+    lote: 'AUX',
+    label: '[AUX] Gota de Pasta Térmica (D-09)',
     url: '/modelos/ferramentas/pasta-gota.glb',
   },
-  {
-    id: 'fonte-500w',
-    lote: 'C',
-    label: '[Lote C] Fonte ATX 500W (ventoinha/interruptor)',
-    url: '/modelos/fonte/fonte-500w.glb',
-  },
-  {
-    id: 'cabo-atx-24p',
-    lote: 'C',
-    label: '[Lote C] Cabo ATX 24 Pinos',
-    url: '/modelos/cabos/cabo-atx-24p.glb',
-  },
-  {
-    id: 'cabo-eps-8p',
-    lote: 'C',
-    label: '[Lote C] Cabo EPS 8 Pinos',
-    url: '/modelos/cabos/cabo-eps-8p.glb',
-  },
-  {
-    id: 'cabo-video-hdmi',
-    lote: 'C',
-    label: '[Lote C] Cabo de Vídeo HDMI',
-    url: '/modelos/cabos/cabo-video-hdmi.glb',
-  },
-  {
-    id: 'bancada-esd',
-    lote: 'D',
-    label: '[Lote D] Bancada com Tapete ESD',
-    url: '/modelos/bancada/bancada-esd.glb',
-  },
-  {
-    id: 'monitor-virtual',
-    lote: 'D',
-    label: '[Lote D] Monitor Virtual (tela POST D-07)',
-    url: '/modelos/perifericos/monitor-virtual.glb',
-  },
-  {
-    id: 'pulseira-esd',
-    lote: 'D',
-    label: '[Lote D] Pulseira Antiestática ESD',
-    url: '/modelos/ferramentas/pulseira-esd.glb',
-  },
-  {
-    id: 'chave-fenda',
-    lote: 'D',
-    label: '[Lote D] Chave de Fenda Isolada (6 mm)',
-    url: '/modelos/ferramentas/chave-fenda.glb',
-  },
 ];
-
-const CATALOGO_INSPECTOR: Record<string, PecaCatalogo> = {
-  'placa-mae-lga1151': {
-    id: 'placa-mae-lga1151',
-    tipo: 'placa_mae',
-    nome: 'Placa-Mãe ATX LGA1151 DDR4',
-    modelo3d: 'modelos/placa_mae/placa-mae-lga1151.glb',
-    pontosDeEncaixe: [
-      'ponto_soquete',
-      'ponto_ram1',
-      'ponto_ram2',
-      'ponto_pcie1',
-      'ponto_24pinos',
-      'ponto_eps',
-      'ponto_cpu_fan',
-      'ponto_f_panel_power',
-      'ponto_hdmi_placa',
-    ],
-    sensivelESD: true,
-    consumoW: 35,
-    descricao: 'Placa-mãe padrão ATX LGA1151 DDR4',
-    textoAlternativo: 'Placa-mãe ATX LGA1151 DDR4',
-    atributos: {
-      soquete: 'LGA1151',
-      formato: 'ATX',
-      tipoRam: 'DDR4',
-      slotsRam: 2,
-      slotsPcie: 1,
-      interfacesArmazenamento: ['SATA', 'M.2'],
-      saidaVideo: true,
-      conectoresEnergia: ['ATX_24P', 'EPS_8P'],
-    },
-  },
-  'ram-ddr4-8gb': {
-    id: 'ram-ddr4-8gb',
-    tipo: 'ram',
-    nome: 'Módulo de Memória DDR4 8 GB 2666 MHz',
-    modelo3d: 'modelos/ram/ram-ddr4-8gb.glb',
-    pontosDeEncaixe: ['ponto_ram1', 'ponto_ram2'],
-    sensivelESD: true,
-    consumoW: 4,
-    descricao: 'Módulo DIMM DDR4 288 pinos',
-    textoAlternativo: 'Módulo de memória RAM DDR4',
-    atributos: { tipo: 'DDR4', capacidadeGB: 8, frequenciaMhz: 2666 },
-  },
-  'ram-ddr3-4gb': {
-    id: 'ram-ddr3-4gb',
-    tipo: 'ram',
-    nome: 'Módulo de Memória DDR3 4 GB 1600 MHz',
-    modelo3d: 'modelos/ram/ram-ddr3-4gb.glb',
-    pontosDeEncaixe: ['ponto_ram1', 'ponto_ram2'],
-    sensivelESD: true,
-    consumoW: 5,
-    descricao: 'Módulo DIMM DDR3 240 pinos',
-    textoAlternativo: 'Módulo de memória RAM DDR3',
-    atributos: { tipo: 'DDR3', capacidadeGB: 4, frequenciaMhz: 1600 },
-  },
-};
 
 interface InspectionMetrics {
   url: string;

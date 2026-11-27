@@ -40,6 +40,7 @@ interface GltfMesh {
 
 interface GltfNode {
   name?: string;
+  scale?: number[];
 }
 
 interface GltfBufferView {
@@ -55,6 +56,8 @@ interface GltfImage {
 
 interface GltfJson {
   asset?: { version?: string };
+  extensionsUsed?: string[];
+  extensionsRequired?: string[];
   nodes?: GltfNode[];
   meshes?: GltfMesh[];
   accessors?: GltfAccessor[];
@@ -67,6 +70,8 @@ export interface ParsedGlbSummary {
   triangles: number;
   nodes: string[];
   snapPoints: string[];
+  extensionsUsed: string[];
+  invalidScaleNodes: string[];
   textures: Array<{
     mimeType: string;
     width: number | null;
@@ -93,6 +98,7 @@ export interface MissaoJsonEntry {
   pecasDisponiveis: string[];
   estadoInicial?: {
     instaladas?: Record<string, string>;
+    pecasInstaladas?: Array<{ pecaId: string; ponto: string }>;
   };
 }
 
@@ -208,6 +214,20 @@ export function parseGlbBuffer(buffer: Buffer): ParsedGlbSummary {
     .map((n) => n.name)
     .filter((name): name is string => Boolean(name));
   const snapPoints = nodes.filter((name) => name.startsWith('ponto_'));
+  const extensionsUsed = Array.from(
+    new Set([...(gltfJson.extensionsUsed ?? []), ...(gltfJson.extensionsRequired ?? [])]),
+  ).sort();
+  const invalidScaleNodes: string[] = [];
+  for (const [idx, node] of (gltfJson.nodes ?? []).entries()) {
+    if (node.scale) {
+      const ok =
+        node.scale.length === 3 &&
+        node.scale.every((v) => Number.isFinite(v) && Math.abs(v - 1) <= 1e-5);
+      if (!ok) {
+        invalidScaleNodes.push(`${node.name ?? `node[${idx}]`}:${JSON.stringify(node.scale)}`);
+      }
+    }
+  }
 
   const bufferViews = gltfJson.bufferViews ?? [];
   const textures: ParsedGlbSummary['textures'] = [];
@@ -234,6 +254,8 @@ export function parseGlbBuffer(buffer: Buffer): ParsedGlbSummary {
     triangles,
     nodes,
     snapPoints,
+    extensionsUsed,
+    invalidScaleNodes,
     textures,
   };
 }
@@ -304,6 +326,7 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
   let totalGlbBytes = 0;
   let totalGlbTriangles = 0;
   const glbSizeByRelativePath = new Map<string, number>();
+  const glbTrianglesByRelativePath = new Map<string, number>();
 
   for (const absPath of glbFiles) {
     const relFromPublic = path.relative(path.join(rootDir, 'public'), absPath).replace(/\\/g, '/');
@@ -314,6 +337,19 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
       totalGlbBytes += parsed.bytes;
       totalGlbTriangles += parsed.triangles;
       glbSizeByRelativePath.set(relFromPublic, parsed.bytes);
+      glbTrianglesByRelativePath.set(relFromPublic, parsed.triangles);
+
+      if (parsed.extensionsUsed.includes('KHR_draco_mesh_compression')) {
+        errors.push(
+          `Asset "${relFromPublic}" usa KHR_draco_mesh_compression (proibido — use EXT_meshopt_compression, AC-04).`,
+        );
+      }
+
+      if (parsed.invalidScaleNodes.length > 0) {
+        errors.push(
+          `Asset "${relFromPublic}" possui nós com scale != (1,1,1) (AC-13): ${parsed.invalidScaleNodes.join(', ')}.`,
+        );
+      }
 
       if (parsed.bytes > MAX_GLB_BYTES) {
         errors.push(
@@ -401,6 +437,7 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
     const ids = new Set<string>([
       ...missao.pecasDisponiveis,
       ...Object.values(missao.estadoInicial?.instaladas ?? {}),
+      ...(missao.estadoInicial?.pecasInstaladas?.map((item) => item.pecaId) ?? []),
     ]);
 
     let missionBytes = 0;
@@ -412,7 +449,8 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
         continue;
       }
       missionBytes += glbSizeByRelativePath.get(peca.modelo3d) ?? 0;
-      estimatedTriangles += TRIANGLE_BUDGET_BY_TIPO[peca.tipo] ?? 3000;
+      estimatedTriangles +=
+        glbTrianglesByRelativePath.get(peca.modelo3d) ?? TRIANGLE_BUDGET_BY_TIPO[peca.tipo] ?? 3000;
     }
 
     if (missionBytes > MAX_MISSION_BYTES) {
