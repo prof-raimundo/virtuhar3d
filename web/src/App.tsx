@@ -9,6 +9,7 @@ import {
   type UsuarioSessao,
 } from './api/client.js';
 import { BancadaWorkspace } from './components/BancadaWorkspace.js';
+import { CreditosLicencasModal } from './components/CreditosLicencasModal.js';
 import { LoginScreen } from './components/LoginScreen.js';
 import { OrdemServicoScreen } from './components/OrdemServicoScreen.js';
 import { ProfessorPanelScreen } from './components/ProfessorPanelScreen.js';
@@ -40,6 +41,7 @@ export function VirtuharApp() {
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
   const [verificandoSessao, setVerificandoSessao] = useState(true);
   const [rota, setRota] = useState<RotaMvp>({ tela: 'trilha' });
+  const [creditosAberto, setCreditosAberto] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,8 +160,11 @@ export function VirtuharApp() {
         usuario={usuario}
         activeTab={activeTab}
         onNavigate={handleNavigateTab}
+        onOpenCreditos={() => setCreditosAberto(true)}
         onLogout={() => void handleLogout()}
       />
+
+      <CreditosLicencasModal open={creditosAberto} onClose={() => setCreditosAberto(false)} />
 
       {rota.tela === 'trilha' && (
         <TrilhaMissoesScreen

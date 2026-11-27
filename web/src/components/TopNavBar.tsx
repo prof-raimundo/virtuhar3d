@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react';
+import { BookOpen, LogOut } from 'lucide-react';
 import type { UsuarioSessao } from '../api/client.js';
 
 export type NavTab = 'missoes' | 'relatorios' | 'painel';
@@ -7,10 +7,17 @@ interface TopNavBarProps {
   usuario: UsuarioSessao;
   activeTab: NavTab;
   onNavigate: (tab: NavTab) => void;
+  onOpenCreditos: () => void;
   onLogout: () => void;
 }
 
-export function TopNavBar({ usuario, activeTab, onNavigate, onLogout }: TopNavBarProps) {
+export function TopNavBar({
+  usuario,
+  activeTab,
+  onNavigate,
+  onOpenCreditos,
+  onLogout,
+}: TopNavBarProps) {
   const isProfessorOrAdmin = usuario.perfil === 'professor' || usuario.perfil === 'admin';
 
   return (
@@ -64,7 +71,15 @@ export function TopNavBar({ usuario, activeTab, onNavigate, onLogout }: TopNavBa
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenCreditos}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <BookOpen className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Créditos 3D</span>
+          </button>
           <span className="hidden text-sm text-slate-300 md:inline">
             {usuario.nome}
             <span aria-hidden="true" className="mx-1.5 text-slate-600">

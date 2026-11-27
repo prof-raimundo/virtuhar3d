@@ -42,6 +42,9 @@ jobs:
       - name: Executar testes e verificar limiares de cobertura (Vitest)
         run: npm run test:coverage
 
+      - name: Simular carga de 45 alunos simultâneos (RNF-06 / Doc 14)
+        run: npm run test:load
+
       - name: Auditar dependências de produção (vulnerabilidades altas/críticas)
         run: if [ -f package-lock.json ]; then npm audit --omit=dev --audit-level=high; else npm i --package-lock-only && npm audit --omit=dev --audit-level=high; fi
 

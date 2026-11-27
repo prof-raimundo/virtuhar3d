@@ -268,7 +268,7 @@ export function registerMissoesSessoesRoutes(
       seqsExistentesRes.rows.map((r) => r.seq).filter((s): s is number => typeof s === 'number'),
     );
 
-    let inseridos = 0;
+    const novosEventos: Array<(typeof parsed.data.eventos)[number]> = [];
     let ignorados = 0;
 
     for (const ev of parsed.data.eventos) {
@@ -279,11 +279,18 @@ export function registerMissoesSessoesRoutes(
         }
         seqsVistos.add(ev.seq);
       }
+      novosEventos.push(ev);
+    }
 
-      await authCtx.db.query(
-        `INSERT INTO eventos_sessao (id, sessao_id, seq, instante_ms, tipo, regra, detalhe)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [
+    if (novosEventos.length > 0) {
+      const placeholders: string[] = [];
+      const values: unknown[] = [];
+      novosEventos.forEach((ev, idx) => {
+        const base = idx * 7;
+        placeholders.push(
+          `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`,
+        );
+        values.push(
           crypto.randomUUID(),
           params.id,
           ev.seq ?? null,
@@ -291,14 +298,19 @@ export function registerMissoesSessoesRoutes(
           ev.tipo,
           ev.regra ?? null,
           JSON.stringify(ev.detalhe ?? {}),
-        ],
+        );
+      });
+
+      await authCtx.db.query(
+        `INSERT INTO eventos_sessao (id, sessao_id, seq, instante_ms, tipo, regra, detalhe)
+         VALUES ${placeholders.join(', ')}`,
+        values,
       );
-      inseridos += 1;
     }
 
     return reply.status(202).send({
       recebidos: parsed.data.eventos.length,
-      inseridos,
+      inseridos: novosEventos.length,
       ignorados,
     });
   });

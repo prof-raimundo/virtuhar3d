@@ -32,6 +32,8 @@ export default tseslint.config(
       globals: {
         console: 'readonly',
         Buffer: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },

@@ -143,13 +143,15 @@ export async function resolveAuthenticatedUser(
     return null;
   }
 
-  // Renovação deslizante (RN-20: 30 min de inatividade)
+  // Renovação deslizante (RN-20: 30 min de inatividade) com throttle de 1 min para reduzir escritas concorrentes
   const novaExpiracao = new Date(now.getTime() + ctx.sessionTtlMinutes * 60_000);
-  await ctx.db.query('UPDATE sessoes_login SET expira_em = $1 WHERE id = $2', [
-    novaExpiracao,
-    tokenHash,
-  ]);
-  setSessionCookie(reply, rawToken, ctx.cookieSecure, ctx.sessionTtlMinutes);
+  if (novaExpiracao.getTime() - expiraEm.getTime() >= 60_000) {
+    await ctx.db.query('UPDATE sessoes_login SET expira_em = $1 WHERE id = $2', [
+      novaExpiracao,
+      tokenHash,
+    ]);
+    setSessionCookie(reply, rawToken, ctx.cookieSecure, ctx.sessionTtlMinutes);
+  }
 
   return {
     id: row.usuario_id,

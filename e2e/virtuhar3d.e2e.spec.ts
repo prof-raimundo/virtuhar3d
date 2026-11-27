@@ -99,6 +99,14 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M00/ })).toBeVisible();
     await expect(page.getByText(/100\/100|\/100/)).toBeVisible();
     await assertNoSeriousA11yViolations(page, 'Relatório Final M00');
+
+    // Abrir modal de Créditos e Licenças 3D (Doc 12 §5 / RNF-14)
+    await page.getByRole('button', { name: /Créditos 3D/i }).click();
+    await expect(
+      page.getByRole('heading', { name: /Créditos e Licenças dos Modelos 3D/i }),
+    ).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Modal Créditos 3D');
+    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   });
 
   test('US-03 a US-11 e US-21: Fluxo completo da missão M01 (regras, bancada 3D, jump e POST)', async ({

@@ -26,8 +26,11 @@ Projeto desenvolvido para a disciplina de **Arquitetura e Manutenção de Comput
 # Instalar dependências
 npm install
 
-# Rodar servidor de desenvolvimento (porta 3000)
+# Comando único (recomendado): sobe Front-end (Vite) + Back-end (Fastify) + Seed na porta 3000
 npm run dev
+
+# Alternativa em comando único com processos separados (Back-end :3001 + Front-end :3000 com proxy /api)
+npm run dev:full
 
 # Validar todos os arquivos JSON de conteúdo contra os schemas Zod
 npm run validate:content
@@ -42,11 +45,20 @@ npm run test
 # Verificar cobertura mínima (>= 90% em /rules e >= 80% na API/lógica)
 npm run test:coverage
 
+# Gerar os modelos GLB do catálogo (via glTF-Transform)
+npm run assets:build
+
 # Validar orçamento gráfico e integridade dos assets 3D (<= 100k triângulos, <= 30 MB/missão)
 npm run validate:assets
 
 # Verificar matriz de rastreabilidade das histórias do MVP (US-01..US-11, US-21, US-22)
 npm run test:traceability
+
+# Simular carga de 45 alunos simultâneos (p95 <= 500 ms, painel <= 5 s)
+npm run test:load
+
+# Executar benchmark de FPS e orçamento 3D (sobe servidor local automaticamente ou usa BASE_URL)
+npm run test:benchmark
 
 # Rodar suíte E2E e auditoria WCAG 2.1 AA (Playwright + axe-core)
 npm run test:e2e
@@ -57,6 +69,16 @@ npm run ci
 # Build de produção
 npm run build
 ```
+
+## Contas Padrão de Desenvolvimento (Seed Automático)
+
+Ao subir com `npm run dev` ou `npm run dev:full` (na raiz do repositório), acesse `http://localhost:3000` com uma das contas iniciais:
+
+| Perfil        | Usuário         | Senha padrão         |
+| ------------- | --------------- | -------------------- |
+| **Aluno**     | `aluno.teste`   | `Aluno@Virtuhar2026` |
+| **Professor** | `prof.raimundo` | `Prof@Virtuhar2026`  |
+| **Admin**     | `admin`         | `Admin@Virtuhar2026` |
 
 ## Ambiente Docker + HTTPS Local
 
