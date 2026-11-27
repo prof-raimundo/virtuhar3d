@@ -78,7 +78,9 @@
     "cooler-lga1151",
     "cooler-torre-170mm",
     "ram-ddr4-8gb",
+    "fonte-250w-chave",
     "fonte-500w",
+    "fonte-750w-bivolt",
     "ssd-sata-480gb",
     "gpu-gtx-pcie",
     "cabo-atx-24p",
@@ -87,6 +89,7 @@
     "cabo-sata-dados",
     "cabo-painel-frontal",
     "cabo-forca-ac",
+    "cabo-forca-nema",
     "cabo-video-hdmi"
   ],
   "estadoInicial": {
@@ -246,10 +249,14 @@
     },
     {
       "id": "conectar-forca-ac",
-      "descricao": "Conectar o cabo de força AC da fonte de alimentação à tomada da bancada",
+      "descricao": "Conectar o cabo de força AC (NBR ou NEMA) da fonte à tomada compatível da bancada",
       "preRequisitos": ["posicionar-fonte"],
-      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
-      "dica": "Com a fonte desligada (0), conecte o cabo de força AC entre a entrada traseira IEC da fonte e a tomada elétrica da bancada."
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-forca-ac",
+        "em": "ponto_tomada_nbr_115"
+      },
+      "dica": "Escolha o cabo (NBR 14136 ou NEMA) compatível com a tomada e confira se a tensão (115V/230V) combina com a fonte."
     },
     {
       "id": "ligar-fonte",

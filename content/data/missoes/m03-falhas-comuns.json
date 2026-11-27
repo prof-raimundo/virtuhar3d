@@ -46,7 +46,13 @@
       }
     ]
   },
-  "pecasDisponiveis": ["pulseira-esd", "cabo-eps-8p", "cabo-pcie-6p", "cabo-forca-ac"],
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "cabo-eps-8p",
+    "cabo-pcie-6p",
+    "cabo-forca-ac",
+    "cabo-forca-nema"
+  ],
   "estadoInicial": {
     "esdColocada": false,
     "fonteLigada": false,
@@ -100,10 +106,14 @@
     },
     {
       "id": "corrigir-forca-ac",
-      "descricao": "Conectar o cabo de força AC entre a fonte ATX e a tomada da bancada",
+      "descricao": "Conectar o cabo de força AC (NBR ou NEMA) entre a fonte ATX e a tomada compatível",
       "preRequisitos": ["vestir-esd"],
-      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
-      "dica": "Conecte o cabo de força AC na tomada NBR 14136 da bancada com a fonte desligada (0)."
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-forca-ac",
+        "em": "ponto_tomada_nbr_115"
+      },
+      "dica": "Conecte o cabo NBR 14136 ou NEMA em uma tomada de mesmo padrão e confira a chave seletora 115V/230V da fonte."
     },
     {
       "id": "ligar-fonte",

@@ -390,9 +390,19 @@ export function validateProjectAssets(rootDir: string = process.cwd()): AssetVal
           // Decisão D-14: módulos encaixáveis em múltiplos slots numerados (ex.: RAM -> ponto_ram1, ponto_ram2)
           // podem declarar um único empty de origem sem o sufixo numérico (ex.: ponto_ram) no GLB.
           const basePrefixo = ponto.replace(/\d+$/, '');
+          const ehVarianteTomada =
+            (ponto.startsWith('ponto_tomada_nbr_') &&
+              parsed.snapPoints.some(
+                (s) => s === 'ponto_tomada' || s.startsWith('ponto_tomada_nbr_'),
+              )) ||
+            (ponto.startsWith('ponto_tomada_nema_') &&
+              parsed.snapPoints.some(
+                (s) => s === 'ponto_tomada' || s.startsWith('ponto_tomada_nema_'),
+              ));
           const corresponde =
             parsed.snapPoints.includes(ponto) ||
-            (basePrefixo !== ponto && parsed.snapPoints.includes(basePrefixo));
+            (basePrefixo !== ponto && parsed.snapPoints.includes(basePrefixo)) ||
+            ehVarianteTomada;
           if (!corresponde) {
             errors.push(
               `Asset "${relFromPublic}" não contém ponto de encaixe "${ponto}" declarado em pecas.json.`,

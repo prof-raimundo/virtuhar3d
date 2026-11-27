@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { PecaCatalogo } from '@virtuhar3d/rules';
+import { buildCableRoute, isDynamicRoutedCable } from './cableRouting.js';
 import {
   BANCADA_TOP_Y,
   CPU_ALTURA_INSTALADA_M,
+  FONTE_GABINETE_ROTATION_Y,
+  MONITOR_GABINETE_ROTATION_Y,
   PASTA_GOTA_URL,
   SNAP_POINTS_WORLD,
   computeWorldSnapPoints,
@@ -10,12 +13,13 @@ import {
   resolvePartWorldTransform,
 } from './sceneLayout.js';
 
-describe('sceneLayout — composição 1:1 dos 25 GLBs do mak3d', () => {
-  it('compõe pontos da placa-mãe sobre a bancada ESD em M01 (sem gabinete)', () => {
+describe('sceneLayout e cableRouting — composição 1:1 dos 29 GLBs do mak3d e roteamento dinâmico', () => {
+  it('compõe pontos da placa-mãe e das 4 tomadas NBR/NEMA sobre a bancada ESD em M01 (sem gabinete)', () => {
     const world = computeWorldSnapPoints({
       instaladas: {
         bancada: 'bancada-esd',
         ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_fonte: 'fonte-500w',
       },
     });
 
@@ -25,36 +29,35 @@ describe('sceneLayout — composição 1:1 dos 25 GLBs do mak3d', () => {
     expect(world['ponto_soquete']?.[2]).toBeCloseTo(0.035, 5);
     expect(world['ponto_f_panel_reset']?.[0]).toBeCloseTo(-0.00708, 5);
     expect(world['ponto_monitor']).toEqual([-0.08, BANCADA_TOP_Y, -0.22]);
-    expect(world['ponto_tomada']).toEqual([0.52, 0.821, -0.032]);
+    expect(world['ponto_tomada_nbr_115']).toEqual([0.52, 0.821, -0.105]);
+    expect(world['ponto_tomada_nbr_230']).toEqual([0.52, 0.821, -0.035]);
+    expect(world['ponto_tomada_nema_115']).toEqual([0.52, 0.821, 0.035]);
+    expect(world['ponto_tomada_nema_230']).toEqual([0.52, 0.821, 0.105]);
     expect(world['ponto_energia_ac']?.[0]).toBeCloseTo(0.312, 5);
     expect(world['ponto_energia_ac']?.[1]).toBeCloseTo(0.844, 5);
     expect(world['ponto_energia_ac']?.[2]).toBeCloseTo(-0.032, 5);
 
-    const caboAcTomada = resolvePartWorldTransform(
-      'ponto_tomada',
-      'cabo-forca-ac',
-      world,
-      {},
-      false,
-    );
-    const caboAcFonte = resolvePartWorldTransform(
-      'ponto_energia_ac',
-      'cabo-forca-ac',
-      world,
-      {},
-      false,
-    );
-    expect(caboAcTomada.position[0]).toBeCloseTo(caboAcFonte.position[0], 5);
-    expect(caboAcTomada.position[1]).toBeCloseTo(caboAcFonte.position[1], 5);
-    expect(caboAcTomada.position[2]).toBeCloseTo(caboAcFonte.position[2], 5);
+    // Roteamento dinâmico em M01 conecta exatamente placa-mãe, fonte, monitor e tomadas
+    const rotaHdmiM01 = buildCableRoute('cabo-video-hdmi', 'ponto_hdmi_placa', world, false);
+    expect(rotaHdmiM01).not.toBeNull();
+    expect(rotaHdmiM01?.waypoints[0]).toEqual(world['ponto_hdmi_placa']);
+    expect(rotaHdmiM01?.waypoints.at(-1)).toEqual(world['ponto_hdmi_monitor']);
+    // Trecho intermediário do HDMI passa atrás do painel do monitor (Z < -0.235)
+    expect(rotaHdmiM01?.waypoints[3]?.[2]).toBeLessThan(-0.3);
+
+    const rotaAcNbrM01 = buildCableRoute('cabo-forca-ac', 'ponto_tomada_nbr_115', world, false);
+    expect(rotaAcNbrM01?.waypoints[0]).toEqual(world['ponto_energia_ac']);
+    expect(rotaAcNbrM01?.waypoints.at(-1)?.[0]).toBeCloseTo(0.52, 5);
+    expect(rotaAcNbrM01?.waypoints.at(-1)?.[2]).toBeCloseTo(-0.105, 5);
   });
 
-  it('compõe hierarquia bancada -> gabinete-atx -> placa-mae -> gpu em M02', () => {
+  it('compõe hierarquia bancada -> gabinete-atx -> placa-mae -> gpu -> fonte rotacionada em M02..M05', () => {
     const world = computeWorldSnapPoints({
       instaladas: {
         bancada: 'bancada-esd',
         ponto_gabinete: 'gabinete-atx',
         ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_fonte: 'fonte-500w',
         ponto_pcie1: 'gpu-gtx-pcie',
       },
     });
@@ -64,11 +67,49 @@ describe('sceneLayout — composição 1:1 dos 25 GLBs do mak3d', () => {
     expect(world['ponto_placa_mae']?.[1]).toBeCloseTo(0.8125, 5);
     expect(world['ponto_placa_mae']?.[2]).toBeCloseTo(0.04, 5);
 
+    // Fonte rotacionada +90° dentro do gabinete: C14 aponta para traseira (-X) e saídas modulares para interior (+X)
+    const fonteTransform = resolvePartWorldTransform('ponto_fonte', 'fonte-500w', world, {}, true);
+    expect(fonteTransform.rotationY).toBeCloseTo(FONTE_GABINETE_ROTATION_Y, 5);
+    expect(world['ponto_energia_ac']?.[0]).toBeLessThan(-0.32);
+    expect(world['ponto_saida_24pinos']?.[0]).toBeCloseTo(-0.19, 4);
+
     // ponto_pcie_energia derivado de ponto_pcie1 + offset da GPU
     expect(world['ponto_pcie_energia']?.[1]).toBeCloseTo(0.8125 + 0.0056 + 0.112, 5);
 
-    // Monitor deslocado para a direita-fundo da bancada para não colidir com o gabinete
+    // Monitor deslocado para a direita-fundo da bancada com rotação -0.22 rad
     expect(world['ponto_monitor']?.[0]).toBeGreaterThan(0.2);
+    const monitorTransform = resolvePartWorldTransform(
+      'ponto_monitor',
+      'monitor-virtual',
+      world,
+      {},
+      true,
+    );
+    expect(monitorTransform.rotationY).toBeCloseTo(MONITOR_GABINETE_ROTATION_Y, 5);
+
+    // Todos os 7 cabos de gabinete (M02..M05) ligam extremidades exatas sem pontas soltas
+    for (const [pecaId, ponto, origemKey, destinoKey] of [
+      ['cabo-atx-24p', 'ponto_24pinos', 'ponto_24pinos', 'ponto_saida_24pinos'],
+      ['cabo-eps-8p', 'ponto_eps', 'ponto_eps', 'ponto_saida_eps'],
+      ['cabo-pcie-6p', 'ponto_pcie_energia', 'ponto_pcie_energia', 'ponto_saida_pcie'],
+      ['cabo-sata-dados', 'ponto_sata1', 'ponto_sata1', 'ponto_armazenamento'],
+      ['cabo-painel-frontal', 'ponto_f_panel_power', 'ponto_f_panel_power', 'ponto_botao_power'],
+      ['cabo-video-hdmi', 'ponto_hdmi_placa', 'ponto_hdmi_placa', 'ponto_hdmi_monitor'],
+    ] as const) {
+      expect(isDynamicRoutedCable(pecaId)).toBe(true);
+      const rota = buildCableRoute(pecaId, ponto, world, true);
+      expect(rota).not.toBeNull();
+      expect(rota?.waypoints[0]).toEqual(world[origemKey]);
+      expect(rota?.waypoints.at(-1)).toEqual(world[destinoKey]);
+    }
+
+    // Cabo de força NEMA na tomada NEMA 230V conecta entrada traseira da fonte (-0.332) à tomada (+0.52, +0.105)
+    const rotaNemaGab = buildCableRoute('cabo-forca-nema', 'ponto_tomada_nema_230', world, true);
+    expect(rotaNemaGab).not.toBeNull();
+    expect(rotaNemaGab?.waypoints[0]).toEqual(world['ponto_energia_ac']);
+    expect(rotaNemaGab?.waypoints.at(-1)?.[0]).toBeCloseTo(0.52, 5);
+    expect(rotaNemaGab?.waypoints.at(-1)?.[2]).toBeCloseTo(0.105, 5);
+    expect(buildCableRoute('cpu-lga1151-i3', 'ponto_soquete', world, true)).toBeNull();
   });
 
   it('aplica folga D-04 (+4 mm) ao cooler e posiciona pasta-gota sobre a CPU', () => {
@@ -95,7 +136,8 @@ describe('sceneLayout — composição 1:1 dos 25 GLBs do mak3d', () => {
     expect(coolerTransform.position[1]).toBeCloseTo(soqueteY + CPU_ALTURA_INSTALADA_M, 5);
     expect(pastaTransform.position[1]).toBeCloseTo(soqueteY + CPU_ALTURA_INSTALADA_M, 5);
     expect(Object.keys(SNAP_POINTS_WORLD)).toContain('ponto_f_panel_reset');
-    expect(Object.keys(SNAP_POINTS_WORLD)).toContain('ponto_gabinete');
+    expect(Object.keys(SNAP_POINTS_WORLD)).toContain('ponto_tomada_nbr_115');
+    expect(Object.keys(SNAP_POINTS_WORLD)).toContain('ponto_tomada_nema_230');
   });
 
   it('resolve URLs de peças do catálogo e do auxiliar pasta-gota', () => {

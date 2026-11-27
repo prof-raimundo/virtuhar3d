@@ -48,10 +48,13 @@
     "pasta-termica",
     "cooler-lga1151",
     "ram-ddr4-8gb",
+    "fonte-250w-chave",
     "fonte-500w",
+    "fonte-750w-bivolt",
     "cabo-atx-24p",
     "cabo-eps-8p",
     "cabo-forca-ac",
+    "cabo-forca-nema",
     "cabo-video-hdmi",
     "chave-fenda"
   ],
@@ -121,9 +124,13 @@
     },
     {
       "id": "conectar-forca-ac",
-      "descricao": "Conectar o cabo de força AC entre a fonte e a tomada da bancada",
+      "descricao": "Conectar o cabo de força AC (NBR ou NEMA) entre a fonte e a tomada compatível",
       "preRequisitos": ["posicionar-fonte"],
-      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" }
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-forca-ac",
+        "em": "ponto_tomada_nbr_115"
+      }
     },
     {
       "id": "conectar-video",

@@ -214,6 +214,7 @@ export function PrototipoBancada() {
       applyThermalPaste: () => aplicarAcao({ tipo: 'aplicar_pasta' }),
       installSpacers: () => aplicarAcao({ tipo: 'instalar_espacadores' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
+      setFonteTensao: (tensao) => aplicarAcao({ tipo: 'selecionar_tensao_fonte', tensao }),
       triggerJumpPower: () => aplicarAcao({ tipo: 'jump_power' }),
       resetMission: () => trocarMissao(missaoId, modo),
     });

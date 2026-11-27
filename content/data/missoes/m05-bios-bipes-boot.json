@@ -69,7 +69,7 @@
       { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
       { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
       { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
-      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
       { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
     ]
   },

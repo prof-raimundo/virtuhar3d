@@ -21,9 +21,11 @@ import {
   Volume2,
   VolumeX,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import {
   MOTOR_REGRAS_VERSAO,
+  TOMADAS_ELETRICAS,
   calcularPontuacao,
   criarEstadoInicial,
   criarEventoQuestaoRespondida,
@@ -62,9 +64,29 @@ import {
 } from '../three/BancadaScene.js';
 import { embaralharOpcoes } from '../utils/shuffleOptions.js';
 
+const PONTOS_INTERNOS_NAO_SELECIONAVEIS = new Set([
+  'ponto_placa_mae',
+  'ponto_monitor',
+  'ponto_gabinete',
+  'ponto_hdmi_monitor',
+  'ponto_saida_24pinos',
+  'ponto_saida_eps',
+  'ponto_saida_pcie',
+  'ponto_saida_sata',
+  'ponto_botao_power',
+]);
+
 const PONTOS_SELECIONAVEIS = Object.keys(SNAP_POINTS_WORLD).filter(
-  (p) => p !== 'ponto_placa_mae' && p !== 'ponto_monitor' && p !== 'ponto_gabinete',
+  (p) => !PONTOS_INTERNOS_NAO_SELECIONAVEIS.has(p),
 );
+
+function formatarRotuloPonto(ponto: string): string {
+  const infoTomada = TOMADAS_ELETRICAS[ponto];
+  if (infoTomada) {
+    return `${infoTomada.rotulo} (${ponto})`;
+  }
+  return ponto;
+}
 
 interface BancadaWorkspaceProps {
   sessaoId: string;
@@ -224,7 +246,7 @@ export function BancadaWorkspace({
 
       if (!resultado.permitido) {
         const cueErro =
-          acao.tipo === 'jump_power'
+          acao.tipo === 'jump_power' || acao.tipo === 'alternar_fonte'
             ? classificarBipeDiagnostico(resultado, novoEstado, catalogo)
             : 'erro';
         setLegendaAudio(emitAudioCue(cueErro, audioMuted));
@@ -419,6 +441,7 @@ export function BancadaWorkspace({
       applyThermalPaste: () => aplicarAcao({ tipo: 'aplicar_pasta' }),
       installSpacers: () => aplicarAcao({ tipo: 'instalar_espacadores' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
+      setFonteTensao: (tensao) => aplicarAcao({ tipo: 'selecionar_tensao_fonte', tensao }),
       triggerJumpPower: (pontoId) =>
         aplicarAcao({
           tipo: 'jump_power',
@@ -487,17 +510,40 @@ export function BancadaWorkspace({
     if (pecaSelecionada.tipo === 'placa_mae') {
       return ['ponto_placa_mae'];
     }
-    const base = new Set([...pecaSelecionada.pontosDeEncaixe, ...PONTOS_SELECIONAVEIS]);
-    return Array.from(base).filter((p) => p !== 'ponto_placa_mae' && p !== 'ponto_monitor');
+    const extrasTomadas =
+      pecaSelecionada.tipo === 'cabo' && pecaSelecionada.atributos.categoria === 'energia_ac'
+        ? Object.keys(TOMADAS_ELETRICAS)
+        : [];
+    const base = new Set([
+      ...pecaSelecionada.pontosDeEncaixe,
+      ...extrasTomadas,
+      ...PONTOS_SELECIONAVEIS,
+    ]);
+    return Array.from(base).filter((p) => !PONTOS_INTERNOS_NAO_SELECIONAVEIS.has(p));
   }, [pecaSelecionada]);
+
+  const fonteInstalada = useMemo(() => {
+    const id = estado.instaladas['ponto_fonte'];
+    const peca = id ? catalogo[id] : undefined;
+    return peca?.tipo === 'fonte' ? peca : undefined;
+  }, [estado.instaladas, catalogo]);
+
+  const temAlgumaFonte = useMemo(
+    () =>
+      Boolean(fonteInstalada) ||
+      missao.pecasDisponiveis.some((id) => catalogo[id]?.tipo === 'fonte'),
+    [fonteInstalada, missao.pecasDisponiveis, catalogo],
+  );
 
   const statusMonitorTexto = estado.postExibido
     ? 'POST OK'
-    : !estado.instaladas['ponto_fonte']
-      ? 'Sem energia (fonte ausente)'
-      : !estado.fonteLigada
-        ? 'Fonte desligada (chave em 0)'
-        : 'Aguardando jump PWR_SW';
+    : estado.fonteDanificadaSobretensao
+      ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+      : !estado.instaladas['ponto_fonte']
+        ? 'Sem energia (fonte ausente)'
+        : !estado.fonteLigada
+          ? 'Fonte desligada (chave em 0)'
+          : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -662,22 +708,57 @@ export function BancadaWorkspace({
             <span>{estado.esdColocada ? 'ESD: Conectada' : 'ESD: Desconectada'}</span>
           </button>
 
-          {/* Chave da fonte ATX (presente quando há fonte na missão ou já instalada na bancada) */}
-          {(missao.pecasDisponiveis.includes('fonte-500w') ||
-            Boolean(estado.instaladas['ponto_fonte'])) && (
-            <button
-              type="button"
-              disabled={!estado.instaladas['ponto_fonte']}
-              onClick={() => aplicarAcao({ tipo: 'alternar_fonte', ligada: !estado.fonteLigada })}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45 ${
-                estado.fonteLigada
-                  ? 'border-emerald-600 bg-emerald-950 text-emerald-100 hover:bg-emerald-900'
-                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              <Power className="h-4 w-4" aria-hidden="true" />
-              <span>Fonte: {estado.fonteLigada ? 'Ligada (I)' : 'Desligada (0)'}</span>
-            </button>
+          {/* Chave da fonte ATX e seletor de tensão (manual 115V/230V ou automática Full-Range) */}
+          {temAlgumaFonte && (
+            <>
+              <button
+                type="button"
+                disabled={!estado.instaladas['ponto_fonte']}
+                onClick={() => aplicarAcao({ tipo: 'alternar_fonte', ligada: !estado.fonteLigada })}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45 ${
+                  estado.fonteDanificadaSobretensao
+                    ? 'border-red-600 bg-red-950 text-red-100 hover:bg-red-900'
+                    : estado.fonteLigada
+                      ? 'border-emerald-600 bg-emerald-950 text-emerald-100 hover:bg-emerald-900'
+                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                <Power className="h-4 w-4" aria-hidden="true" />
+                <span>Fonte: {estado.fonteLigada ? 'Ligada (I)' : 'Desligada (0)'}</span>
+              </button>
+
+              {fonteInstalada?.atributos.tipoTensao === 'manual' && (
+                <button
+                  type="button"
+                  disabled={estado.fonteLigada}
+                  onClick={() =>
+                    aplicarAcao({
+                      tipo: 'selecionar_tensao_fonte',
+                      tensao: (estado.tensaoSeletorFonte ?? 115) === 115 ? 230 : 115,
+                    })
+                  }
+                  title="Alterar chave seletora manual da fonte entre 115V e 230V (desligue a fonte primeiro)"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45 ${
+                    (estado.tensaoSeletorFonte ?? 115) === 230
+                      ? 'border-rose-600 bg-rose-950 text-rose-100 hover:bg-rose-900'
+                      : 'border-sky-600 bg-sky-950 text-sky-100 hover:bg-sky-900'
+                  }`}
+                >
+                  <Zap className="h-4 w-4" aria-hidden="true" />
+                  <span>Chave: {estado.tensaoSeletorFonte ?? 115}V</span>
+                </button>
+              )}
+
+              {fonteInstalada?.atributos.tipoTensao === 'automatica' && (
+                <span
+                  role="status"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-950/60 px-2.5 text-xs font-semibold text-emerald-200"
+                >
+                  <Zap className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Auto 100–240V</span>
+                </span>
+              )}
+            </>
           )}
 
           {/* Botão Power do gabinete (M02..M05 quando cabo do painel frontal faz parte da montagem) */}
@@ -850,8 +931,25 @@ export function BancadaWorkspace({
                           />
                         )}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                         <span className="capitalize">{peca.tipo.replace('_', ' ')}</span>
+                        {peca.tipo === 'fonte' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-sky-300">
+                              {peca.atributos.potenciaW}W ·{' '}
+                              {peca.atributos.tipoTensao === 'automatica'
+                                ? 'Auto 100-240V'
+                                : 'Chave 115/230V'}
+                            </span>
+                          </>
+                        )}
+                        {peca.tipo === 'cabo' && peca.atributos.padraoTomada && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-sky-300">{peca.atributos.padraoTomada}</span>
+                          </>
+                        )}
                         {peca.sensivelESD && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -946,7 +1044,7 @@ export function BancadaWorkspace({
                     >
                       {pontosParaPecaSelecionada.map((ponto) => (
                         <option key={ponto} value={ponto}>
-                          {ponto}
+                          {formatarRotuloPonto(ponto)}
                         </option>
                       ))}
                     </select>

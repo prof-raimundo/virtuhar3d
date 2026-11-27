@@ -88,6 +88,8 @@ export const PecaFonteSchema = PecaBaseSchema.extend({
   atributos: z.object({
     potenciaW: z.number().int().positive(),
     conectores: z.array(ConectorFonteSchema).min(1),
+    tipoTensao: z.enum(['manual', 'automatica']).optional(),
+    tensaoPadraoV: z.union([z.literal(115), z.literal(230)]).optional(),
   }),
 });
 
@@ -130,6 +132,7 @@ export const PecaCaboSchema = PecaBaseSchema.extend({
       'painel_frontal',
     ]),
     interface: z.string().min(2),
+    padraoTomada: z.enum(['NBR14136', 'NEMA']).optional(),
   }),
 });
 
@@ -308,6 +311,7 @@ export const MissaoSchema = z.object({
   estadoInicial: z.object({
     esdColocada: z.boolean(),
     fonteLigada: z.boolean(),
+    tensaoSeletorFonte: z.union([z.literal(115), z.literal(230)]).optional(),
     pastaTermicaAplicada: z.boolean().optional(),
     espacadoresInstalados: z.boolean().optional(),
     pecasInstaladas: z.array(

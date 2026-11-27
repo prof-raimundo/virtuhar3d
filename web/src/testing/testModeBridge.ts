@@ -25,6 +25,7 @@ export interface VirtuharTestBridge {
   applyThermalPaste: () => ResultadoRegra;
   installSpacers: () => ResultadoRegra;
   toggleFonte: (ligada: boolean) => ResultadoRegra;
+  setFonteTensao: (tensao: 115 | 230) => ResultadoRegra;
   triggerJumpPower: (pontoId?: string) => ResultadoRegra;
   resetMission: () => void;
 }

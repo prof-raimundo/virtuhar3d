@@ -20,9 +20,28 @@ import {
   type AnchorOffsetsMap,
   type Vec3Tuple,
 } from './sceneLayout.js';
+import { buildCableRoute, isDynamicRoutedCable } from './cableRouting.js';
 import { detectSoftwareWebGL, isWebGLAvailable } from './webglSupport.js';
 
 export { SNAP_POINTS_WORLD };
+
+const INTERNAL_NON_SNAP_POINTS = new Set([
+  'ponto_monitor',
+  'ponto_gabinete',
+  'ponto_hdmi_monitor',
+  'ponto_saida_24pinos',
+  'ponto_saida_eps',
+  'ponto_saida_pcie',
+  'ponto_saida_sata',
+  'ponto_botao_power',
+]);
+
+const OUTLET_SNAP_POINTS = [
+  'ponto_tomada_nbr_115',
+  'ponto_tomada_nbr_230',
+  'ponto_tomada_nema_115',
+  'ponto_tomada_nema_230',
+];
 
 export interface BenchmarkMetrics {
   fps: number;
@@ -143,6 +162,8 @@ interface GlbPartInstanceProps {
   rotationY?: number;
   highlighted?: boolean;
   fonteLigada: boolean;
+  tensaoSeletorFonte: 115 | 230;
+  fonteDanificadaSobretensao: boolean;
   postExibido: boolean;
   statusMonitor: string;
   onLoaded: (
@@ -165,6 +186,8 @@ function GlbPartInstance({
   rotationY = 0,
   highlighted = false,
   fonteLigada,
+  tensaoSeletorFonte,
+  fonteDanificadaSobretensao,
   postExibido,
   statusMonitor,
   onLoaded,
@@ -287,12 +310,12 @@ function GlbPartInstance({
     };
   }, [asset, pecaId, postExibido, statusMonitor]);
 
-  // Atualiza chave I/O da fonte ATX (`interruptor`) e LED do botão Power do gabinete (`botao_power`)
+  // Atualiza chave I/O da fonte ATX (`interruptor`), chave seletora (`seletor_tensao`) e LED do botão Power (`botao_power`)
   useEffect(() => {
     if (!asset) {
       return;
     }
-    if (pecaId === 'fonte-500w') {
+    if (pecaId.startsWith('fonte-')) {
       const interruptor = asset.scene.getObjectByName('interruptor');
       if (interruptor) {
         interruptor.rotation.x = fonteLigada ? 0.24 : -0.24;
@@ -300,9 +323,21 @@ function GlbPartInstance({
           interruptor instanceof THREE.Mesh &&
           interruptor.material instanceof THREE.MeshStandardMaterial
         ) {
-          interruptor.material.emissive.set(fonteLigada ? '#16a34a' : '#7f1d1d');
-          interruptor.material.emissiveIntensity = fonteLigada ? 0.45 : 0.2;
+          interruptor.material.emissive.set(
+            fonteDanificadaSobretensao ? '#ef4444' : fonteLigada ? '#16a34a' : '#7f1d1d',
+          );
+          interruptor.material.emissiveIntensity = fonteDanificadaSobretensao
+            ? 0.9
+            : fonteLigada
+              ? 0.45
+              : 0.2;
         }
+      }
+      const seletor = asset.scene.getObjectByName('seletor_tensao');
+      if (seletor) {
+        const baseX = (seletor.userData['baseX'] as number | undefined) ?? seletor.position.x;
+        seletor.userData['baseX'] = baseX;
+        seletor.position.x = baseX + (tensaoSeletorFonte === 230 ? 0.004 : -0.004);
       }
     } else if (pecaId === 'gabinete-atx') {
       const botao = asset.scene.getObjectByName('botao_power');
@@ -311,7 +346,7 @@ function GlbPartInstance({
         botao.material.emissiveIntensity = postExibido ? 0.8 : 0.1;
       }
     }
-  }, [asset, pecaId, fonteLigada, postExibido]);
+  }, [asset, pecaId, fonteLigada, tensaoSeletorFonte, fonteDanificadaSobretensao, postExibido]);
 
   // Rotação contínua das ventoinhas (cooler, fonte e GPU) quando energizadas
   useFrame((_, delta) => {
@@ -319,11 +354,12 @@ function GlbPartInstance({
     if (fans.length === 0) {
       return;
     }
-    const shouldSpin = pecaId === 'fonte-500w' ? fonteLigada : postExibido;
+    const isFonte = pecaId.startsWith('fonte-');
+    const shouldSpin = isFonte ? fonteLigada : postExibido;
     if (!shouldSpin) {
       return;
     }
-    const speed = pecaId === 'fonte-500w' ? 8.5 : 14.0;
+    const speed = isFonte ? 8.5 : 14.0;
     const step = delta * speed;
     for (const fan of fans) {
       fan.node.rotation[fan.axis] += step;
@@ -357,6 +393,141 @@ function GlbPartInstance({
         }
       }}
     />
+  );
+}
+
+interface DynamicRoutedCableProps {
+  pecaId: string;
+  ponto: string;
+  worldPoints: Record<string, Vec3Tuple>;
+  temGabinete: boolean;
+  highlighted: boolean;
+  onSelect: () => void;
+  onHover: (hovered: boolean) => void;
+}
+
+function DynamicRoutedCable({
+  pecaId,
+  ponto,
+  worldPoints,
+  temGabinete,
+  highlighted,
+  onSelect,
+  onHover,
+}: DynamicRoutedCableProps) {
+  const route = useMemo(
+    () => buildCableRoute(pecaId, ponto, worldPoints, temGabinete),
+    [pecaId, ponto, worldPoints, temGabinete],
+  );
+
+  const tubeGeometries = useMemo(() => {
+    if (!route) {
+      return [];
+    }
+    const geos: THREE.TubeGeometry[] = [];
+    const total = Math.max(1, route.strands);
+    const half = (total - 1) / 2;
+
+    for (let i = 0; i < total; i += 1) {
+      const lateralOffset = (i - half) * route.strandSpread;
+      const pts = route.waypoints.map(
+        (wp, idx) =>
+          new THREE.Vector3(
+            wp[0] + (idx === 0 || idx === route.waypoints.length - 1 ? 0 : lateralOffset * 0.5),
+            wp[1],
+            wp[2] + (idx === 0 || idx === route.waypoints.length - 1 ? 0 : lateralOffset),
+          ),
+      );
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+      geos.push(new THREE.TubeGeometry(curve, 36, route.radius, 8, false));
+    }
+    return geos;
+  }, [route]);
+
+  useEffect(() => {
+    return () => {
+      for (const geo of tubeGeometries) {
+        geo.dispose();
+      }
+    };
+  }, [tubeGeometries]);
+
+  if (!route) {
+    return null;
+  }
+
+  const emissiveHex = highlighted ? '#0ea5e9' : '#000000';
+  const emissiveIntensity = highlighted ? 0.4 : 0;
+
+  return (
+    <group
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={() => onHover(false)}
+    >
+      {tubeGeometries.map((geo, idx) => (
+        <mesh key={idx} geometry={geo}>
+          <meshStandardMaterial
+            color={route.color}
+            roughness={0.55}
+            metalness={0.12}
+            emissive={emissiveHex}
+            emissiveIntensity={emissiveIntensity}
+          />
+        </mesh>
+      ))}
+      <mesh
+        position={route.startConnector.position}
+        rotation={[0, route.startConnector.rotationY ?? 0, 0]}
+      >
+        <boxGeometry args={route.startConnector.size} />
+        <meshStandardMaterial
+          color={route.startConnector.color}
+          roughness={0.45}
+          metalness={0.2}
+          emissive={emissiveHex}
+          emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
+      <mesh
+        position={route.endConnector.position}
+        rotation={[0, route.endConnector.rotationY ?? 0, 0]}
+      >
+        <boxGeometry args={route.endConnector.size} />
+        <meshStandardMaterial
+          color={route.endConnector.color}
+          roughness={0.45}
+          metalness={0.2}
+          emissive={emissiveHex}
+          emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
+      {route.endConnector.accentColor && (
+        <mesh
+          position={[
+            route.endConnector.position[0],
+            route.endConnector.position[1] + route.endConnector.size[1] * 0.42,
+            route.endConnector.position[2],
+          ]}
+          rotation={[0, route.endConnector.rotationY ?? 0, 0]}
+        >
+          <boxGeometry
+            args={[route.endConnector.size[0] * 0.72, 0.005, route.endConnector.size[2] * 0.72]}
+          />
+          <meshStandardMaterial
+            color={route.endConnector.accentColor}
+            roughness={0.35}
+            metalness={0.35}
+          />
+        </mesh>
+      )}
+    </group>
   );
 }
 
@@ -630,7 +801,7 @@ export function BancadaScene({
 
     const pecaSel = catalogo[selectedPecaId];
     for (const [pontoId, coords] of Object.entries(worldSnapPoints)) {
-      if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
+      if (INTERNAL_NON_SNAP_POINTS.has(pontoId)) {
         continue;
       }
       if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
@@ -698,8 +869,9 @@ export function BancadaScene({
   const snapPointsVisiveis = useMemo(() => {
     const lista: Array<{ pontoId: string; coords: Vec3Tuple }> = [];
     const pecaSel = selectedPecaId ? catalogo[selectedPecaId] : undefined;
+    const isAcCord = pecaSel?.tipo === 'cabo' && pecaSel.atributos.categoria === 'energia_ac';
     for (const [pontoId, coords] of Object.entries(worldSnapPoints)) {
-      if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
+      if (INTERNAL_NON_SNAP_POINTS.has(pontoId)) {
         continue;
       }
       if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
@@ -708,6 +880,7 @@ export function BancadaScene({
       if (
         !pecaSel ||
         pecaSel.pontosDeEncaixe.includes(pontoId) ||
+        (isAcCord && OUTLET_SNAP_POINTS.includes(pontoId)) ||
         pontoId === activeSnapPoint ||
         pontoId === nearestSnapPonto
       ) {
@@ -789,8 +962,27 @@ export function BancadaScene({
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
 
-        {/* Peças reais 1:1 em glTF 2.0 (Meshopt + WebP) geradas pelo mak3d */}
+        {/* Peças reais 1:1 em glTF 2.0 (Meshopt + WebP) geradas pelo mak3d e cabos roteados dinamicamente */}
         {installedItems.map(({ key, ponto, pecaId, url }) => {
+          const pecaMeta = pecaId === 'pasta-gota' ? catalogo['pasta-termica'] : catalogo[pecaId];
+          if (isDynamicRoutedCable(pecaId)) {
+            return (
+              <DynamicRoutedCable
+                key={key}
+                pecaId={pecaId}
+                ponto={ponto}
+                worldPoints={worldSnapPoints}
+                temGabinete={temGabinete}
+                highlighted={hoveredInstalledPonto === ponto}
+                onSelect={() => onSelectInstalled(ponto, pecaId)}
+                onHover={(hovered) => {
+                  setHoveredInstalledPonto(hovered ? ponto : null);
+                  onHoverChange(hovered && pecaMeta ? pecaMeta.nome : null);
+                }}
+              />
+            );
+          }
+
           const transform = resolvePartWorldTransform(
             ponto,
             pecaId,
@@ -798,7 +990,6 @@ export function BancadaScene({
             dynamicAnchors,
             temGabinete,
           );
-          const pecaMeta = pecaId === 'pasta-gota' ? catalogo['pasta-termica'] : catalogo[pecaId];
           const isInfra =
             pecaId === 'bancada-esd' ||
             pecaId === 'monitor-virtual' ||
@@ -815,6 +1006,8 @@ export function BancadaScene({
               rotationY={transform.rotationY}
               highlighted={!isInfra && hoveredInstalledPonto === ponto}
               fonteLigada={estado.fonteLigada}
+              tensaoSeletorFonte={estado.tensaoSeletorFonte ?? 115}
+              fonteDanificadaSobretensao={Boolean(estado.fonteDanificadaSobretensao)}
               postExibido={estado.postExibido}
               statusMonitor={statusMonitor}
               onLoaded={handleInstanceLoaded}
@@ -841,6 +1034,13 @@ export function BancadaScene({
         {selectedPecaId &&
           snapPointsVisiveis.map(({ pontoId, coords }) => {
             const isHighlighted = pontoId === nearestSnapPonto || pontoId === activeSnapPoint;
+            const ringColor = isHighlighted
+              ? '#22d3ee'
+              : pontoId.endsWith('_230')
+                ? '#f87171'
+                : pontoId.endsWith('_115')
+                  ? '#60a5fa'
+                  : '#94a3b8';
             return (
               <mesh
                 key={pontoId}
@@ -855,9 +1055,9 @@ export function BancadaScene({
                   args={[isHighlighted ? 0.015 : 0.011, isHighlighted ? 0.024 : 0.018, 24]}
                 />
                 <meshBasicMaterial
-                  color={isHighlighted ? '#22d3ee' : '#94a3b8'}
+                  color={ringColor}
                   transparent
-                  opacity={isHighlighted ? 0.95 : 0.55}
+                  opacity={isHighlighted ? 0.95 : 0.7}
                   side={THREE.DoubleSide}
                 />
               </mesh>

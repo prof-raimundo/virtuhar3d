@@ -1,7 +1,14 @@
 import type { EstadoBancada, PecaCatalogo, ResultadoRegra } from '@virtuhar3d/rules';
 
 export type AudioCueType =
-  'post_ok' | 'erro' | 'encaixe' | 'bipe_sem_ram' | 'bipe_sem_video' | 'bipe_energia';
+  | 'post_ok'
+  | 'erro'
+  | 'encaixe'
+  | 'bipe_sem_ram'
+  | 'bipe_sem_video'
+  | 'bipe_energia'
+  | 'bipe_sobretensao'
+  | 'bipe_subtensao';
 
 let sharedAudioContext: AudioContext | null = null;
 
@@ -61,6 +68,10 @@ const CAPTIONS: Record<AudioCueType, string> = {
     'Legenda de áudio: 1 bipe longo + 2 curtos (880 Hz) — Falha de vídeo/GPU (cabo de vídeo ou energia PCIe ausente).',
   bipe_energia:
     'Legenda de áudio: 3 bipes graves contínuos (520 Hz) — Falha de alimentação elétrica (cabos ATX/EPS/AC ou potência).',
+  bipe_sobretensao:
+    'Legenda de áudio: estalo elétrico forte e zumbido grave (160 Hz) — SOBRETENSÃO! Fonte em 115V ligada em tomada 230V (fusível aberto).',
+  bipe_subtensao:
+    'Legenda de áudio: clique fraco de relé (260 Hz) — SUBTENSÃO! Fonte em 230V ligada em tomada 115V (tensão insuficiente para partir).',
 };
 
 /**
@@ -76,6 +87,14 @@ export function classificarBipeDiagnostico(
   }
   if (resultado.permitido) {
     return 'encaixe';
+  }
+
+  if (resultado.subcodigo === 'sobretensao_fonte') {
+    return 'bipe_sobretensao';
+  }
+
+  if (resultado.subcodigo === 'subtensao_fonte') {
+    return 'bipe_subtensao';
   }
 
   if (resultado.subcodigo === 'sem_video' || resultado.subcodigo === 'energia_pcie_ausente') {
@@ -126,6 +145,11 @@ export function emitAudioCue(cue: AudioCueType, muted: boolean): string {
       playTone(ctx, 520, 0, 0.22, 'sawtooth', 0.055);
       playTone(ctx, 520, 0.28, 0.22, 'sawtooth', 0.055);
       playTone(ctx, 520, 0.56, 0.22, 'sawtooth', 0.055);
+    } else if (cue === 'bipe_sobretensao') {
+      playTone(ctx, 180, 0, 0.08, 'sawtooth', 0.09);
+      playTone(ctx, 110, 0.09, 0.34, 'sawtooth', 0.08);
+    } else if (cue === 'bipe_subtensao') {
+      playTone(ctx, 260, 0, 0.09, 'triangle', 0.045);
     } else if (cue === 'erro') {
       playTone(ctx, 440, 0, 0.09, 'sawtooth', 0.05);
       playTone(ctx, 370, 0.13, 0.11, 'sawtooth', 0.05);

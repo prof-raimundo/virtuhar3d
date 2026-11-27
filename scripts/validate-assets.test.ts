@@ -14,8 +14,8 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     const report = validateProjectAssets(process.cwd());
     expect(report.ok).toBe(true);
     expect(report.errors).toEqual([]);
-    expect(report.pecasChecked).toBe(25);
-    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(26);
+    expect(report.pecasChecked).toBe(28);
+    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(29);
     expect(report.missionBudgets.length).toBe(7);
     for (const budget of report.missionBudgets) {
       expect(budget.estimatedTriangles).toBeLessThanOrEqual(100_000);
@@ -135,15 +135,34 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
       fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/bancada/bancada-esd.glb')),
     );
     expect(bancada.snapPoints).toContain('ponto_gabinete');
-    expect(bancada.snapPoints).toContain('ponto_tomada');
+    expect(bancada.snapPoints).toContain('ponto_tomada_nbr_115');
+    expect(bancada.snapPoints).toContain('ponto_tomada_nbr_230');
+    expect(bancada.snapPoints).toContain('ponto_tomada_nema_115');
+    expect(bancada.snapPoints).toContain('ponto_tomada_nema_230');
 
     const caboAc = parseGlbBuffer(
       fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/cabos/cabo-forca-ac.glb')),
     );
-    expect(caboAc.snapPoints).toContain('ponto_tomada');
+    expect(caboAc.snapPoints).toContain('ponto_tomada_nbr_230');
     expect(caboAc.snapPoints).toContain('ponto_energia_ac');
     expect(caboAc.extensionsUsed).toContain('EXT_meshopt_compression');
     expect(caboAc.extensionsUsed).toContain('EXT_texture_webp');
+
+    const caboNema = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/cabos/cabo-forca-nema.glb')),
+    );
+    expect(caboNema.snapPoints).toContain('ponto_tomada_nema_115');
+    expect(caboNema.snapPoints).toContain('ponto_energia_ac');
+
+    const fonte250 = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/fonte/fonte-250w-chave.glb')),
+    );
+    expect(fonte250.nodes).toContain('seletor_tensao');
+
+    const fonte750 = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/fonte/fonte-750w-bivolt.glb')),
+    );
+    expect(fonte750.nodes).toContain('interruptor');
 
     const gabinete = parseGlbBuffer(
       fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/gabinete/gabinete-atx.glb')),

@@ -13,6 +13,8 @@ describe('biosAudio — legendas visuais acessíveis e códigos de bipe POST (AD
     expect(emitAudioCue('bipe_sem_ram', true)).toContain('3 bipes curtos');
     expect(emitAudioCue('bipe_sem_video', true)).toContain('1 bipe longo + 2 curtos');
     expect(emitAudioCue('bipe_energia', true)).toContain('3 bipes graves contínuos');
+    expect(emitAudioCue('bipe_sobretensao', true)).toContain('SOBRETENSÃO');
+    expect(emitAudioCue('bipe_subtensao', true)).toContain('SUBTENSÃO');
     expect(emitAudioCue('erro', false)).toContain('2 bipes graves');
     expect(emitAudioCue('encaixe', true)).toContain('Componente posicionado');
   });
@@ -58,6 +60,20 @@ describe('biosAudio — legendas visuais acessíveis e códigos de bipe POST (AD
         catalogo,
       ),
     ).toBe('bipe_sem_ram');
+    expect(
+      classificarBipeDiagnostico({
+        permitido: false,
+        subcodigo: 'sobretensao_fonte',
+        mensagem: 'Sobretensão',
+      }),
+    ).toBe('bipe_sobretensao');
+    expect(
+      classificarBipeDiagnostico({
+        permitido: false,
+        subcodigo: 'subtensao_fonte',
+        mensagem: 'Subtensão',
+      }),
+    ).toBe('bipe_subtensao');
     expect(classificarBipeDiagnostico({ permitido: false, mensagem: 'Erro genérico' })).toBe(
       'erro',
     );

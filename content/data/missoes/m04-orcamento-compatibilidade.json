@@ -58,13 +58,16 @@
     "cooler-torre-170mm",
     "ram-ddr4-8gb",
     "ram-ddr3-4gb",
+    "fonte-250w-chave",
     "fonte-500w",
+    "fonte-750w-bivolt",
     "ssd-sata-480gb",
     "cabo-atx-24p",
     "cabo-eps-8p",
     "cabo-sata-dados",
     "cabo-painel-frontal",
     "cabo-forca-ac",
+    "cabo-forca-nema",
     "cabo-video-hdmi"
   ],
   "estadoInicial": {
@@ -191,9 +194,13 @@
     },
     {
       "id": "conectar-forca-ac",
-      "descricao": "Conectar o cabo de força AC entre a fonte ATX e a tomada da bancada",
+      "descricao": "Conectar o cabo de força AC (NBR ou NEMA) entre a fonte ATX e a tomada compatível",
       "preRequisitos": ["posicionar-fonte"],
-      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" }
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-forca-ac",
+        "em": "ponto_tomada_nbr_115"
+      }
     },
     {
       "id": "conectar-video",

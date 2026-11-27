@@ -15,19 +15,80 @@ import type {
   ResultadoRegra,
 } from './types.js';
 
+export interface InfoTomadaEletrica {
+  ponto: string;
+  padrao: 'NBR14136' | 'NEMA';
+  tensaoV: 115 | 230;
+  rotulo: string;
+}
+
+export const TOMADAS_ELETRICAS: Record<string, InfoTomadaEletrica> = {
+  ponto_tomada_nbr_115: {
+    ponto: 'ponto_tomada_nbr_115',
+    padrao: 'NBR14136',
+    tensaoV: 115,
+    rotulo: 'Tomada NBR 14136 (115V)',
+  },
+  ponto_tomada_nbr_230: {
+    ponto: 'ponto_tomada_nbr_230',
+    padrao: 'NBR14136',
+    tensaoV: 230,
+    rotulo: 'Tomada NBR 14136 (230V)',
+  },
+  ponto_tomada_nema_115: {
+    ponto: 'ponto_tomada_nema_115',
+    padrao: 'NEMA',
+    tensaoV: 115,
+    rotulo: 'Tomada NEMA 5-15 (115V)',
+  },
+  ponto_tomada_nema_230: {
+    ponto: 'ponto_tomada_nema_230',
+    padrao: 'NEMA',
+    tensaoV: 230,
+    rotulo: 'Tomada NEMA 5-15 (230V)',
+  },
+};
+
+export function obterInfoTomada(ponto: string): InfoTomadaEletrica | null {
+  if (ponto === 'ponto_tomada') {
+    return TOMADAS_ELETRICAS['ponto_tomada_nbr_115'] ?? null;
+  }
+  return TOMADAS_ELETRICAS[ponto] ?? null;
+}
+
+function resolverPontoTomadaDestino(cabo: PecaCabo, ponto: string): string {
+  if (ponto === 'ponto_energia_ac') {
+    return cabo.atributos.padraoTomada === 'NEMA'
+      ? 'ponto_tomada_nema_115'
+      : 'ponto_tomada_nbr_115';
+  }
+  if (ponto === 'ponto_tomada') {
+    return 'ponto_tomada_nbr_115';
+  }
+  return ponto;
+}
+
 export function criarEstadoInicial(
   missao: MissaoDefinicao,
   modo: ModoMissao = 'guiado',
 ): EstadoBancada {
   const instaladas: Record<string, string> = {};
+  let tomadaInicial: string | null = null;
   for (const item of missao.estadoInicial.pecasInstaladas) {
-    instaladas[item.ponto] = item.pecaId;
+    const pontoNormalizado = item.ponto === 'ponto_tomada' ? 'ponto_tomada_nbr_115' : item.ponto;
+    instaladas[pontoNormalizado] = item.pecaId;
+    if (pontoNormalizado.startsWith('ponto_tomada')) {
+      tomadaInicial = pontoNormalizado;
+    }
   }
 
   return {
     esdColocada: missao.estadoInicial.esdColocada,
     esdRetiradaDurantePratica: false,
     fonteLigada: missao.estadoInicial.fonteLigada,
+    tensaoSeletorFonte: missao.estadoInicial.tensaoSeletorFonte ?? 115,
+    tomadaConectadaPonto: tomadaInicial,
+    fonteDanificadaSobretensao: false,
     pastaTermicaAplicada: Boolean(missao.estadoInicial.pastaTermicaAplicada),
     espacadoresInstalados: Boolean(missao.estadoInicial.espacadoresInstalados),
     instaladas,
@@ -142,7 +203,14 @@ function validarCaboNoPonto(cabo: PecaCabo, ponto: string): ResultadoRegra {
     energia_atx24: ['ponto_24pinos'],
     energia_eps: ['ponto_eps'],
     energia_pcie: ['ponto_pcie_energia'],
-    energia_ac: ['ponto_energia_ac', 'ponto_tomada'],
+    energia_ac: [
+      'ponto_energia_ac',
+      'ponto_tomada',
+      'ponto_tomada_nbr_115',
+      'ponto_tomada_nbr_230',
+      'ponto_tomada_nema_115',
+      'ponto_tomada_nema_230',
+    ],
     video: ['ponto_hdmi_placa', 'ponto_hdmi_monitor'],
     sata: ['ponto_sata1', 'ponto_sata2', 'ponto_sata'],
     esd: ['ponto_aterramento'],
@@ -161,10 +229,92 @@ function validarCaboNoPonto(cabo: PecaCabo, ponto: string): ResultadoRegra {
     };
   }
 
+  if (cabo.atributos.categoria === 'energia_ac' && ponto !== 'ponto_energia_ac') {
+    const infoTomada = obterInfoTomada(ponto);
+    if (
+      cabo.atributos.padraoTomada &&
+      infoTomada &&
+      cabo.atributos.padraoTomada !== infoTomada.padrao
+    ) {
+      return {
+        permitido: false,
+        regraId: 'RN-09',
+        subcodigo: 'padrao_tomada_incompativel',
+        tipoErro: 'compatibilidade',
+        mensagem: `Padrão de tomada incompatível: o cabo "${cabo.nome}" (${cabo.atributos.padraoTomada}) não encaixa fisicamente na ${infoTomada.rotulo}.`,
+        comoCorrigir: `Conecte o cabo em uma tomada padrão ${cabo.atributos.padraoTomada} ou escolha o cabo de força padrão ${infoTomada.padrao}.`,
+      };
+    }
+
+    if (infoTomada) {
+      return {
+        permitido: true,
+        mensagem: `Cabo "${cabo.nome}" conectado na ${infoTomada.rotulo}. Confira a tensão da fonte antes de ligar!`,
+      };
+    }
+  }
+
   return {
     permitido: true,
     mensagem: `Cabo "${cabo.nome}" conectado corretamente.`,
   };
+}
+
+function validarTensaoFonteETomada(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+): ResultadoRegra | null {
+  const fonte = obterFonteInstalada(estado, catalogo);
+  if (!fonte) {
+    return null;
+  }
+
+  const tomadaPonto =
+    estado.tomadaConectadaPonto ??
+    Object.keys(estado.instaladas).find((chave) => chave.startsWith('ponto_tomada')) ??
+    null;
+
+  if (!tomadaPonto) {
+    return null;
+  }
+
+  const infoTomada = obterInfoTomada(tomadaPonto);
+  if (!infoTomada) {
+    return null;
+  }
+
+  // Fontes com PFC Ativo Full-Range (100-240V) operam com segurança em 115V e 230V
+  if (fonte.atributos.tipoTensao !== 'manual') {
+    return null;
+  }
+
+  const seletorV = estado.tensaoSeletorFonte ?? fonte.atributos.tensaoPadraoV ?? 115;
+
+  if (seletorV === 115 && infoTomada.tensaoV === 230) {
+    return {
+      permitido: false,
+      regraId: 'RN-10',
+      subcodigo: 'sobretensao_fonte',
+      tipoErro: 'energia',
+      mensagem: `SOBRETENSÃO! A fonte "${fonte.nome}" está com a chave seletora em 115V, mas foi conectada à ${infoTomada.rotulo} (230V). O circuito de entrada entrou em curto/fusível aberto — energização bloqueada!`,
+      comoCorrigir:
+        'Ajuste a chave seletora traseira da fonte para 230V, troque para uma tomada 115V ou utilize a fonte automática Full-Range (100–240V).',
+    };
+  }
+
+  if (seletorV === 230 && infoTomada.tensaoV === 115) {
+    return {
+      permitido: false,
+      regraId: 'RN-10',
+      subcodigo: 'subtensao_fonte',
+      tipoErro: 'energia',
+      mensagem: `SUBTENSÃO! A fonte "${fonte.nome}" está com a chave seletora em 230V, mas foi conectada à ${infoTomada.rotulo} (115V). A tensão da tomada é insuficiente para a fonte inicializar.`,
+      comoCorrigir:
+        'Ajuste a chave seletora traseira da fonte para 115V ou conecte o cabo de força a uma tomada 230V compatível.',
+    };
+  }
+
+  return null;
 }
 
 export function validarCompatibilidadePeca(
@@ -399,6 +549,11 @@ export function validarEnergiaEPost(
     };
   }
 
+  const erroTensao = validarTensaoFonteETomada(estado, catalogo);
+  if (erroTensao) {
+    return erroTensao;
+  }
+
   const tem24P = cabos.some((c) => c.peca.atributos.categoria === 'energia_atx24');
   const temEps = cabos.some((c) => c.peca.atributos.categoria === 'energia_eps');
   const temVideoCabo = cabos.some((c) => c.peca.atributos.categoria === 'video');
@@ -542,6 +697,40 @@ export function validarEnergiaEPost(
   };
 }
 
+function passoCorrespondeAcao(
+  passo: MissaoDefinicao['passos'][number],
+  tipoAcao: string,
+  pecaId?: string,
+  ponto?: string,
+): boolean {
+  if (passo.acaoEsperada.tipo !== tipoAcao) {
+    return false;
+  }
+  // Cabos de força AC (NBR ou NEMA) conectados em qualquer tomada válida (115V ou 230V) concluem o passo de força AC
+  if (
+    tipoAcao === 'conectar_cabo' &&
+    ponto?.startsWith('ponto_tomada') &&
+    passo.acaoEsperada.em.startsWith('ponto_tomada')
+  ) {
+    return true;
+  }
+  // Qualquer modelo de fonte ATX encaixado em ponto_fonte satisfaz o passo de posicionamento da fonte
+  if (
+    tipoAcao === 'encaixar' &&
+    ponto === 'ponto_fonte' &&
+    passo.acaoEsperada.em === 'ponto_fonte'
+  ) {
+    return true;
+  }
+  if (pecaId && passo.acaoEsperada.peca !== pecaId) {
+    return false;
+  }
+  if (ponto && passo.acaoEsperada.em !== ponto) {
+    return false;
+  }
+  return true;
+}
+
 function registrarPassoSeAplicavel(
   estado: EstadoBancada,
   missao: MissaoDefinicao | undefined,
@@ -554,10 +743,7 @@ function registrarPassoSeAplicavel(
   }
   const passoCorrespondente = missao.passos.find(
     (p) =>
-      p.acaoEsperada.tipo === tipoAcao &&
-      (!pecaId || p.acaoEsperada.peca === pecaId) &&
-      (!ponto || p.acaoEsperada.em === ponto) &&
-      !estado.passosConcluidos.includes(p.id),
+      passoCorrespondeAcao(p, tipoAcao, pecaId, ponto) && !estado.passosConcluidos.includes(p.id),
   );
   if (!passoCorrespondente) {
     return estado;
@@ -602,12 +788,7 @@ function validarPreRequisitosMissao(
   if (!missao) {
     return null;
   }
-  const passo = missao.passos.find(
-    (p) =>
-      p.acaoEsperada.tipo === tipoAcao &&
-      (!pecaId || p.acaoEsperada.peca === pecaId) &&
-      (!ponto || p.acaoEsperada.em === ponto),
-  );
+  const passo = missao.passos.find((p) => passoCorrespondeAcao(p, tipoAcao, pecaId, ponto));
   if (!passo) {
     return null;
   }
@@ -751,8 +932,24 @@ export function executarAcaoBancada(
           };
         }
 
+        const erroTensao = validarTensaoFonteETomada(estado, catalogo);
+        if (erroTensao) {
+          const chaveErro = `${fonteInstalada.id}:${erroTensao.subcodigo ?? 'tensao'}`;
+          return {
+            novoEstado: registrarErroCompatibilidade(
+              {
+                ...estado,
+                fonteLigada: false,
+                fonteDanificadaSobretensao: erroTensao.subcodigo === 'sobretensao_fonte',
+              },
+              chaveErro,
+            ),
+            resultado: erroTensao,
+          };
+        }
+
         const novoEstado = registrarPassoSeAplicavel(
-          { ...estado, fonteLigada: true },
+          { ...estado, fonteLigada: true, fonteDanificadaSobretensao: false },
           missao,
           'ligar_fonte',
         );
@@ -792,6 +989,62 @@ export function executarAcaoBancada(
         resultado: {
           permitido: true,
           mensagem: 'Chave da fonte desligada (posição 0).',
+        },
+      };
+    }
+
+    case 'selecionar_tensao_fonte': {
+      const fonteInstalada = obterFonteInstalada(estado, catalogo);
+      if (!fonteInstalada) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'fonte_nao_posicionada',
+            tipoErro: 'ordem',
+            mensagem: 'Posicione uma fonte de alimentação antes de ajustar a tensão.',
+            comoCorrigir: 'Instale primeiro uma fonte ATX na bancada ou gabinete.',
+          },
+        };
+      }
+
+      if (estado.fonteLigada) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'fonte_ligada_ao_cabear',
+            tipoErro: 'ordem',
+            mensagem:
+              'Risco elétrico: não altere a chave seletora de tensão com a fonte ligada (I).',
+            comoCorrigir:
+              'Desligue a chave traseira da fonte (0) antes de selecionar 115V ou 230V.',
+          },
+        };
+      }
+
+      if (fonteInstalada.atributos.tipoTensao === 'automatica') {
+        return {
+          novoEstado: estado,
+          resultado: {
+            permitido: true,
+            mensagem:
+              'Esta fonte possui PFC Ativo Full-Range (100–240V) com seleção automática — não utiliza chave manual.',
+          },
+        };
+      }
+
+      return {
+        novoEstado: {
+          ...estado,
+          tensaoSeletorFonte: acao.tensao,
+          fonteDanificadaSobretensao: false,
+        },
+        resultado: {
+          permitido: true,
+          mensagem: `Chave seletora de tensão da fonte ajustada para ${acao.tensao}V.`,
         },
       };
     }
@@ -855,6 +1108,22 @@ export function executarAcaoBancada(
       const retirouCpu = peca?.tipo === 'cpu';
       const retirouFonte = peca?.tipo === 'fonte';
       const retirouEspacadores = acao.ponto === 'ponto_espacadores';
+      const retirouTomada = acao.ponto.startsWith('ponto_tomada');
+
+      const passosDiretosExtras =
+        missao && (retirouTomada || retirouFonte)
+          ? missao.passos
+              .filter(
+                (p) =>
+                  (retirouTomada && p.acaoEsperada.em.startsWith('ponto_tomada')) ||
+                  (retirouFonte && p.acaoEsperada.em === 'ponto_fonte'),
+              )
+              .map((p) => p.id)
+          : [];
+      const passosFinais =
+        passosDiretosExtras.length > 0
+          ? revogarPassosDependentes(passosAtualizados, missao, passosDiretosExtras)
+          : passosAtualizados;
 
       return {
         novoEstado: {
@@ -862,8 +1131,11 @@ export function executarAcaoBancada(
           instaladas: novasInstaladas,
           pastaTermicaAplicada: retirouCpu ? false : estado.pastaTermicaAplicada,
           fonteLigada: retirouFonte ? false : estado.fonteLigada,
+          tomadaConectadaPonto: retirouTomada ? null : estado.tomadaConectadaPonto,
+          fonteDanificadaSobretensao:
+            retirouFonte || retirouTomada ? false : estado.fonteDanificadaSobretensao,
           espacadoresInstalados: retirouEspacadores ? false : estado.espacadoresInstalados,
-          passosConcluidos: passosAtualizados,
+          passosConcluidos: passosFinais,
           postExibido: false,
         },
         resultado: {
@@ -949,7 +1221,10 @@ export function executarAcaoBancada(
         };
       }
 
-      const pontoCanonico = cabo.atributos.categoria === 'energia_ac' ? 'ponto_tomada' : acao.ponto;
+      const pontoCanonico =
+        cabo.atributos.categoria === 'energia_ac'
+          ? resolverPontoTomadaDestino(cabo, acao.ponto)
+          : acao.ponto;
 
       const preReq = validarPreRequisitosMissao(
         estado,
@@ -965,10 +1240,25 @@ export function executarAcaoBancada(
         };
       }
 
+      const instaladasBase =
+        cabo.atributos.categoria === 'energia_ac'
+          ? Object.fromEntries(
+              Object.entries(estado.instaladas).filter(
+                ([chave]) => !chave.startsWith('ponto_tomada'),
+              ),
+            )
+          : estado.instaladas;
+
       const comCabo: EstadoBancada = {
         ...estado,
+        ...(cabo.atributos.categoria === 'energia_ac'
+          ? {
+              tomadaConectadaPonto: pontoCanonico,
+              fonteDanificadaSobretensao: false,
+            }
+          : {}),
         instaladas: {
-          ...estado.instaladas,
+          ...instaladasBase,
           [pontoCanonico]: cabo.id,
         },
       };
@@ -1090,6 +1380,12 @@ export function executarAcaoBancada(
 
       const comPeca: EstadoBancada = {
         ...estado,
+        ...(peca.tipo === 'fonte'
+          ? {
+              tensaoSeletorFonte: peca.atributos.tensaoPadraoV ?? 115,
+              fonteDanificadaSobretensao: false,
+            }
+          : {}),
         instaladas: {
           ...estado.instaladas,
           [pontoFinal]: peca.id,

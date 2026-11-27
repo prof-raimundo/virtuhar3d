@@ -1629,4 +1629,260 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     expect(retEsp.resultado.permitido).toBe(true);
     expect(retEsp.novoEstado.espacadoresInstalados).toBe(false);
   });
+
+  it('valida padrões de tomada NBR 14136 vs NEMA, chave seletora 115V/230V (sobretensão/subtensão) e fonte automática 750W', () => {
+    const catalogoEletrico: Record<string, PecaCatalogo> = {
+      ...catalogoFixture,
+      'fonte-500w': {
+        id: 'fonte-500w',
+        tipo: 'fonte',
+        nome: 'Fonte ATX 500W (Manual 115V/230V)',
+        modelo3d: 'modelos/fonte/fonte-500w.glb',
+        pontosDeEncaixe: ['ponto_fonte', 'ponto_energia_ac'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Fonte 500W manual',
+        textoAlternativo: 'Fonte 500W com chave seletora',
+        atributos: {
+          potenciaW: 500,
+          conectores: ['ATX_24P', 'EPS_8P', 'PCIE_6P', 'SATA'],
+          tipoTensao: 'manual',
+          tensaoPadraoV: 115,
+        },
+      },
+      'fonte-250w-chave': {
+        id: 'fonte-250w-chave',
+        tipo: 'fonte',
+        nome: 'Fonte ATX 250W (Manual 115V/230V · Sem PCIe)',
+        modelo3d: 'modelos/fonte/fonte-250w-chave.glb',
+        pontosDeEncaixe: ['ponto_fonte', 'ponto_energia_ac'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Fonte 250W básica',
+        textoAlternativo: 'Fonte 250W sem PCIe',
+        atributos: {
+          potenciaW: 250,
+          conectores: ['ATX_24P', 'EPS_8P', 'SATA'],
+          tipoTensao: 'manual',
+          tensaoPadraoV: 115,
+        },
+      },
+      'fonte-750w-bivolt': {
+        id: 'fonte-750w-bivolt',
+        tipo: 'fonte',
+        nome: 'Fonte ATX 750W Automática (100-240V)',
+        modelo3d: 'modelos/fonte/fonte-750w-bivolt.glb',
+        pontosDeEncaixe: ['ponto_fonte', 'ponto_energia_ac'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Fonte 750W PFC Ativo',
+        textoAlternativo: 'Fonte 750W automática',
+        atributos: {
+          potenciaW: 750,
+          conectores: ['ATX_24P', 'EPS_8P', 'PCIE_6P', 'PCIE_8P', 'SATA'],
+          tipoTensao: 'automatica',
+        },
+      },
+      'cabo-forca-ac': {
+        id: 'cabo-forca-ac',
+        tipo: 'cabo',
+        nome: 'Cabo de Força NBR 14136',
+        modelo3d: 'modelos/cabos/cabo-forca-ac.glb',
+        pontosDeEncaixe: ['ponto_tomada_nbr_115', 'ponto_tomada_nbr_230'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Cabo NBR 14136',
+        textoAlternativo: 'Cabo de força NBR 14136',
+        atributos: {
+          categoria: 'energia_ac',
+          interface: 'IEC_C13_NBR14136',
+          padraoTomada: 'NBR14136',
+        },
+      },
+      'cabo-forca-nema': {
+        id: 'cabo-forca-nema',
+        tipo: 'cabo',
+        nome: 'Cabo de Força NEMA 5-15',
+        modelo3d: 'modelos/cabos/cabo-forca-nema.glb',
+        pontosDeEncaixe: ['ponto_tomada_nema_115', 'ponto_tomada_nema_230'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Cabo NEMA 5-15',
+        textoAlternativo: 'Cabo de força NEMA 5-15',
+        atributos: {
+          categoria: 'energia_ac',
+          interface: 'IEC_C13_NEMA',
+          padraoTomada: 'NEMA',
+        },
+      },
+    };
+
+    let estado: EstadoBancada = {
+      esdColocada: true,
+      fonteLigada: false,
+      tensaoSeletorFonte: 115,
+      tomadaConectadaPonto: null,
+      fonteDanificadaSobretensao: false,
+      pastaTermicaAplicada: true,
+      espacadoresInstalados: true,
+      instaladas: {
+        ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_soquete: 'cpu-lga1151',
+        ponto_cooler: 'cooler-1151',
+        ponto_ram1: 'ram-ddr4',
+        ponto_fonte: 'fonte-500w',
+        ponto_24pinos: 'cabo-24p',
+        ponto_eps: 'cabo-eps',
+        ponto_hdmi_placa: 'cabo-hdmi',
+      },
+      passosConcluidos: [],
+      violacoesEsd: 0,
+      errosOrdem: 0,
+      pecasRecusadasCompatibilidade: [],
+      dicasUsadas: 0,
+      modo: 'livre',
+      postExibido: false,
+    };
+
+    // 1. Rejeita cabo NBR 14136 em tomada NEMA e cabo NEMA em tomada NBR 14136
+    const nbrEmNema = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-forca-ac', ponto: 'ponto_tomada_nema_115' },
+      estado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(nbrEmNema.resultado.permitido).toBe(false);
+    expect(nbrEmNema.resultado.regraId).toBe('RN-09');
+    expect(nbrEmNema.resultado.subcodigo).toBe('padrao_tomada_incompativel');
+
+    const nemaEmNbr = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-forca-nema', ponto: 'ponto_tomada_nbr_230' },
+      estado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(nemaEmNbr.resultado.permitido).toBe(false);
+    expect(nemaEmNbr.resultado.regraId).toBe('RN-09');
+    expect(nemaEmNbr.resultado.subcodigo).toBe('padrao_tomada_incompativel');
+
+    // 2. Conecta cabo NBR na tomada NBR 230V mantendo chave da fonte em 115V -> SOBRETENSÃO ao ligar!
+    estado = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-forca-ac', ponto: 'ponto_tomada_nbr_230' },
+      estado,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    expect(estado.tomadaConectadaPonto).toBe('ponto_tomada_nbr_230');
+
+    const sobretensao = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(sobretensao.resultado.permitido).toBe(false);
+    expect(sobretensao.resultado.regraId).toBe('RN-10');
+    expect(sobretensao.resultado.subcodigo).toBe('sobretensao_fonte');
+    expect(sobretensao.novoEstado.fonteLigada).toBe(false);
+    expect(sobretensao.novoEstado.fonteDanificadaSobretensao).toBe(true);
+
+    // 3. Ajusta chave seletora da fonte para 230V -> liga normalmente na tomada 230V!
+    const sel230 = executarAcaoBancada(
+      { tipo: 'selecionar_tensao_fonte', tensao: 230 },
+      sobretensao.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(sel230.resultado.permitido).toBe(true);
+    expect(sel230.novoEstado.tensaoSeletorFonte).toBe(230);
+    expect(sel230.novoEstado.fonteDanificadaSobretensao).toBe(false);
+
+    const liga230 = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      sel230.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(liga230.resultado.permitido).toBe(true);
+    expect(liga230.novoEstado.fonteLigada).toBe(true);
+
+    // 4. Não permite mudar chave seletora enquanto fonte estiver ligada
+    const mudarLigada = executarAcaoBancada(
+      { tipo: 'selecionar_tensao_fonte', tensao: 115 },
+      liga230.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(mudarLigada.resultado.permitido).toBe(false);
+    expect(mudarLigada.resultado.subcodigo).toBe('fonte_ligada_ao_cabear');
+
+    // 5. Desliga fonte, troca cabo para NEMA 115V mantendo chave em 230V -> SUBTENSÃO ao ligar!
+    let estadoSub = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      liga230.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    estadoSub = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-forca-nema', ponto: 'ponto_tomada_nema_115' },
+      estadoSub,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    expect(estadoSub.instaladas['ponto_tomada_nbr_230']).toBeUndefined();
+    expect(estadoSub.instaladas['ponto_tomada_nema_115']).toBe('cabo-forca-nema');
+
+    const subtensao = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estadoSub,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(subtensao.resultado.permitido).toBe(false);
+    expect(subtensao.resultado.regraId).toBe('RN-10');
+    expect(subtensao.resultado.subcodigo).toBe('subtensao_fonte');
+
+    // 6. Instala fonte automática 750W Full-Range -> opera tanto em 115V quanto em 230V!
+    let estadoAuto = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fonte-750w-bivolt', ponto: 'ponto_fonte' },
+      subtensao.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    const ligaAuto115 = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estadoAuto,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(ligaAuto115.resultado.permitido).toBe(true);
+
+    estadoAuto = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      ligaAuto115.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    estadoAuto = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-forca-nema', ponto: 'ponto_tomada_nema_230' },
+      estadoAuto,
+      catalogoEletrico,
+      regrasPadrao,
+    ).novoEstado;
+    const ligaAuto230 = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estadoAuto,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(ligaAuto230.resultado.permitido).toBe(true);
+    const postAuto = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      ligaAuto230.novoEstado,
+      catalogoEletrico,
+      regrasPadrao,
+    );
+    expect(postAuto.resultado.permitido).toBe(true);
+    expect(postAuto.resultado.postExibido).toBe(true);
+  });
 });

@@ -71,11 +71,16 @@ export interface PecaPlacaMae extends PecaBase {
   };
 }
 
+export type TipoTensaoFonte = 'manual' | 'automatica';
+export type PadraoTomada = 'NBR14136' | 'NEMA';
+
 export interface PecaFonte extends PecaBase {
   tipo: 'fonte';
   atributos: {
     potenciaW: number;
     conectores: ConectorFonte[];
+    tipoTensao?: TipoTensaoFonte;
+    tensaoPadraoV?: 115 | 230;
   };
 }
 
@@ -117,6 +122,7 @@ export interface PecaCabo extends PecaBase {
       | 'esd'
       | 'painel_frontal';
     interface: string;
+    padraoTomada?: PadraoTomada;
   };
 }
 
@@ -222,6 +228,7 @@ export interface MissaoDefinicao {
   estadoInicial: {
     esdColocada: boolean;
     fonteLigada: boolean;
+    tensaoSeletorFonte?: 115 | 230;
     pastaTermicaAplicada?: boolean;
     espacadoresInstalados?: boolean;
     pecasInstaladas: Array<{ pecaId: string; ponto: string }>;
@@ -233,6 +240,9 @@ export interface EstadoBancada {
   esdColocada: boolean;
   esdRetiradaDurantePratica?: boolean;
   fonteLigada: boolean;
+  tensaoSeletorFonte?: 115 | 230;
+  tomadaConectadaPonto?: string | null;
+  fonteDanificadaSobretensao?: boolean;
   pastaTermicaAplicada: boolean;
   espacadoresInstalados: boolean;
   instaladas: Record<string, string>;
@@ -280,7 +290,10 @@ export type SubcodigoRegra =
   | 'espacadores_ausentes'
   | 'fonte_ligada_ao_cabear'
   | 'cooler_ausente'
-  | 'fonte_nao_posicionada';
+  | 'fonte_nao_posicionada'
+  | 'padrao_tomada_incompativel'
+  | 'sobretensao_fonte'
+  | 'subtensao_fonte';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -301,6 +314,7 @@ export type AcaoBancada =
   | { tipo: 'instalar_espacadores' }
   | { tipo: 'conectar_cabo'; pecaId: string; ponto: string }
   | { tipo: 'alternar_fonte'; ligada: boolean }
+  | { tipo: 'selecionar_tensao_fonte'; tensao: 115 | 230 }
   | { tipo: 'jump_power'; ponto?: string; ferramentaId?: string }
   | { tipo: 'inspecionar'; pecaId: string; ponto: string }
   | { tipo: 'configurar_bios'; ordemBoot: string[] }

@@ -54,10 +54,13 @@
     "cooler-lga1151",
     "ram-ddr4-8gb",
     "ram-ddr3-4gb",
+    "fonte-250w-chave",
     "fonte-500w",
+    "fonte-750w-bivolt",
     "cabo-atx-24p",
     "cabo-eps-8p",
     "cabo-forca-ac",
+    "cabo-forca-nema",
     "cabo-video-hdmi",
     "chave-fenda"
   ],
@@ -144,10 +147,14 @@
     },
     {
       "id": "conectar-forca-ac",
-      "descricao": "Conectar o cabo de força AC da fonte de alimentação à tomada da bancada",
+      "descricao": "Conectar o cabo de força AC (NBR ou NEMA) da fonte à tomada compatível (115V ou 230V)",
       "preRequisitos": ["posicionar-fonte"],
-      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
-      "dica": "Com a fonte desligada (0), ligue o cabo de força AC entre a entrada traseira da fonte e a tomada elétrica da bancada."
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-forca-ac",
+        "em": "ponto_tomada_nbr_115"
+      },
+      "dica": "Confira o padrão do plugue (NBR 14136 ou NEMA) e a tensão da tomada (115V ou 230V) com a chave seletora da fonte antes de ligar."
     },
     {
       "id": "ligar-fonte",

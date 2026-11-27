@@ -163,7 +163,8 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       const fonteOk = api.snapPart('fonte-500w', 'ponto_fonte');
       const atx24Ok = api.snapPart('cabo-atx-24p', 'ponto_24pinos');
       const epsOk = api.snapPart('cabo-eps-8p', 'ponto_eps');
-      const forcaAcOk = api.snapPart('cabo-forca-ac', 'ponto_tomada');
+      const nbrEmNemaRecusado = api.snapPart('cabo-forca-ac', 'ponto_tomada_nema_115');
+      const forcaAcOk = api.snapPart('cabo-forca-ac', 'ponto_tomada_nbr_115');
       const hdmiOk = api.snapPart('cabo-video-hdmi', 'ponto_hdmi_placa');
       const chaveOk = api.toggleFonte(true);
       const jumpResetErrado = api.triggerJumpPower('ponto_f_panel_reset');
@@ -183,6 +184,7 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
         fonteOk,
         atx24Ok,
         epsOk,
+        nbrEmNemaRecusado,
         forcaAcOk,
         hdmiOk,
         chaveOk,
@@ -211,6 +213,8 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     expect(resultadoM01.fonteOk.permitido).toBe(true);
     expect(resultadoM01.atx24Ok.permitido).toBe(true);
     expect(resultadoM01.epsOk.permitido).toBe(true);
+    expect(resultadoM01.nbrEmNemaRecusado.permitido).toBe(false);
+    expect(resultadoM01.nbrEmNemaRecusado.subcodigo).toBe('padrao_tomada_incompativel');
     expect(resultadoM01.forcaAcOk.permitido).toBe(true);
     expect(resultadoM01.hdmiOk.permitido).toBe(true);
     expect(resultadoM01.chaveOk.permitido).toBe(true);
@@ -333,8 +337,11 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       const pcieOk = api.snapPart('cabo-pcie-6p', 'ponto_pcie_energia');
       const sataOk = api.snapPart('cabo-sata-dados', 'ponto_sata1');
       const fpanelOk = api.snapPart('cabo-painel-frontal', 'ponto_f_panel_power');
-      const forcaAcOk = api.snapPart('cabo-forca-ac', 'ponto_energia_ac');
+      const forcaAcOk = api.snapPart('cabo-forca-nema', 'ponto_tomada_nema_230');
       const hdmiOk = api.snapPart('cabo-video-hdmi', 'ponto_hdmi_placa');
+      // Chave em 115V na tomada 230V -> bloqueia por SOBRETENSÃO (RN-10)
+      const sobretensaoBloqueada = api.toggleFonte(true);
+      const seletor230Ok = api.setFonteTensao(230);
       const fonteLigada = api.toggleFonte(true);
 
       return {
@@ -359,6 +366,8 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
         fpanelOk,
         forcaAcOk,
         hdmiOk,
+        sobretensaoBloqueada,
+        seletor230Ok,
         fonteLigada,
       };
     });
@@ -387,6 +396,9 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     expect(resultadoM02.fpanelOk.permitido).toBe(true);
     expect(resultadoM02.forcaAcOk.permitido).toBe(true);
     expect(resultadoM02.hdmiOk.permitido).toBe(true);
+    expect(resultadoM02.sobretensaoBloqueada.permitido).toBe(false);
+    expect(resultadoM02.sobretensaoBloqueada.subcodigo).toBe('sobretensao_fonte');
+    expect(resultadoM02.seletor230Ok.permitido).toBe(true);
     expect(resultadoM02.fonteLigada.permitido).toBe(true);
 
     // 3. Pressionar botão acessível "Ligar PC (Power)" na barra superior -> POST OK!
