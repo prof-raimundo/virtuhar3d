@@ -5,31 +5,24 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { EstadoBancada, OrientacaoEncaixe, PecaCatalogo } from '@virtuhar3d/rules';
 import {
-  buildBancadaGroup,
-  buildCaboGroup,
-  buildChaveFendaGroup,
-  buildCoolerGroup,
-  buildCoolerTorreGroup,
-  buildCpuGroup,
-  buildEspacadoresGroup,
-  buildEspelhoTraseiroGroup,
-  buildFonteGroup,
-  buildGabineteAtxGroup,
-  buildGpuGroup,
-  buildMonitorGroup,
-  buildPastaTermicaGroup,
-  buildPlacaMaeGroup,
-  buildPulseiraEsdGroup,
-  buildRamGroup,
-  buildSsdSataGroup,
-} from './hardwareModels.js';
-import {
   TRIANGLE_BUDGET_MAX,
-  disposeObject3D,
-  loadGlbAsset,
+  disposeGlbInstance,
+  loadCachedGlbInstance,
   type LoadedGlbAsset,
 } from './gltfLoader.js';
+import { createMonitorScreenTexture } from './monitorTexture.js';
+import {
+  BANCADA_TOP_Y,
+  SNAP_POINTS_WORLD,
+  computeWorldSnapPoints,
+  resolveAssetUrl,
+  resolvePartWorldTransform,
+  type AnchorOffsetsMap,
+  type Vec3Tuple,
+} from './sceneLayout.js';
 import { detectSoftwareWebGL, isWebGLAvailable } from './webglSupport.js';
+
+export { SNAP_POINTS_WORLD };
 
 export interface BenchmarkMetrics {
   fps: number;
@@ -48,35 +41,16 @@ export interface GlbPrototypeStatus {
   error?: string;
 }
 
-export const SNAP_POINTS_WORLD: Record<string, [number, number, number]> = {
-  ponto_gabinete: [-0.08, 0.005, 0.05],
-  ponto_espelho_traseiro: [-0.358, 0.026, -0.04],
-  ponto_espacadores: [-0.08, 0.012, 0.05],
-  ponto_placa_mae: [-0.08, 0.012, 0.05],
-  ponto_fonte: [-0.56, 0.005, -0.18],
-  ponto_monitor: [0.44, 0.005, -0.26],
-  ponto_aterramento: [0.39, 0.034, 0.32],
-  ponto_soquete: [-0.12, 0.038, 0.03],
-  ponto_ram1: [0.005, 0.042, 0.03],
-  ponto_ram2: [0.035, 0.042, 0.03],
-  ponto_pcie1: [-0.12, 0.04, 0.16],
-  ponto_pcie_energia: [-0.02, 0.092, 0.2],
-  ponto_armazenamento: [0.2, 0.044, 0.14],
-  ponto_sata1: [0.11, 0.034, 0.14],
-  ponto_24pinos: [0.115, 0.046, 0.04],
-  ponto_eps: [-0.24, 0.046, -0.105],
-  ponto_cpu_fan: [-0.06, 0.032, -0.08],
-  ponto_f_panel_power: [0.09, 0.04, 0.205],
-  ponto_f_panel_reset: [0.05, 0.04, 0.205],
-  ponto_hdmi_placa: [-0.308, 0.032, -0.045],
-};
-
-const SNAP_RADIUS_METERS = 0.16;
+const SNAP_RADIUS_METERS = 0.095;
 
 // Vetores pré-alocados fora do loop de renderização (Zero GC)
 const _offsetVec = new THREE.Vector3();
 const _spherical = new THREE.Spherical();
 const _dragVec = new THREE.Vector3();
+
+// Enquadramento 1:1 para bancada-esd.glb (1,20 x 0,80 x 0,70 m, tampo em Y = 0,80 m)
+const INITIAL_CAMERA_POS: Vec3Tuple = [0.04, 1.56, 0.98];
+const INITIAL_CAMERA_TARGET: Vec3Tuple = [0.02, 0.86, 0.02];
 
 function SceneEnvironment() {
   const { gl, scene } = useThree();
@@ -139,9 +113,6 @@ interface CameraRigProps {
   controlsRef: React.RefObject<ComponentRef<typeof OrbitControls> | null>;
 }
 
-const INITIAL_CAMERA_POS: [number, number, number] = [0.06, 1.04, 1.38];
-const INITIAL_CAMERA_TARGET: [number, number, number] = [0, 0.06, 0.0];
-
 function CameraRig({ isSoftwareGl, controlsRef }: CameraRigProps) {
   return (
     <OrbitControls
@@ -150,53 +121,224 @@ function CameraRig({ isSoftwareGl, controlsRef }: CameraRigProps) {
       target={INITIAL_CAMERA_TARGET}
       enableDamping={!isSoftwareGl}
       dampingFactor={0.07}
-      minDistance={0.45}
-      maxDistance={3.2}
-      minPolarAngle={0.2}
-      maxPolarAngle={Math.PI * 0.47}
+      minDistance={0.32}
+      maxDistance={2.8}
+      minPolarAngle={0.18}
+      maxPolarAngle={Math.PI * 0.48}
     />
   );
 }
 
-interface DisposableGroupProps {
-  group: THREE.Group;
-  position?: [number, number, number];
+interface LoadedInstanceMeta {
+  url: string;
+  triangles: number;
+  snapPoints: string[];
+}
+
+interface GlbPartInstanceProps {
+  instanceKey: string;
+  pecaId: string;
+  url: string;
+  position: Vec3Tuple;
+  rotationY?: number;
   highlighted?: boolean;
+  fonteLigada: boolean;
+  postExibido: boolean;
+  statusMonitor: string;
+  onLoaded: (
+    instanceKey: string,
+    pecaId: string,
+    meta: LoadedInstanceMeta,
+    offsets: Record<string, Vec3Tuple>,
+  ) => void;
+  onUnloaded: (instanceKey: string) => void;
+  onError: (url: string, error: string) => void;
   onSelect?: () => void;
   onHover?: (hovered: boolean) => void;
 }
 
-function HardwareGroupMesh({
-  group,
-  position = [0, 0, 0],
+function GlbPartInstance({
+  instanceKey,
+  pecaId,
+  url,
+  position,
+  rotationY = 0,
   highlighted = false,
+  fonteLigada,
+  postExibido,
+  statusMonitor,
+  onLoaded,
+  onUnloaded,
+  onError,
   onSelect,
   onHover,
-}: DisposableGroupProps) {
+}: GlbPartInstanceProps) {
+  const [asset, setAsset] = useState<LoadedGlbAsset | null>(null);
+  const fanNodesRef = useRef<Array<{ node: THREE.Object3D; axis: 'x' | 'y' | 'z' }>>([]);
+  const onLoadedRef = useRef(onLoaded);
+  const onUnloadedRef = useRef(onUnloaded);
+  const onErrorRef = useRef(onError);
+  onLoadedRef.current = onLoaded;
+  onUnloadedRef.current = onUnloaded;
+  onErrorRef.current = onError;
+
   useEffect(() => {
-    group.traverse((obj) => {
+    let cancelled = false;
+    let mountedScene: THREE.Group | null = null;
+
+    loadCachedGlbInstance(url)
+      .then((loaded) => {
+        if (cancelled) {
+          disposeGlbInstance(loaded.scene);
+          return;
+        }
+        mountedScene = loaded.scene;
+        setAsset(loaded);
+        onLoadedRef.current(
+          instanceKey,
+          pecaId,
+          { url, triangles: loaded.triangles, snapPoints: loaded.snapPoints },
+          loaded.snapPointOffsets,
+        );
+      })
+      .catch((err: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        onErrorRef.current(url, err instanceof Error ? err.message : 'Falha ao carregar GLB');
+      });
+
+    return () => {
+      cancelled = true;
+      onUnloadedRef.current(instanceKey);
+      if (mountedScene) {
+        disposeGlbInstance(mountedScene);
+      }
+    };
+  }, [instanceKey, pecaId, url]);
+
+  // Indexa nós animáveis (AC-16) uma única vez após o carregamento da instância
+  useEffect(() => {
+    const fans: Array<{ node: THREE.Object3D; axis: 'x' | 'y' | 'z' }> = [];
+    if (asset) {
+      const fanY = asset.scene.getObjectByName('ventoinha');
+      if (fanY) {
+        const axis = pecaId === 'cooler-torre-170mm' ? 'x' : 'y';
+        fans.push({ node: fanY, axis });
+      }
+      const fan1 = asset.scene.getObjectByName('ventoinha_1');
+      if (fan1) {
+        fans.push({ node: fan1, axis: 'z' });
+      }
+      const fan2 = asset.scene.getObjectByName('ventoinha_2');
+      if (fan2) {
+        fans.push({ node: fan2, axis: 'z' });
+      }
+    }
+    fanNodesRef.current = fans;
+  }, [asset, pecaId]);
+
+  // Realce de hover para peças removíveis/interativas
+  useEffect(() => {
+    if (!asset) {
+      return;
+    }
+    asset.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+        if (obj.name === 'tela' || obj.name === 'interruptor' || obj.name === 'botao_power') {
+          return;
+        }
         if (highlighted) {
           obj.material.emissive.set('#0ea5e9');
-          obj.material.emissiveIntensity = 0.35;
+          obj.material.emissiveIntensity = 0.32;
         } else {
           obj.material.emissive.set('#000000');
           obj.material.emissiveIntensity = 0;
         }
       }
     });
-  }, [group, highlighted]);
+  }, [asset, highlighted]);
 
+  // Atualiza dinamicamente a tela do monitor virtual (nó `tela` / D-07)
   useEffect(() => {
+    if (!asset || pecaId !== 'monitor-virtual') {
+      return;
+    }
+    const telaObj = asset.scene.getObjectByName('tela');
+    if (
+      !(telaObj instanceof THREE.Mesh) ||
+      !(telaObj.material instanceof THREE.MeshStandardMaterial)
+    ) {
+      return;
+    }
+    const prevMap = telaObj.material.map;
+    const screenTex = createMonitorScreenTexture(postExibido, statusMonitor);
+    telaObj.material.map = screenTex;
+    telaObj.material.emissive.set(postExibido ? '#0c4a6e' : '#020617');
+    telaObj.material.emissiveIntensity = postExibido ? 0.35 : 0.08;
+    telaObj.material.needsUpdate = true;
+
+    if (prevMap && prevMap.userData?.['ownedByInstance'] === true) {
+      prevMap.dispose();
+    }
+
     return () => {
-      disposeObject3D(group);
+      screenTex.dispose();
     };
-  }, [group]);
+  }, [asset, pecaId, postExibido, statusMonitor]);
+
+  // Atualiza chave I/O da fonte ATX (`interruptor`) e LED do botão Power do gabinete (`botao_power`)
+  useEffect(() => {
+    if (!asset) {
+      return;
+    }
+    if (pecaId === 'fonte-500w') {
+      const interruptor = asset.scene.getObjectByName('interruptor');
+      if (interruptor) {
+        interruptor.rotation.x = fonteLigada ? 0.24 : -0.24;
+        if (
+          interruptor instanceof THREE.Mesh &&
+          interruptor.material instanceof THREE.MeshStandardMaterial
+        ) {
+          interruptor.material.emissive.set(fonteLigada ? '#16a34a' : '#7f1d1d');
+          interruptor.material.emissiveIntensity = fonteLigada ? 0.45 : 0.2;
+        }
+      }
+    } else if (pecaId === 'gabinete-atx') {
+      const botao = asset.scene.getObjectByName('botao_power');
+      if (botao instanceof THREE.Mesh && botao.material instanceof THREE.MeshStandardMaterial) {
+        botao.material.emissive.set(postExibido ? '#22d3ee' : '#0f172a');
+        botao.material.emissiveIntensity = postExibido ? 0.8 : 0.1;
+      }
+    }
+  }, [asset, pecaId, fonteLigada, postExibido]);
+
+  // Rotação contínua das ventoinhas (cooler, fonte e GPU) quando energizadas
+  useFrame((_, delta) => {
+    const fans = fanNodesRef.current;
+    if (fans.length === 0) {
+      return;
+    }
+    const shouldSpin = pecaId === 'fonte-500w' ? fonteLigada : postExibido;
+    if (!shouldSpin) {
+      return;
+    }
+    const speed = pecaId === 'fonte-500w' ? 8.5 : 14.0;
+    const step = delta * speed;
+    for (const fan of fans) {
+      fan.node.rotation[fan.axis] += step;
+    }
+  });
+
+  if (!asset) {
+    return null;
+  }
 
   return (
     <primitive
-      object={group}
+      object={asset.scene}
       position={position}
+      rotation={[0, rotationY, 0]}
       onClick={(e: { stopPropagation: () => void }) => {
         if (onSelect) {
           e.stopPropagation();
@@ -218,96 +360,80 @@ function HardwareGroupMesh({
   );
 }
 
-function buildInstalledGroup(
-  pecaId: string,
-  estado: EstadoBancada,
-  statusMonitor: string,
-): THREE.Group | null {
-  switch (pecaId) {
-    case 'bancada-esd':
-      return buildBancadaGroup();
-    case 'monitor-virtual':
-      return buildMonitorGroup(estado.postExibido, statusMonitor);
-    case 'placa-mae-lga1151':
-      return buildPlacaMaeGroup();
-    case 'cpu-lga1151-i3':
-      return buildCpuGroup(false);
-    case 'cpu-am4-ryzen':
-      return buildCpuGroup(true);
-    case 'cooler-lga1151':
-      return buildCoolerGroup();
-    case 'cooler-torre-170mm':
-      return buildCoolerTorreGroup();
-    case 'gabinete-atx':
-      return buildGabineteAtxGroup();
-    case 'espelho-traseiro':
-      return buildEspelhoTraseiroGroup();
-    case 'espacadores-atx':
-      return buildEspacadoresGroup();
-    case 'ssd-sata-480gb':
-      return buildSsdSataGroup();
-    case 'gpu-gtx-pcie':
-      return buildGpuGroup();
-    case 'cabo-pcie-6p':
-      return buildCaboGroup('#f97316', 0.55, 'pcie6', [
-        SNAP_POINTS_WORLD['ponto_pcie_energia'] ?? [-0.02, 0.092, 0.2],
-        [-0.08, 0.12, 0.2],
-        [-0.32, 0.09, 0.04],
-        [-0.46, 0.055, -0.1],
-      ]);
-    case 'cabo-sata-dados':
-      return buildCaboGroup('#dc2626', 0.18, 'sata', [
-        SNAP_POINTS_WORLD['ponto_sata1'] ?? [0.11, 0.034, 0.14],
-        [0.155, 0.052, 0.14],
-        [0.195, 0.048, 0.14],
-      ]);
-    case 'cabo-painel-frontal':
-      return buildCaboGroup('#22c55e', 0.24, 'fpanel', [
-        SNAP_POINTS_WORLD['ponto_f_panel_power'] ?? [0.09, 0.04, 0.205],
-        [0.17, 0.06, 0.21],
-        [0.245, 0.14, 0.21],
-      ]);
-    case 'ram-ddr4-8gb':
-      return buildRamGroup(false);
-    case 'ram-ddr3-4gb':
-      return buildRamGroup(true);
-    case 'fonte-500w':
-      return buildFonteGroup(estado.fonteLigada);
-    case 'cabo-atx-24p':
-      // Conector ATX 24p da placa-mãe -> contorna a borda superior da placa -> saída lateral da fonte ATX
-      return buildCaboGroup('#f59e0b', 0.6, 'atx24', [
-        SNAP_POINTS_WORLD['ponto_24pinos'] ?? [0.115, 0.046, 0.04],
-        [0.145, 0.095, 0.02],
-        [0.12, 0.06, -0.18],
-        [-0.18, 0.042, -0.22],
-        [-0.38, 0.048, -0.16],
-        [-0.46, 0.05, -0.13],
-      ]);
-    case 'cabo-eps-8p':
-      // Conector EPS 8p da CPU -> saída lateral traseira da fonte ATX
-      return buildCaboGroup('#eab308', 0.28, 'eps8', [
-        SNAP_POINTS_WORLD['ponto_eps'] ?? [-0.24, 0.046, -0.105],
-        [-0.24, 0.095, -0.13],
-        [-0.35, 0.072, -0.19],
-        [-0.46, 0.05, -0.22],
-      ]);
-    case 'cabo-video-hdmi':
-      // Saída HDMI traseira da placa-mãe -> corredor livre atrás da placa -> entrada HDMI traseira do monitor
-      return buildCaboGroup('#38bdf8', 0.95, 'hdmi', [
-        SNAP_POINTS_WORLD['ponto_hdmi_placa'] ?? [-0.308, 0.032, -0.045],
-        [-0.375, 0.032, -0.045],
-        [-0.385, 0.024, -0.28],
-        [-0.08, 0.022, -0.36],
-        [0.24, 0.045, -0.36],
-        [0.37, 0.125, -0.3],
-      ]);
-    case 'pulseira-esd':
-      return buildPulseiraEsdGroup();
-    case 'chave-fenda':
-      return buildChaveFendaGroup();
-    default:
-      return null;
+interface GhostGlbPreviewProps {
+  url: string | null;
+  position: Vec3Tuple;
+  orientacao: OrientacaoEncaixe;
+  snapped: boolean;
+}
+
+function GhostGlbPreview({ url, position, orientacao, snapped }: GhostGlbPreviewProps) {
+  const [ghostScene, setGhostScene] = useState<THREE.Group | null>(null);
+
+  useEffect(() => {
+    if (!url) {
+      setGhostScene(null);
+      return;
+    }
+    let cancelled = false;
+    let instance: THREE.Group | null = null;
+
+    loadCachedGlbInstance(url)
+      .then((loaded) => {
+        if (cancelled) {
+          disposeGlbInstance(loaded.scene);
+          return;
+        }
+        instance = loaded.scene;
+        setGhostScene(loaded.scene);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGhostScene(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (instance) {
+        disposeGlbInstance(instance);
+      }
+    };
+  }, [url]);
+
+  useEffect(() => {
+    if (!ghostScene) {
+      return;
+    }
+    const tint = orientacao !== 0 ? '#f59e0b' : snapped ? '#34d399' : '#38bdf8';
+    ghostScene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+        obj.material.transparent = true;
+        obj.material.opacity = 0.52;
+        obj.material.depthWrite = false;
+        obj.material.emissive.set(tint);
+        obj.material.emissiveIntensity = 0.55;
+      }
+    });
+  }, [ghostScene, orientacao, snapped]);
+
+  const rotationY = (orientacao * Math.PI) / 180;
+
+  if (ghostScene) {
+    return <primitive object={ghostScene} position={position} rotation={[0, rotationY, 0]} />;
   }
+
+  return (
+    <mesh position={position} rotation={[0, rotationY, 0]}>
+      <boxGeometry args={[0.045, 0.012, 0.045]} />
+      <meshStandardMaterial
+        color={orientacao !== 0 ? '#f59e0b' : snapped ? '#34d399' : '#38bdf8'}
+        transparent
+        opacity={0.55}
+        roughness={0.3}
+      />
+    </mesh>
+  );
 }
 
 export interface BancadaSceneProps {
@@ -346,53 +472,81 @@ export function BancadaScene({
   const [contextLost, setContextLost] = useState(false);
   const [hoveredInstalledPonto, setHoveredInstalledPonto] = useState<string | null>(null);
   const [nearestSnapPonto, setNearestSnapPonto] = useState<string | null>(null);
-  const [ghostPos, setGhostPos] = useState<[number, number, number] | null>(null);
-  const [glbAsset, setGlbAsset] = useState<LoadedGlbAsset | null>(null);
+  const [ghostPos, setGhostPos] = useState<Vec3Tuple | null>(null);
+  const [dynamicAnchors, setDynamicAnchors] = useState<AnchorOffsetsMap>({});
 
-  // Carrega o modelo GLB protótipo com MeshoptDecoder na inicialização (Marco M1)
-  useEffect(() => {
-    let cancelled = false;
-    const url = '/modelos/teste/cpu-teste.glb';
+  const loadedMetaMapRef = useRef<Map<string, LoadedInstanceMeta>>(new Map());
+  const onGlbStatusRef = useRef(onGlbStatus);
+  onGlbStatusRef.current = onGlbStatus;
 
-    loadGlbAsset(url)
-      .then((loaded) => {
-        if (cancelled) {
-          disposeObject3D(loaded.scene);
-          return;
-        }
-        setGlbAsset(loaded);
-        onGlbStatus({
-          loaded: true,
-          url,
-          triangles: loaded.triangles,
-          snapPoints: loaded.snapPoints,
-        });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) {
-          return;
-        }
-        onGlbStatus({
+  const publishGlbStatus = useCallback((errorUrl?: string, errorMsg?: string) => {
+    const entries = Array.from(loadedMetaMapRef.current.values());
+    if (entries.length === 0) {
+      if (errorMsg) {
+        onGlbStatusRef.current({
           loaded: false,
-          url,
+          url: errorUrl ?? '/modelos/bancada/bancada-esd.glb',
           triangles: 0,
           snapPoints: [],
-          error: err instanceof Error ? err.message : 'Falha ao carregar GLB',
+          error: errorMsg,
         });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [onGlbStatus]);
-
-  useEffect(() => {
-    return () => {
-      if (glbAsset) {
-        disposeObject3D(glbAsset.scene);
       }
-    };
-  }, [glbAsset]);
+      return;
+    }
+
+    let totalTriangles = 0;
+    const snapSet = new Set<string>();
+    for (const item of entries) {
+      totalTriangles += item.triangles;
+      for (const p of item.snapPoints) {
+        snapSet.add(p);
+      }
+    }
+
+    onGlbStatusRef.current({
+      loaded: true,
+      url: entries[0]?.url ?? '/modelos/bancada/bancada-esd.glb',
+      triangles: totalTriangles,
+      snapPoints: Array.from(snapSet),
+      ...(errorMsg ? { error: errorMsg } : {}),
+    });
+  }, []);
+
+  const handleInstanceLoaded = useCallback(
+    (
+      instanceKey: string,
+      pecaId: string,
+      meta: LoadedInstanceMeta,
+      offsets: Record<string, Vec3Tuple>,
+    ) => {
+      loadedMetaMapRef.current.set(instanceKey, meta);
+      if (Object.keys(offsets).length > 0) {
+        setDynamicAnchors((prev) => {
+          if (prev[pecaId]) {
+            return prev;
+          }
+          return { ...prev, [pecaId]: offsets };
+        });
+      }
+      publishGlbStatus();
+    },
+    [publishGlbStatus],
+  );
+
+  const handleInstanceUnloaded = useCallback(
+    (instanceKey: string) => {
+      loadedMetaMapRef.current.delete(instanceKey);
+      publishGlbStatus();
+    },
+    [publishGlbStatus],
+  );
+
+  const handleInstanceError = useCallback(
+    (url: string, error: string) => {
+      publishGlbStatus(url, error);
+    },
+    [publishGlbStatus],
+  );
 
   // Limpa ghost quando nenhuma peça está selecionada
   useEffect(() => {
@@ -401,6 +555,12 @@ export function BancadaScene({
       setNearestSnapPonto(null);
     }
   }, [selectedPecaId]);
+
+  const temGabinete = Boolean(estado.instaladas['ponto_gabinete']);
+  const worldSnapPoints = useMemo(
+    () => computeWorldSnapPoints(estado, dynamicAnchors),
+    [estado, dynamicAnchors],
+  );
 
   const resetCamera = useCallback(() => {
     const controls = controlsRef.current;
@@ -422,8 +582,8 @@ export function BancadaScene({
     _spherical.setFromVector3(_offsetVec);
 
     _spherical.theta += dAzimuth;
-    _spherical.phi = Math.max(0.2, Math.min(Math.PI * 0.47, _spherical.phi + dPolar));
-    _spherical.radius = Math.max(0.45, Math.min(3.2, _spherical.radius + dZoom));
+    _spherical.phi = Math.max(0.18, Math.min(Math.PI * 0.48, _spherical.phi + dPolar));
+    _spherical.radius = Math.max(0.32, Math.min(2.8, _spherical.radius + dZoom));
 
     _offsetVec.setFromSpherical(_spherical);
     camera.position.copy(controls.target).add(_offsetVec);
@@ -445,10 +605,10 @@ export function BancadaScene({
       orbitByKeyboard(0, 0.08, 0);
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault();
-      orbitByKeyboard(0, 0, -0.14);
+      orbitByKeyboard(0, 0, -0.12);
     } else if (e.key === '-') {
       e.preventDefault();
-      orbitByKeyboard(0, 0, 0.14);
+      orbitByKeyboard(0, 0, 0.12);
     } else if (e.key === ' ' && selectedPecaId && activeSnapPoint) {
       e.preventDefault();
       onSnapAttempt(selectedPecaId, activeSnapPoint);
@@ -462,21 +622,22 @@ export function BancadaScene({
     if (!selectedPecaId) {
       return;
     }
-    setGhostPos([point.x, 0.06, point.z]);
+    const dragY = BANCADA_TOP_Y + 0.035;
+    setGhostPos([point.x, dragY, point.z]);
 
     let closestPonto: string | null = null;
     let closestDist = SNAP_RADIUS_METERS;
 
     const pecaSel = catalogo[selectedPecaId];
-    for (const [pontoId, coords] of Object.entries(SNAP_POINTS_WORLD)) {
+    for (const [pontoId, coords] of Object.entries(worldSnapPoints)) {
       if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
         continue;
       }
       if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
         continue;
       }
-      _dragVec.set(coords[0], 0.06, coords[2]);
-      const dist = _dragVec.distanceTo(point.setY(0.06));
+      _dragVec.set(coords[0], dragY, coords[2]);
+      const dist = _dragVec.distanceTo(point.setY(dragY));
       if (dist < closestDist) {
         closestDist = dist;
         closestPonto = pontoId;
@@ -497,29 +658,47 @@ export function BancadaScene({
     }
   };
 
-  const installedEntries = useMemo(() => {
-    const entries: Array<{ ponto: string; pecaId: string; group: THREE.Group }> = [];
+  const installedItems = useMemo(() => {
+    const items: Array<{ key: string; ponto: string; pecaId: string; url: string }> = [];
+
     for (const [ponto, pecaId] of Object.entries(estado.instaladas)) {
-      const group = buildInstalledGroup(pecaId, estado, statusMonitor);
-      if (group) {
-        entries.push({ ponto, pecaId, group });
+      const url = resolveAssetUrl(pecaId, catalogo);
+      if (url) {
+        items.push({ key: `${ponto}-${pecaId}`, ponto, pecaId, url });
       }
     }
+
     if (estado.esdColocada) {
-      const esdGroup = buildPulseiraEsdGroup();
-      entries.push({ ponto: 'ponto_aterramento', pecaId: 'pulseira-esd', group: esdGroup });
+      const esdUrl = resolveAssetUrl('pulseira-esd', catalogo);
+      if (esdUrl) {
+        items.push({
+          key: 'ponto_aterramento-pulseira-esd',
+          ponto: 'ponto_aterramento',
+          pecaId: 'pulseira-esd',
+          url: esdUrl,
+        });
+      }
     }
+
     if (estado.pastaTermicaAplicada) {
-      const pastaGroup = buildPastaTermicaGroup();
-      entries.push({ ponto: 'ponto_pasta_visual', pecaId: 'pasta-termica', group: pastaGroup });
+      const pastaUrl = resolveAssetUrl('pasta-gota', catalogo);
+      if (pastaUrl) {
+        items.push({
+          key: 'ponto_pasta_visual-pasta-gota',
+          ponto: 'ponto_pasta_visual',
+          pecaId: 'pasta-gota',
+          url: pastaUrl,
+        });
+      }
     }
-    return entries;
-  }, [estado, statusMonitor]);
+
+    return items;
+  }, [estado.instaladas, estado.esdColocada, estado.pastaTermicaAplicada, catalogo]);
 
   const snapPointsVisiveis = useMemo(() => {
-    const lista: Array<{ pontoId: string; coords: [number, number, number] }> = [];
+    const lista: Array<{ pontoId: string; coords: Vec3Tuple }> = [];
     const pecaSel = selectedPecaId ? catalogo[selectedPecaId] : undefined;
-    for (const [pontoId, coords] of Object.entries(SNAP_POINTS_WORLD)) {
+    for (const [pontoId, coords] of Object.entries(worldSnapPoints)) {
       if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
         continue;
       }
@@ -536,7 +715,9 @@ export function BancadaScene({
       }
     }
     return lista;
-  }, [selectedPecaId, catalogo, activeSnapPoint, nearestSnapPonto]);
+  }, [selectedPecaId, catalogo, worldSnapPoints, activeSnapPoint, nearestSnapPonto]);
+
+  const ghostUrl = selectedPecaId ? resolveAssetUrl(selectedPecaId, catalogo) : null;
 
   if (!webglReady || contextLost) {
     return (
@@ -567,7 +748,7 @@ export function BancadaScene({
       <Canvas
         dpr={isSoftwareGl ? 1 : [1, 2]}
         shadows={false}
-        camera={{ position: INITIAL_CAMERA_POS, fov: 45, near: 0.05, far: 25 }}
+        camera={{ position: INITIAL_CAMERA_POS, fov: 45, near: 0.03, far: 25 }}
         gl={{
           antialias: !isSoftwareGl,
           powerPreference: 'high-performance',
@@ -586,46 +767,59 @@ export function BancadaScene({
         }}
       >
         <color attach="background" args={['#0b1120']} />
-        <fog attach="fog" args={['#0b1120', 3.2, 8.5]} />
+        <fog attach="fog" args={['#0b1120', 2.8, 7.5]} />
 
         <SceneEnvironment />
         <BenchmarkProbe isSoftwareGl={isSoftwareGl} onMetrics={onMetrics} />
         <CameraRig isSoftwareGl={isSoftwareGl} controlsRef={controlsRef} />
 
         {/* Iluminação de estúdio leve (sem shadowMaps dinâmicos, compatível com GT 710) */}
-        <hemisphereLight args={['#dbeafe', '#1e293b', 0.85]} />
-        <directionalLight position={[1.4, 2.2, 1.5]} intensity={1.7} color="#fff7ed" />
-        <directionalLight position={[-1.5, 1.2, -1.2]} intensity={0.65} color="#7dd3fc" />
+        <hemisphereLight args={['#dbeafe', '#1e293b', 0.9]} />
+        <directionalLight position={[1.2, 2.6, 1.4]} intensity={1.75} color="#fff7ed" />
+        <directionalLight position={[-1.4, 1.8, -1.1]} intensity={0.7} color="#7dd3fc" />
 
-        {/* Plano de contato e captura de arrasto/proximidade sobre a bancada */}
+        {/* Plano de contato e captura de arrasto/proximidade sobre o tampo 1:1 da bancada ESD */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.008, 0]}
+          position={[0, BANCADA_TOP_Y + 0.006, 0]}
           onPointerMove={(e) => handlePlanePointerMove(e.point)}
           onClick={handlePlaneClick}
         >
-          <planeGeometry args={[1.6, 1.0]} />
+          <planeGeometry args={[1.3, 0.8]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
 
-        {/* Peças instaladas na bancada */}
-        {installedEntries.map(({ ponto, pecaId, group }) => {
-          const coords: [number, number, number] =
-            ponto === 'bancada'
-              ? [0, 0, 0]
-              : ponto === 'ponto_cooler' || ponto === 'ponto_pasta_visual'
-                ? (SNAP_POINTS_WORLD['ponto_soquete'] ?? [0, 0.038, 0])
-                : (SNAP_POINTS_WORLD[ponto] ?? [0, 0.015, 0]);
-
-          const pecaMeta = catalogo[pecaId];
+        {/* Peças reais 1:1 em glTF 2.0 (Meshopt + WebP) geradas pelo mak3d */}
+        {installedItems.map(({ key, ponto, pecaId, url }) => {
+          const transform = resolvePartWorldTransform(
+            ponto,
+            pecaId,
+            worldSnapPoints,
+            dynamicAnchors,
+            temGabinete,
+          );
+          const pecaMeta = pecaId === 'pasta-gota' ? catalogo['pasta-termica'] : catalogo[pecaId];
           const isInfra =
-            pecaId === 'bancada-esd' || pecaId === 'monitor-virtual' || pecaId === 'gabinete-atx';
+            pecaId === 'bancada-esd' ||
+            pecaId === 'monitor-virtual' ||
+            pecaId === 'gabinete-atx' ||
+            pecaId === 'pasta-gota';
+
           return (
-            <HardwareGroupMesh
-              key={`${ponto}-${pecaId}`}
-              group={group}
-              position={coords}
+            <GlbPartInstance
+              key={key}
+              instanceKey={key}
+              pecaId={pecaId}
+              url={url}
+              position={transform.position}
+              rotationY={transform.rotationY}
               highlighted={!isInfra && hoveredInstalledPonto === ponto}
+              fonteLigada={estado.fonteLigada}
+              postExibido={estado.postExibido}
+              statusMonitor={statusMonitor}
+              onLoaded={handleInstanceLoaded}
+              onUnloaded={handleInstanceUnloaded}
+              onError={handleInstanceError}
               onSelect={
                 isInfra
                   ? undefined
@@ -643,23 +837,14 @@ export function BancadaScene({
           );
         })}
 
-        {/* Amostra do arquivo .glb carregado via GLTFLoader + MeshoptDecoder (M1) */}
-        {glbAsset && (
-          <primitive
-            object={glbAsset.scene}
-            position={[0.56, 0.012, 0.3]}
-            scale={[1.4, 1.4, 1.4]}
-          />
-        )}
-
-        {/* Pontos de encaixe (ponto_*) com realce de proximidade */}
+        {/* Pontos de encaixe (ponto_*) extraídos dos GLBs com realce de proximidade */}
         {selectedPecaId &&
           snapPointsVisiveis.map(({ pontoId, coords }) => {
             const isHighlighted = pontoId === nearestSnapPonto || pontoId === activeSnapPoint;
             return (
               <mesh
                 key={pontoId}
-                position={[coords[0], coords[1] + 0.012, coords[2]]}
+                position={[coords[0], coords[1] + 0.008, coords[2]]}
                 rotation={[-Math.PI / 2, 0, 0]}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -667,7 +852,7 @@ export function BancadaScene({
                 }}
               >
                 <ringGeometry
-                  args={[isHighlighted ? 0.022 : 0.016, isHighlighted ? 0.036 : 0.026, 24]}
+                  args={[isHighlighted ? 0.015 : 0.011, isHighlighted ? 0.024 : 0.018, 24]}
                 />
                 <meshBasicMaterial
                   color={isHighlighted ? '#22d3ee' : '#94a3b8'}
@@ -679,22 +864,14 @@ export function BancadaScene({
             );
           })}
 
-        {/* Indicador visual da peça sendo posicionada por proximidade (com rotação de orientação) */}
+        {/* Pré-visualização translúcida do modelo GLB sendo posicionado (com rotação de orientação) */}
         {selectedPecaId && ghostPos && (
-          <mesh
-            position={nearestSnapPonto ? SNAP_POINTS_WORLD[nearestSnapPonto] : ghostPos}
-            rotation={[0, (selectedOrientacao * Math.PI) / 180, 0]}
-          >
-            <boxGeometry args={[0.06, 0.016, 0.06]} />
-            <meshStandardMaterial
-              color={
-                selectedOrientacao !== 0 ? '#f59e0b' : nearestSnapPonto ? '#34d399' : '#38bdf8'
-              }
-              transparent
-              opacity={0.55}
-              roughness={0.3}
-            />
-          </mesh>
+          <GhostGlbPreview
+            url={ghostUrl}
+            position={nearestSnapPonto ? (worldSnapPoints[nearestSnapPonto] ?? ghostPos) : ghostPos}
+            orientacao={selectedOrientacao}
+            snapped={Boolean(nearestSnapPonto)}
+          />
         )}
       </Canvas>
       <button
