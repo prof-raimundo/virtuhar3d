@@ -10,7 +10,7 @@ COPY content/package.json ./content/
 COPY server/package.json ./server/
 COPY web/package.json ./web/
 
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev && npm install --no-save tsx
 
 COPY tsconfig.base.json ./
 COPY rules ./rules
