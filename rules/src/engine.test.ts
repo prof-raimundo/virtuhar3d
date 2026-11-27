@@ -1298,3 +1298,303 @@ describe('Motor de Regras — Pontuação e Níveis (Doc 7 e Doc 8)', () => {
     expect(desligadoOk.novoEstado.passosConcluidos).not.toContain('ligar-fonte');
   });
 });
+
+describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', () => {
+  const catalogoM02: Record<string, PecaCatalogo> = {
+    ...catalogoFixture,
+    'espelho-traseiro': {
+      id: 'espelho-traseiro',
+      tipo: 'ferramenta',
+      nome: 'Espelho Traseiro',
+      modelo3d: 'modelos/gabinete/espelho-traseiro.glb',
+      pontosDeEncaixe: ['ponto_espelho_traseiro'],
+      sensivelESD: false,
+      consumoW: 0,
+      descricao: 'I/O Shield',
+      textoAlternativo: 'Espelho traseiro metálico',
+      atributos: { funcao: 'espelho_traseiro' },
+    },
+    'espacadores-atx': {
+      id: 'espacadores-atx',
+      tipo: 'ferramenta',
+      nome: 'Espaçadores ATX',
+      modelo3d: 'modelos/gabinete/espacadores-atx.glb',
+      pontosDeEncaixe: ['ponto_espacadores'],
+      sensivelESD: false,
+      consumoW: 0,
+      descricao: 'Standoffs ATX',
+      textoAlternativo: 'Espaçadores metálicos',
+      atributos: { funcao: 'espacadores' },
+    },
+    'cooler-torre-170mm': {
+      id: 'cooler-torre-170mm',
+      tipo: 'cooler',
+      nome: 'Cooler Torre 170mm',
+      modelo3d: 'modelos/cooler/cooler-torre-170mm.glb',
+      pontosDeEncaixe: ['ponto_soquete'],
+      sensivelESD: false,
+      consumoW: 8,
+      descricao: 'Cooler alto',
+      textoAlternativo: 'Cooler 170mm',
+      atributos: { soquetesCompativeis: ['LGA1151'], alturaMm: 170, potenciaTermicaW: 150 },
+    },
+    'cabo-pcie-6p': {
+      id: 'cabo-pcie-6p',
+      tipo: 'cabo',
+      nome: 'Cabo PCIe 6P',
+      modelo3d: 'modelos/cabos/cabo-pcie-6p.glb',
+      pontosDeEncaixe: ['ponto_pcie_energia'],
+      sensivelESD: false,
+      consumoW: 0,
+      descricao: 'Cabo PCIe',
+      textoAlternativo: 'Cabo PCIe 6 pinos',
+      atributos: { categoria: 'energia_pcie', interface: 'PCIE_6P' },
+    },
+    'cabo-sata-dados': {
+      id: 'cabo-sata-dados',
+      tipo: 'cabo',
+      nome: 'Cabo SATA',
+      modelo3d: 'modelos/cabos/cabo-sata-dados.glb',
+      pontosDeEncaixe: ['ponto_sata1'],
+      sensivelESD: false,
+      consumoW: 0,
+      descricao: 'Cabo SATA',
+      textoAlternativo: 'Cabo de dados SATA',
+      atributos: { categoria: 'sata', interface: 'SATA' },
+    },
+    'cabo-painel-frontal': {
+      id: 'cabo-painel-frontal',
+      tipo: 'cabo',
+      nome: 'Cabo Painel Frontal',
+      modelo3d: 'modelos/cabos/cabo-painel-frontal.glb',
+      pontosDeEncaixe: ['ponto_f_panel_power'],
+      sensivelESD: false,
+      consumoW: 0,
+      descricao: 'Cabo PWR_SW',
+      textoAlternativo: 'Cabo painel frontal',
+      atributos: { categoria: 'painel_frontal', interface: 'F_PANEL' },
+    },
+  };
+
+  const missaoM02Fixture: MissaoDefinicao = {
+    id: 'M02',
+    titulo: 'Montagem completa no gabinete',
+    tempoReferenciaSeg: 1200,
+    estadoInicial: {
+      esdColocada: false,
+      fonteLigada: false,
+      pecasInstaladas: [{ pecaId: 'gabinete-atx', ponto: 'ponto_gabinete' }],
+    },
+    passos: [
+      {
+        id: 'vestir-esd',
+        descricao: 'Vestir ESD',
+        preRequisitos: [],
+        acaoEsperada: { tipo: 'vestir_esd', peca: 'pulseira-esd', em: 'ponto_aterramento' },
+      },
+      {
+        id: 'instalar-espelho',
+        descricao: 'Instalar espelho',
+        preRequisitos: [],
+        acaoEsperada: {
+          tipo: 'encaixar',
+          peca: 'espelho-traseiro',
+          em: 'ponto_espelho_traseiro',
+        },
+      },
+      {
+        id: 'instalar-espacadores',
+        descricao: 'Instalar espaçadores',
+        preRequisitos: ['instalar-espelho'],
+        acaoEsperada: {
+          tipo: 'instalar_espacadores',
+          peca: 'espacadores-atx',
+          em: 'ponto_espacadores',
+        },
+      },
+      {
+        id: 'instalar-placa-mae',
+        descricao: 'Fixar placa-mãe',
+        preRequisitos: ['vestir-esd', 'instalar-espelho', 'instalar-espacadores'],
+        acaoEsperada: { tipo: 'encaixar', peca: 'placa-mae-lga1151', em: 'ponto_placa_mae' },
+      },
+      {
+        id: 'acionar-power-gabinete',
+        descricao: 'Ligar gabinete',
+        preRequisitos: ['instalar-placa-mae'],
+        acaoEsperada: {
+          tipo: 'jump_power',
+          peca: 'cabo-painel-frontal',
+          em: 'ponto_f_panel_power',
+        },
+      },
+    ],
+  };
+
+  it('US-13: exige espelho antes de espaçadores, espaçadores antes da placa-mãe, valida cooler 170mm (RN-04) e exige cabo PCIe 6p na GPU (RN-08)', () => {
+    let estado = criarEstadoInicial(missaoM02Fixture, 'guiado');
+    estado = executarAcaoBancada(
+      { tipo: 'vestir_esd' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+
+    // 1. Espaçadores antes do espelho -> ORDEM / pre_requisito
+    const espacadorAntesEspelho = executarAcaoBancada(
+      { tipo: 'instalar_espacadores' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(espacadorAntesEspelho.resultado.permitido).toBe(false);
+    expect(espacadorAntesEspelho.resultado.regraId).toBe('ORDEM');
+    expect(espacadorAntesEspelho.resultado.subcodigo).toBe('pre_requisito');
+
+    // 2. Placa-mãe sem espaçadores -> ORDEM / espacadores_ausentes (US-06)
+    const placaSemEspacador = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'placa-mae-lga1151', ponto: 'ponto_placa_mae' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(placaSemEspacador.resultado.permitido).toBe(false);
+    expect(placaSemEspacador.resultado.regraId).toBe('ORDEM');
+    expect(placaSemEspacador.resultado.subcodigo).toBe('espacadores_ausentes');
+
+    // 3. Sequência correta: espelho -> espaçadores -> placa-mãe -> CPU -> pasta
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'espelho-traseiro', ponto: 'ponto_espelho_traseiro' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+    const espOk = executarAcaoBancada(
+      { tipo: 'instalar_espacadores' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(espOk.resultado.permitido).toBe(true);
+    expect(espOk.novoEstado.espacadoresInstalados).toBe(true);
+    expect(espOk.novoEstado.passosConcluidos).toContain('instalar-espacadores');
+    estado = espOk.novoEstado;
+
+    const moboOk = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'placa-mae-lga1151', ponto: 'ponto_placa_mae' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(moboOk.resultado.permitido).toBe(true);
+    estado = moboOk.novoEstado;
+
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'aplicar_pasta' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+
+    // 4. Cooler torre 170mm excede limite 160mm do gabinete-atx (RN-04)
+    const coolerAlto = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cooler-torre-170mm', ponto: 'ponto_soquete' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(coolerAlto.resultado.permitido).toBe(false);
+    expect(coolerAlto.resultado.regraId).toBe('RN-04');
+    expect(coolerAlto.resultado.subcodigo).toBe('altura_excedida');
+
+    // 5. Monta cooler 70mm, RAM, fonte 500W, SSD SATA, GPU dedicada, cabos (sem cabo PCIe 6p ainda)
+    for (const acao of [
+      { tipo: 'encaixar', pecaId: 'cooler-1151', ponto: 'ponto_soquete' },
+      { tipo: 'encaixar', pecaId: 'ram-ddr4', ponto: 'ponto_ram1' },
+      { tipo: 'encaixar', pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+      { tipo: 'encaixar', pecaId: 'ssd-sata', ponto: 'ponto_sata1' },
+      { tipo: 'encaixar', pecaId: 'gpu-dedicada', ponto: 'ponto_pcie1' },
+      { tipo: 'conectar_cabo', pecaId: 'cabo-24p', ponto: 'ponto_24pinos' },
+      { tipo: 'conectar_cabo', pecaId: 'cabo-eps', ponto: 'ponto_eps' },
+      { tipo: 'conectar_cabo', pecaId: 'cabo-sata-dados', ponto: 'ponto_sata1' },
+      { tipo: 'conectar_cabo', pecaId: 'cabo-painel-frontal', ponto: 'ponto_f_panel_power' },
+      { tipo: 'conectar_cabo', pecaId: 'cabo-hdmi', ponto: 'ponto_hdmi_placa' },
+      { tipo: 'alternar_fonte', ligada: true },
+    ] as const) {
+      const r = executarAcaoBancada(acao, estado, catalogoM02, regrasPadrao, missaoM02Fixture);
+      expect(r.resultado.permitido).toBe(true);
+      estado = r.novoEstado;
+    }
+
+    // 6. Tentar ligar sem cabo PCIe 6p conectado à GPU -> RN-08 / energia_pcie_ausente
+    const semCaboPcie = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(semCaboPcie.resultado.permitido).toBe(false);
+    expect(semCaboPcie.resultado.regraId).toBe('RN-08');
+    expect(semCaboPcie.resultado.subcodigo).toBe('energia_pcie_ausente');
+
+    // 7. Desliga fonte, conecta cabo PCIe 6p, religa fonte e aciona Power -> POST OK!
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'conectar_cabo', pecaId: 'cabo-pcie-6p', ponto: 'ponto_pcie_energia' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    ).novoEstado;
+
+    const postGabinete = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(postGabinete.resultado.permitido).toBe(true);
+    expect(postGabinete.resultado.postExibido).toBe(true);
+    expect(postGabinete.novoEstado.postExibido).toBe(true);
+
+    // 8. Retirar espaçadores limpa espacadoresInstalados
+    const retEsp = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_espacadores' },
+      postGabinete.novoEstado,
+      catalogoM02,
+      regrasPadrao,
+    );
+    expect(retEsp.resultado.permitido).toBe(true);
+    expect(retEsp.novoEstado.espacadoresInstalados).toBe(false);
+  });
+});

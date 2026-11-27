@@ -23,6 +23,7 @@ export interface VirtuharTestBridge {
   inspectPart: (pecaId: string, pontoId: string) => ResultadoRegra;
   removePart: (pontoId: string) => ResultadoRegra;
   applyThermalPaste: () => ResultadoRegra;
+  installSpacers: () => ResultadoRegra;
   toggleFonte: (ligada: boolean) => ResultadoRegra;
   triggerJumpPower: (pontoId?: string) => ResultadoRegra;
   resetMission: () => void;

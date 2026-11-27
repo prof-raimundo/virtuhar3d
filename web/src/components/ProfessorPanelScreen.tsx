@@ -59,6 +59,7 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
   const [liberacoes, setLiberacoes] = useState<Record<string, boolean>>({
     M00: true,
     M01: true,
+    M02: false,
   });
 
   const carregarTurmas = useCallback(async () => {
@@ -85,6 +86,9 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
     try {
       const data = await fetchPainelTurma(id);
       setPainel(data);
+      if (data.liberacoes) {
+        setLiberacoes((prev) => ({ ...prev, ...data.liberacoes }));
+      }
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : 'Erro ao atualizar o painel da turma.');
     }
@@ -475,12 +479,12 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
         <section className="space-y-6 lg:col-span-7">
           {/* Liberação de Missões */}
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-lg font-semibold text-slate-50">Liberação de Missões do MVP</h2>
+            <h2 className="text-lg font-semibold text-slate-50">Liberação de Missões da Turma</h2>
             <p className="mt-1 text-sm text-slate-400">
-              Controle quais missões estão visíveis para os alunos da turma selecionada.
+              Controle quais missões (MVP e V1) estão visíveis para os alunos da turma selecionada.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
-              {(['M00', 'M01'] as const).map((id) => {
+              {(['M00', 'M01', 'M02'] as const).map((id) => {
                 const ativa = Boolean(liberacoes[id]);
                 return (
                   <button

@@ -14,9 +14,9 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     const report = validateProjectAssets(process.cwd());
     expect(report.ok).toBe(true);
     expect(report.errors).toEqual([]);
-    expect(report.pecasChecked).toBe(15);
-    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(1);
-    expect(report.missionBudgets.length).toBe(2);
+    expect(report.pecasChecked).toBe(24);
+    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(25);
+    expect(report.missionBudgets.length).toBe(3);
     for (const budget of report.missionBudgets) {
       expect(budget.estimatedTriangles).toBeLessThanOrEqual(100_000);
     }

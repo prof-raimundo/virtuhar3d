@@ -148,6 +148,26 @@ export const TRACEABILITY_MATRIX: TraceabilityEntry[] = [
     testFile: 'scripts/validate-assets.test.ts',
     testMatch: 'valida catálogo pecas.json, missões M00/M01 e cpu-teste.glb dentro do orçamento',
   },
+  {
+    storyId: 'US-13',
+    title: 'Montar o computador no gabinete',
+    version: 'V1',
+    criterion:
+      'Ordem no gabinete (espelho, espaçadores antes da placa-mãe), altura cooler (RN-04) e cabo PCIe 6p (RN-08)',
+    testFile: 'rules/src/engine.test.ts',
+    testMatch:
+      'US-13: exige espelho antes de espaçadores, espaçadores antes da placa-mãe, valida cooler 170mm (RN-04) e exige cabo PCIe 6p na GPU (RN-08)',
+  },
+  {
+    storyId: 'US-13',
+    title: 'Montar o computador no gabinete',
+    version: 'V1',
+    criterion:
+      'Liberação de M02 pelo professor (RN-22) e fluxo completo no gabinete até POST e relatório',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'US-13 (V1): Liberação de M02 pelo professor e montagem completa no gabinete com validação WCAG AA',
+  },
 ];
 
 export interface TraceabilityVerificationResult {

@@ -565,8 +565,18 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       .map(([passoId, quantidade]) => ({ passoId, quantidade }))
       .sort((a, b) => b.quantidade - a.quantidade);
 
+    const liberacoesRes = await authCtx.db.query<{ missao_id: string; liberada: boolean }>(
+      'SELECT missao_id, liberada FROM liberacoes WHERE turma_id = $1',
+      [params.turmaId],
+    );
+    const liberacoes: Record<string, boolean> = { M00: true, M01: true, M02: false };
+    for (const row of liberacoesRes.rows) {
+      liberacoes[row.missao_id] = row.liberada;
+    }
+
     return reply.send({
       turmaId: params.turmaId,
+      liberacoes,
       alunos: alunosRes.rows.map((a) => ({
         id: a.id,
         nome: a.nome,

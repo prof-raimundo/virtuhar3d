@@ -9,13 +9,19 @@ import {
   buildCaboGroup,
   buildChaveFendaGroup,
   buildCoolerGroup,
+  buildCoolerTorreGroup,
   buildCpuGroup,
+  buildEspacadoresGroup,
+  buildEspelhoTraseiroGroup,
   buildFonteGroup,
+  buildGabineteAtxGroup,
+  buildGpuGroup,
   buildMonitorGroup,
   buildPastaTermicaGroup,
   buildPlacaMaeGroup,
   buildPulseiraEsdGroup,
   buildRamGroup,
+  buildSsdSataGroup,
 } from './hardwareModels.js';
 import {
   TRIANGLE_BUDGET_MAX,
@@ -43,6 +49,9 @@ export interface GlbPrototypeStatus {
 }
 
 export const SNAP_POINTS_WORLD: Record<string, [number, number, number]> = {
+  ponto_gabinete: [-0.08, 0.005, 0.05],
+  ponto_espelho_traseiro: [-0.358, 0.026, -0.04],
+  ponto_espacadores: [-0.08, 0.012, 0.05],
   ponto_placa_mae: [-0.08, 0.012, 0.05],
   ponto_fonte: [-0.56, 0.005, -0.18],
   ponto_monitor: [0.44, 0.005, -0.26],
@@ -51,6 +60,9 @@ export const SNAP_POINTS_WORLD: Record<string, [number, number, number]> = {
   ponto_ram1: [0.005, 0.042, 0.03],
   ponto_ram2: [0.035, 0.042, 0.03],
   ponto_pcie1: [-0.12, 0.04, 0.16],
+  ponto_pcie_energia: [-0.02, 0.092, 0.2],
+  ponto_armazenamento: [0.2, 0.044, 0.14],
+  ponto_sata1: [0.11, 0.034, 0.14],
   ponto_24pinos: [0.115, 0.046, 0.04],
   ponto_eps: [-0.24, 0.046, -0.105],
   ponto_cpu_fan: [-0.06, 0.032, -0.08],
@@ -224,6 +236,37 @@ function buildInstalledGroup(
       return buildCpuGroup(true);
     case 'cooler-lga1151':
       return buildCoolerGroup();
+    case 'cooler-torre-170mm':
+      return buildCoolerTorreGroup();
+    case 'gabinete-atx':
+      return buildGabineteAtxGroup();
+    case 'espelho-traseiro':
+      return buildEspelhoTraseiroGroup();
+    case 'espacadores-atx':
+      return buildEspacadoresGroup();
+    case 'ssd-sata-480gb':
+      return buildSsdSataGroup();
+    case 'gpu-gtx-pcie':
+      return buildGpuGroup();
+    case 'cabo-pcie-6p':
+      return buildCaboGroup('#f97316', 0.55, 'pcie6', [
+        SNAP_POINTS_WORLD['ponto_pcie_energia'] ?? [-0.02, 0.092, 0.2],
+        [-0.08, 0.12, 0.2],
+        [-0.32, 0.09, 0.04],
+        [-0.46, 0.055, -0.1],
+      ]);
+    case 'cabo-sata-dados':
+      return buildCaboGroup('#dc2626', 0.18, 'sata', [
+        SNAP_POINTS_WORLD['ponto_sata1'] ?? [0.11, 0.034, 0.14],
+        [0.155, 0.052, 0.14],
+        [0.195, 0.048, 0.14],
+      ]);
+    case 'cabo-painel-frontal':
+      return buildCaboGroup('#22c55e', 0.24, 'fpanel', [
+        SNAP_POINTS_WORLD['ponto_f_panel_power'] ?? [0.09, 0.04, 0.205],
+        [0.17, 0.06, 0.21],
+        [0.245, 0.14, 0.21],
+      ]);
     case 'ram-ddr4-8gb':
       return buildRamGroup(false);
     case 'ram-ddr3-4gb':
@@ -424,8 +467,12 @@ export function BancadaScene({
     let closestPonto: string | null = null;
     let closestDist = SNAP_RADIUS_METERS;
 
+    const pecaSel = catalogo[selectedPecaId];
     for (const [pontoId, coords] of Object.entries(SNAP_POINTS_WORLD)) {
-      if (pontoId === 'ponto_placa_mae' || pontoId === 'ponto_monitor') {
+      if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
+        continue;
+      }
+      if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
         continue;
       }
       _dragVec.set(coords[0], 0.06, coords[2]);
@@ -473,7 +520,10 @@ export function BancadaScene({
     const lista: Array<{ pontoId: string; coords: [number, number, number] }> = [];
     const pecaSel = selectedPecaId ? catalogo[selectedPecaId] : undefined;
     for (const [pontoId, coords] of Object.entries(SNAP_POINTS_WORLD)) {
-      if (pontoId === 'ponto_placa_mae' || pontoId === 'ponto_monitor') {
+      if (pontoId === 'ponto_monitor' || pontoId === 'ponto_gabinete') {
+        continue;
+      }
+      if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
         continue;
       }
       if (
@@ -568,7 +618,8 @@ export function BancadaScene({
                 : (SNAP_POINTS_WORLD[ponto] ?? [0, 0.015, 0]);
 
           const pecaMeta = catalogo[pecaId];
-          const isInfra = pecaId === 'bancada-esd' || pecaId === 'monitor-virtual';
+          const isInfra =
+            pecaId === 'bancada-esd' || pecaId === 'monitor-virtual' || pecaId === 'gabinete-atx';
           return (
             <HardwareGroupMesh
               key={`${ponto}-${pecaId}`}

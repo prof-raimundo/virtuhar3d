@@ -119,7 +119,15 @@ export const PecaGpuSchema = PecaBaseSchema.extend({
 export const PecaCaboSchema = PecaBaseSchema.extend({
   tipo: z.literal('cabo'),
   atributos: z.object({
-    categoria: z.enum(['energia_atx24', 'energia_eps', 'energia_pcie', 'video', 'sata', 'esd']),
+    categoria: z.enum([
+      'energia_atx24',
+      'energia_eps',
+      'energia_pcie',
+      'video',
+      'sata',
+      'esd',
+      'painel_frontal',
+    ]),
     interface: z.string().min(2),
   }),
 });
@@ -127,7 +135,14 @@ export const PecaCaboSchema = PecaBaseSchema.extend({
 export const PecaFerramentaSchema = PecaBaseSchema.extend({
   tipo: z.literal('ferramenta'),
   atributos: z.object({
-    funcao: z.enum(['esd_protecao', 'pasta_termica', 'jump_power', 'parafusar']),
+    funcao: z.enum([
+      'esd_protecao',
+      'pasta_termica',
+      'jump_power',
+      'parafusar',
+      'espelho_traseiro',
+      'espacadores',
+    ]),
   }),
 });
 
@@ -212,6 +227,7 @@ export const PassoMissaoSchema = z.object({
       'vestir_esd',
       'encaixar',
       'aplicar_pasta',
+      'instalar_espacadores',
       'conectar_cabo',
       'desligar_fonte',
       'ligar_fonte',

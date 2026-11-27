@@ -270,4 +270,129 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       page.getByRole('heading', { name: 'Ordens de Serviço do Laboratório' }),
     ).toBeVisible();
   });
+
+  test('US-13 (V1): Liberação de M02 pelo professor e montagem completa no gabinete com validação WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera a missão V1 M02 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    await expect(
+      page.getByRole('heading', { name: 'Contas, Turmas e Painel de Desempenho' }),
+    ).toBeVisible();
+
+    const m02Toggle = page.getByRole('button', { name: /M02:/i });
+    await expect(m02Toggle).toBeVisible();
+    await m02Toggle.click();
+    await expect(page.getByRole('button', { name: /M02: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno entra, abre M02 e executa a montagem completa no gabinete
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await expect(
+      page.getByRole('heading', { name: 'Ordens de Serviço do Laboratório' }),
+    ).toBeVisible();
+
+    await page.locator('article', { hasText: 'M02' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M02 —/ })).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Ordem de Serviço M02');
+
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+    await assertNoSeriousA11yViolations(page, 'Bancada 3D M02 Gabinete');
+
+    const resultadoM02 = await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) {
+        throw new Error('Test mode bridge ausente');
+      }
+
+      const esdOk = api.equipEsd();
+      // US-06: tentar fixar placa-mãe no gabinete sem espaçadores -> ORDEM / espacadores_ausentes
+      const moboSemEsp = api.snapPart('placa-mae-lga1151', 'ponto_placa_mae');
+
+      const espelhoOk = api.snapPart('espelho-traseiro', 'ponto_espelho_traseiro');
+      const espacadoresOk = api.installSpacers();
+      const moboOk = api.snapPart('placa-mae-lga1151', 'ponto_placa_mae');
+      const cpuOk = api.snapPart('cpu-lga1151-i3', 'ponto_soquete', 0);
+      const pastaOk = api.applyThermalPaste();
+
+      // RN-04: cooler torre 170mm > limite 160mm do gabinete
+      const coolerAlto = api.snapPart('cooler-torre-170mm', 'ponto_soquete');
+
+      const coolerOk = api.snapPart('cooler-lga1151', 'ponto_soquete');
+      const ram1Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram1', 0);
+      const ram2Ok = api.snapPart('ram-ddr4-8gb', 'ponto_ram2', 0);
+      const fonteOk = api.snapPart('fonte-500w', 'ponto_fonte');
+      const ssdOk = api.snapPart('ssd-sata-480gb', 'ponto_armazenamento');
+      const gpuOk = api.snapPart('gpu-gtx-pcie', 'ponto_pcie1');
+      const atx24Ok = api.snapPart('cabo-atx-24p', 'ponto_24pinos');
+      const epsOk = api.snapPart('cabo-eps-8p', 'ponto_eps');
+      const pcieOk = api.snapPart('cabo-pcie-6p', 'ponto_pcie_energia');
+      const sataOk = api.snapPart('cabo-sata-dados', 'ponto_sata1');
+      const fpanelOk = api.snapPart('cabo-painel-frontal', 'ponto_f_panel_power');
+      const hdmiOk = api.snapPart('cabo-video-hdmi', 'ponto_hdmi_placa');
+      const fonteLigada = api.toggleFonte(true);
+
+      return {
+        esdOk,
+        moboSemEsp,
+        espelhoOk,
+        espacadoresOk,
+        moboOk,
+        cpuOk,
+        pastaOk,
+        coolerAlto,
+        coolerOk,
+        ram1Ok,
+        ram2Ok,
+        fonteOk,
+        ssdOk,
+        gpuOk,
+        atx24Ok,
+        epsOk,
+        pcieOk,
+        sataOk,
+        fpanelOk,
+        hdmiOk,
+        fonteLigada,
+      };
+    });
+
+    expect(resultadoM02.esdOk.permitido).toBe(true);
+    expect(resultadoM02.moboSemEsp.permitido).toBe(false);
+    expect(resultadoM02.moboSemEsp.subcodigo).toBe('espacadores_ausentes');
+    expect(resultadoM02.espelhoOk.permitido).toBe(true);
+    expect(resultadoM02.espacadoresOk.permitido).toBe(true);
+    expect(resultadoM02.moboOk.permitido).toBe(true);
+    expect(resultadoM02.cpuOk.permitido).toBe(true);
+    expect(resultadoM02.pastaOk.permitido).toBe(true);
+    expect(resultadoM02.coolerAlto.permitido).toBe(false);
+    expect(resultadoM02.coolerAlto.regraId).toBe('RN-04');
+    expect(resultadoM02.coolerAlto.subcodigo).toBe('altura_excedida');
+    expect(resultadoM02.coolerOk.permitido).toBe(true);
+    expect(resultadoM02.ram1Ok.permitido).toBe(true);
+    expect(resultadoM02.ram2Ok.permitido).toBe(true);
+    expect(resultadoM02.fonteOk.permitido).toBe(true);
+    expect(resultadoM02.ssdOk.permitido).toBe(true);
+    expect(resultadoM02.gpuOk.permitido).toBe(true);
+    expect(resultadoM02.atx24Ok.permitido).toBe(true);
+    expect(resultadoM02.epsOk.permitido).toBe(true);
+    expect(resultadoM02.pcieOk.permitido).toBe(true);
+    expect(resultadoM02.sataOk.permitido).toBe(true);
+    expect(resultadoM02.fpanelOk.permitido).toBe(true);
+    expect(resultadoM02.hdmiOk.permitido).toBe(true);
+    expect(resultadoM02.fonteLigada.permitido).toBe(true);
+
+    // 3. Pressionar botão acessível "Ligar PC (Power)" na barra superior -> POST OK!
+    await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
+    await expect(page.getByText(/Legenda de áudio: 1 bipe curto/i)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M02/ })).toBeVisible();
+    await expect(page.getByText(/Regra RN-04:altura_excedida/)).toBeVisible();
+    await expect(page.getByText(/Regra ORDEM:espacadores_ausentes/)).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Relatório Final M02');
+  });
 });

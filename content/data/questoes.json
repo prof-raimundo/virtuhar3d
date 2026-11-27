@@ -96,6 +96,70 @@
       "explicacao": "O POST exige o conjunto mínimo energizado e alinhado corretamente (RN-06, RN-09, RN-10 e segurança térmica do cooler).",
       "regras": ["RN-06", "RN-09", "RN-10"],
       "tags": ["RN-06", "RN-09", "RN-10", "post", "diagnostico"]
+    },
+    {
+      "id": "q-m02-01",
+      "missao": "M02",
+      "nivel": "compreensao",
+      "enunciado": "Qual risco ocorre ao fixar a placa-mãe diretamente na chapa metálica do gabinete sem os espaçadores ATX?",
+      "opcoes": [
+        "O SSD SATA perde metade da capacidade de armazenamento",
+        "As trilhas e pontos de solda inferiores encostam no metal do chassi, provocando curto-circuito ao ligar",
+        "O monitor muda automaticamente a resolução para modo texto",
+        "O cabo HDMI deixa de encaixar no espelho traseiro"
+      ],
+      "correta": 1,
+      "explicacao": "Os espaçadores metálicos (standoffs) alinham os furos de aterramento e mantêm a face soldada da placa-mãe isolada da chapa do gabinete.",
+      "regras": ["ORDEM"],
+      "tags": ["ORDEM", "espacadores", "gabinete", "seguranca"]
+    },
+    {
+      "id": "q-m02-02",
+      "missao": "M02",
+      "nivel": "analise",
+      "enunciado": "Em um gabinete Mid-Tower com altura máxima de 160 mm para cooler, por que o cooler torre de 170 mm compatível com LGA1151 é recusado?",
+      "opcoes": [
+        "Porque coolers em torre não funcionam com memória DDR4",
+        "Porque a RN-04 exige compatibilidade de soquete e também respeito à altura máxima interna do gabinete",
+        "Porque o espelho traseiro bloqueia a ventoinha do cooler",
+        "Porque a fonte de 500 W não possui conector CPU_FAN"
+      ],
+      "correta": 1,
+      "explicacao": "No gabinete, a regra RN-04 valida tanto o soquete da CPU quanto o limite físico de altura (170 mm > 160 mm).",
+      "regras": ["RN-04"],
+      "tags": ["RN-04", "cooler", "gabinete", "compatibilidade"]
+    },
+    {
+      "id": "q-m02-03",
+      "missao": "M02",
+      "nivel": "aplicacao",
+      "enunciado": "Ao instalar uma placa de vídeo dedicada PCIe x16 de 120 W que exige conector PCIE_6P, o que impede o POST se o cabo PCIe 6 pinos ficar desconectado?",
+      "opcoes": [
+        "A placa-mãe exige que o SSD esteja desconectado durante o POST",
+        "A regra RN-08 verifica a presença de energia auxiliar PCIe da fonte e o cabo conectado para GPUs que exigem alimentação extra",
+        "O botão Power do painel frontal só funciona sem GPU dedicada",
+        "O espelho traseiro precisa ser removido após conectar a GPU"
+      ],
+      "correta": 1,
+      "explicacao": "O slot PCIe x16 fornece até 75 W; GPUs de 120 W exigem alimentação auxiliar PCIE_6P conectada (RN-06 e RN-08).",
+      "regras": ["RN-06", "RN-08"],
+      "tags": ["RN-06", "RN-08", "gpu", "pcie", "energia"]
+    },
+    {
+      "id": "q-m02-04",
+      "missao": "M02",
+      "nivel": "integracao",
+      "enunciado": "Qual sequência representa corretamente o preparo inicial do gabinete até a fixação da placa-mãe na montagem completa (M02)?",
+      "opcoes": [
+        "Ligar a fonte -> conectar cabo 24p -> fixar placa-mãe -> colocar espelho traseiro",
+        "Conectar pulseira ESD -> encaixar espelho traseiro -> instalar espaçadores ATX -> fixar placa-mãe",
+        "Instalar GPU -> instalar espaçadores -> conectar HDMI -> vestir pulseira ESD",
+        "Fechar tampa lateral -> instalar SSD -> aplicar pasta térmica no gabinete"
+      ],
+      "correta": 1,
+      "explicacao": "A sequência correta evita danos por ESD e retrabalho: primeiro ESD, espelho traseiro e espaçadores no chassi, depois a fixação segura da placa-mãe.",
+      "regras": ["RN-11", "ORDEM", "RN-03"],
+      "tags": ["RN-11", "ORDEM", "RN-03", "sequencia", "gabinete"]
     }
   ]
 }

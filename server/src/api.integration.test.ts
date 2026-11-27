@@ -759,4 +759,108 @@ describe('API VIRTUHAR3D — Integração, Autenticação, Persistência e RBAC'
     });
     expect(painel.sinaisPedagogicos.alunosParados.some((a) => a.sessaoId === s2Id)).toBe(true);
   });
+
+  it('US-13 e RN-22 (V1): M02 inicia bloqueada para o aluno, professor libera para a turma e aluno conclui sessão com respostas', async () => {
+    const { app } = await setupApp();
+
+    const alunoLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'aluno.teste', senha: 'Aluno@Virtuhar2026' },
+    });
+    const alunoCookie = extractCookieValue(alunoLogin.headers['set-cookie'], 'vh3d_sessao');
+
+    // M02 começa bloqueada por padrão (RN-22)
+    const listaAntes = await app.inject({
+      method: 'GET',
+      url: '/api/missoes',
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(listaAntes.statusCode).toBe(200);
+    const m02Antes = listaAntes
+      .json<{ missoes: Array<{ id: string; liberada: boolean; versao: string }> }>()
+      .missoes.find((m) => m.id === 'M02');
+    expect(m02Antes?.versao).toBe('V1');
+    expect(m02Antes?.liberada).toBe(false);
+
+    const bloqueada = await app.inject({
+      method: 'POST',
+      url: '/api/sessoes',
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { missaoId: 'M02', modo: 'guiado' },
+    });
+    expect(bloqueada.statusCode).toBe(403);
+
+    // Professor libera M02 na turma 2º Info A
+    const profLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'prof.raimundo', senha: 'Prof@Virtuhar2026' },
+    });
+    const profCookie = extractCookieValue(profLogin.headers['set-cookie'], 'vh3d_sessao');
+    const turmasRes = await app.inject({
+      method: 'GET',
+      url: '/api/professor/turmas',
+      cookies: { vh3d_sessao: profCookie },
+    });
+    const turmaId = turmasRes.json<{ turmas: Array<{ id: string }> }>().turmas[0]?.id;
+
+    const liberarM02 = await app.inject({
+      method: 'PATCH',
+      url: `/api/professor/turmas/${turmaId}/missoes/M02`,
+      cookies: { vh3d_sessao: profCookie },
+      payload: { liberada: true },
+    });
+    expect(liberarM02.statusCode).toBe(200);
+
+    const painelRes = await app.inject({
+      method: 'GET',
+      url: `/api/professor/turmas/${turmaId}/painel`,
+      cookies: { vh3d_sessao: profCookie },
+    });
+    expect(painelRes.statusCode).toBe(200);
+    expect(painelRes.json<{ liberacoes: Record<string, boolean> }>().liberacoes['M02']).toBe(true);
+
+    // Aluno agora acessa detalhes de M02 e conclui sessão
+    const m02Detalhe = await app.inject({
+      method: 'GET',
+      url: '/api/missoes/M02',
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(m02Detalhe.statusCode).toBe(200);
+    expect(m02Detalhe.json<{ questoes: Array<{ id: string }> }>().questoes).toHaveLength(4);
+
+    const iniciarM02 = await app.inject({
+      method: 'POST',
+      url: '/api/sessoes',
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { missaoId: 'M02', modo: 'avaliacao' },
+    });
+    expect(iniciarM02.statusCode).toBe(201);
+    const sessaoM02Id = iniciarM02.json<{ sessao: { id: string } }>().sessao.id;
+
+    const concluirM02 = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${sessaoM02Id}/concluir`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: {
+        tempoSeg: 640,
+        dicasUsadas: 0,
+        violacoesEsd: 0,
+        errosOrdem: 0,
+        pecasRecusadasCompatibilidade: [],
+        postExibido: true,
+        respostas: [
+          { questaoId: 'q-m02-01', resposta: 1, correta: true },
+          { questaoId: 'q-m02-02', resposta: 1, correta: true },
+        ],
+      },
+    });
+    expect(concluirM02.statusCode).toBe(200);
+    expect(
+      concluirM02.json<{
+        relatorio: { pontuacao: { notaTotal: number; entraNoRanking: boolean } };
+      }>().relatorio.pontuacao,
+    ).toMatchObject({ notaTotal: 100, entraNoRanking: true });
+  });
 });

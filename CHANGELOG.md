@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.5.0-alpha] - Início da V1 (US-13 / M02 — Montagem Completa no Gabinete)
+
+### Adicionado
+
+- **Missão V1 M02 (`content/data/missoes/m02-montagem-gabinete.json`)**: Ordem de serviço, conhecimentos prévios, micro-aula, glossário, 20 passos com árvore de pré-requisitos, 4 cartões pedagógicos e 4 questões em `content/data/questoes.json` cobrindo a sequência completa no gabinete (espelho traseiro → espaçadores ATX → placa-mãe → CPU/pasta/cooler/RAM → fonte → SSD SATA → GPU PCIe x16 → cabos ATX 24p, EPS 8p, PCIe 6p, SATA, painel frontal `PWR_SW` e HDMI → botão Power/POST).
+- **9 novas peças no catálogo (`content/data/pecas.json`) e 9 novos modelos `.glb` low-poly** gerados por `scripts/generate-v1-assets.mjs` (0 erros no `gltf-validator` e dentro dos orçamentos de 100k triângulos e 30 MB/missão): `gabinete-atx`, `espelho-traseiro`, `espacadores-atx`, `cooler-torre-170mm` (distrator de altura RN-04), `ssd-sata-480gb`, `gpu-gtx-pcie`, `cabo-pcie-6p`, `cabo-sata-dados` e `cabo-painel-frontal`.
+- **Regras de negócio V1 no motor (`/rules`)**: passo `instalar_espacadores` integrado à árvore de pré-requisitos da missão, validação de cabo auxiliar PCIe 6/8 pinos conectado em GPU dedicada (`RN-08`/`RN-06`), suporte a cabo `painel_frontal` (`F_PANEL`) e revogação de espaçadores na retirada.
+- **Cena 3D, Bancada e Painel do Professor (`/web` e `/server`)**: renderização 3D das peças do gabinete M02, botão acessível `Ligar PC (Power)` na barra superior, sincronização de `liberacoes` no endpoint `/api/professor/turmas/:turmaId/painel` e controle de liberação `M00`/`M01`/`M02` (iniciando `M02` bloqueada por padrão conforme `RN-22`).
+- **Cobertura completa de testes**: testes unitários US-13 em `rules/src/engine.test.ts`, teste de integração RN-22/M02 em `server/src/api.integration.test.ts`, fluxo E2E + auditoria WCAG 2.1 AA em `e2e/virtuhar3d.e2e.spec.ts` e atualização da matriz de rastreabilidade (`scripts/traceability-report.ts` e `docs/rastreabilidade-mvp.md`).
+
 ## [0.3.0] - Fase 5 (MVP Verificado: E2E, WCAG 2.1 AA, Orçamento 3D e Rastreabilidade)
 
 ### Adicionado

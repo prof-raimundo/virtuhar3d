@@ -594,7 +594,7 @@ export function buildMonitorGroup(postAtivo: boolean, statusMensagem: string): T
 export function buildCaboGroup(
   corHex: string,
   comprimento = 0.22,
-  tipoConector: 'atx24' | 'eps8' | 'hdmi' = 'atx24',
+  tipoConector: 'atx24' | 'eps8' | 'hdmi' | 'pcie6' | 'sata' | 'fpanel' = 'atx24',
   pontosMundo?: Array<[number, number, number]>,
 ): THREE.Group {
   const group = new THREE.Group();
@@ -615,8 +615,16 @@ export function buildCaboGroup(
 
   const curva = new THREE.CatmullRomCurve3(pontosLocais);
   const segmentos = Math.max(20, pontosLocais.length * 8);
+  const raio =
+    tipoConector === 'atx24'
+      ? 0.01
+      : tipoConector === 'fpanel'
+        ? 0.004
+        : tipoConector === 'sata'
+          ? 0.005
+          : 0.0065;
   const tubo = new THREE.Mesh(
-    new THREE.TubeGeometry(curva, segmentos, tipoConector === 'atx24' ? 0.01 : 0.0065, 8, false),
+    new THREE.TubeGeometry(curva, segmentos, raio, 8, false),
     new THREE.MeshStandardMaterial({ color: corHex, roughness: 0.65, metalness: 0.1 }),
   );
 
@@ -625,7 +633,13 @@ export function buildCaboGroup(
       ? [0.024, 0.022, 0.082]
       : tipoConector === 'eps8'
         ? [0.032, 0.022, 0.024]
-        : [0.022, 0.012, 0.032];
+        : tipoConector === 'pcie6'
+          ? [0.024, 0.018, 0.02]
+          : tipoConector === 'sata'
+            ? [0.018, 0.012, 0.02]
+            : tipoConector === 'fpanel'
+              ? [0.014, 0.014, 0.01]
+              : [0.022, 0.012, 0.032];
   const plugMat = new THREE.MeshStandardMaterial({
     color: tipoConector === 'hdmi' ? '#334155' : '#0f172a',
     roughness: 0.5,
@@ -718,5 +732,179 @@ export function buildChaveFendaGroup(): THREE.Group {
 
   group.add(ponta, cabo);
   group.rotation.z = -0.32;
+  return group;
+}
+
+export function buildGabineteAtxGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'gabinete-atx';
+
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: '#1e293b',
+    roughness: 0.45,
+    metalness: 0.78,
+  });
+  const frontalMat = new THREE.MeshStandardMaterial({
+    color: '#0f172a',
+    roughness: 0.55,
+    metalness: 0.35,
+  });
+
+  // Bandeja base do chassi deitado aberto (facilita montagem 3D como na bancada real)
+  const bandeja = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.01, 0.48), metalMat);
+  bandeja.position.set(0.02, 0.005, 0);
+
+  // Parede traseira (com espaço para o espelho I/O)
+  const paredeTraseira = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.17, 0.48), metalMat);
+  paredeTraseira.position.set(-0.284, 0.09, 0);
+
+  // Parede frontal com botão Power destacado
+  const paredeFrontal = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.17, 0.48), frontalMat);
+  paredeFrontal.position.set(0.326, 0.09, 0);
+
+  const botaoPower = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.008, 16),
+    new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#0284c7',
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+      metalness: 0.2,
+    }),
+  );
+  botaoPower.rotation.z = Math.PI / 2;
+  botaoPower.position.set(0.338, 0.145, 0.16);
+
+  // Parede superior traseira
+  const paredeSuperior = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.17, 0.012), metalMat);
+  paredeSuperior.position.set(0.02, 0.09, -0.234);
+
+  // Baia 2.5" para SSD SATA
+  const baiaSsd = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.018, 0.14),
+    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.75 }),
+  );
+  baiaSsd.position.set(0.28, 0.032, 0.09);
+
+  group.add(bandeja, paredeTraseira, paredeFrontal, botaoPower, paredeSuperior, baiaSsd);
+  return group;
+}
+
+export function buildEspelhoTraseiroGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'espelho-traseiro';
+
+  const chapa = new THREE.Mesh(
+    new THREE.BoxGeometry(0.006, 0.048, 0.16),
+    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.22, metalness: 0.92 }),
+  );
+  chapa.position.y = 0.024;
+  group.add(chapa);
+  return group;
+}
+
+export function buildEspacadoresGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'espacadores-atx';
+
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#eab308',
+    roughness: 0.25,
+    metalness: 0.92,
+  });
+  const geo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.008, 6);
+  const xs = [-0.2, 0, 0.2];
+  const zs = [-0.16, 0, 0.16];
+  for (const x of xs) {
+    for (const z of zs) {
+      const standoff = new THREE.Mesh(geo, brassMat);
+      standoff.position.set(x, 0.004, z);
+      group.add(standoff);
+    }
+  }
+  return group;
+}
+
+export function buildCoolerTorreGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'cooler-torre-170mm';
+
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(0.055, 0.012, 0.055),
+    new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.25, metalness: 0.9 }),
+  );
+  base.position.y = 0.012;
+
+  const torre = new THREE.Mesh(
+    new THREE.BoxGeometry(0.078, 0.16, 0.105),
+    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.3, metalness: 0.85 }),
+  );
+  torre.position.y = 0.095;
+
+  const fan = new THREE.Mesh(
+    new THREE.BoxGeometry(0.02, 0.115, 0.11),
+    new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.5, metalness: 0.2 }),
+  );
+  fan.position.set(0.05, 0.095, 0);
+
+  group.add(base, torre, fan);
+  return group;
+}
+
+export function buildSsdSataGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'ssd-sata-480gb';
+
+  const carcaca = new THREE.Mesh(
+    new THREE.BoxGeometry(0.072, 0.01, 0.102),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.65 }),
+  );
+  carcaca.position.y = 0.005;
+
+  const etiqueta = new THREE.Mesh(
+    new THREE.BoxGeometry(0.056, 0.002, 0.072),
+    new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.45, metalness: 0.15 }),
+  );
+  etiqueta.position.y = 0.011;
+
+  group.add(carcaca, etiqueta);
+  return group;
+}
+
+export function buildGpuGroup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'gpu-gtx-pcie';
+
+  const pcb = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.005, 0.1),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55, metalness: 0.2 }),
+  );
+  pcb.position.set(0.02, 0.044, 0);
+
+  const carenagem = new THREE.Mesh(
+    new THREE.BoxGeometry(0.215, 0.036, 0.096),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.5 }),
+  );
+  carenagem.position.set(0.02, 0.024, 0);
+
+  const faixa = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.004, 0.014),
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.3 }),
+  );
+  faixa.position.set(0.02, 0.047, 0.042);
+
+  const barramento = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.01, 0.006),
+    new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.2, metalness: 0.95 }),
+  );
+  barramento.position.set(-0.02, 0.005, 0);
+
+  const conector6p = new THREE.Mesh(
+    new THREE.BoxGeometry(0.018, 0.012, 0.014),
+    new THREE.MeshStandardMaterial({ color: '#020617', roughness: 0.7, metalness: 0.1 }),
+  );
+  conector6p.position.set(0.1, 0.052, 0.04);
+
+  group.add(pcb, carenagem, faixa, barramento, conector6p);
   return group;
 }

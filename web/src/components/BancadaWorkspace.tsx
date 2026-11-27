@@ -61,7 +61,7 @@ import {
 import { embaralharOpcoes } from '../utils/shuffleOptions.js';
 
 const PONTOS_SELECIONAVEIS = Object.keys(SNAP_POINTS_WORLD).filter(
-  (p) => p !== 'ponto_placa_mae' && p !== 'ponto_monitor',
+  (p) => p !== 'ponto_placa_mae' && p !== 'ponto_monitor' && p !== 'ponto_gabinete',
 );
 
 interface BancadaWorkspaceProps {
@@ -225,6 +225,7 @@ export function BancadaWorkspace({
         acao.tipo === 'conectar_cabo' ||
         acao.tipo === 'vestir_esd' ||
         acao.tipo === 'aplicar_pasta' ||
+        acao.tipo === 'instalar_espacadores' ||
         acao.tipo === 'inspecionar'
       ) {
         setLegendaAudio(emitAudioCue('encaixe', audioMuted));
@@ -266,6 +267,9 @@ export function BancadaWorkspace({
       }
       if (pecaId === 'pasta-termica') {
         return aplicarAcao({ tipo: 'aplicar_pasta' });
+      }
+      if (pecaId === 'espacadores-atx') {
+        return aplicarAcao({ tipo: 'instalar_espacadores' });
       }
       if (pecaId === 'chave-fenda') {
         return aplicarAcao({ tipo: 'jump_power', ponto, ferramentaId: 'chave-fenda' });
@@ -403,12 +407,15 @@ export function BancadaWorkspace({
         aplicarAcao({ tipo: 'inspecionar', pecaId, ponto: pontoId }),
       removePart: (pontoId) => aplicarAcao({ tipo: 'retirar', ponto: pontoId }),
       applyThermalPaste: () => aplicarAcao({ tipo: 'aplicar_pasta' }),
+      installSpacers: () => aplicarAcao({ tipo: 'instalar_espacadores' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
       triggerJumpPower: (pontoId) =>
         aplicarAcao({
           tipo: 'jump_power',
           ...(pontoId ? { ponto: pontoId } : {}),
-          ferramentaId: 'chave-fenda',
+          ...(missao.pecasDisponiveis.includes('chave-fenda')
+            ? { ferramentaId: 'chave-fenda' }
+            : {}),
         }),
       resetMission: () => reiniciarBancada(),
     });
@@ -416,6 +423,7 @@ export function BancadaWorkspace({
     return () => registerTestModeBridge(null);
   }, [
     missao.id,
+    missao.pecasDisponiveis,
     sessaoId,
     pontuacao,
     ultimoResultado,
@@ -655,6 +663,22 @@ export function BancadaWorkspace({
             </button>
           )}
 
+          {/* Botão Power do gabinete (M02 / V1 quando cabo do painel frontal faz parte da missão) */}
+          {missao.pecasDisponiveis.includes('cabo-painel-frontal') && (
+            <button
+              type="button"
+              disabled={
+                !estado.fonteLigada ||
+                estado.instaladas['ponto_f_panel_power'] !== 'cabo-painel-frontal'
+              }
+              onClick={() => aplicarAcao({ tipo: 'jump_power', ponto: 'ponto_f_panel_power' })}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-sky-600 bg-sky-950 px-3 text-sm font-semibold text-sky-100 transition-colors hover:bg-sky-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Power className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <span>Ligar PC (Power)</span>
+            </button>
+          )}
+
           {/* Dica (Modo Guiado) */}
           {modo === 'guiado' && (
             <button
@@ -750,7 +774,8 @@ export function BancadaWorkspace({
                 const isInstalled =
                   Object.values(estado.instaladas).includes(peca.id) ||
                   (peca.id === 'pulseira-esd' && estado.esdColocada) ||
-                  (peca.id === 'pasta-termica' && estado.pastaTermicaAplicada);
+                  (peca.id === 'pasta-termica' && estado.pastaTermicaAplicada) ||
+                  (peca.id === 'espacadores-atx' && estado.espacadoresInstalados);
 
                 return (
                   <li key={peca.id}>

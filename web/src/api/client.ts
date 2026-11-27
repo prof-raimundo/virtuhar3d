@@ -191,6 +191,7 @@ export interface SinaisPedagogicosTurma {
 
 export interface PainelTurmaData {
   turmaId: string;
+  liberacoes?: Record<string, boolean>;
   alunos: Array<{
     id: string;
     nome: string;

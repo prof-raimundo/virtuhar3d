@@ -107,7 +107,14 @@ export interface PecaGpu extends PecaBase {
 export interface PecaCabo extends PecaBase {
   tipo: 'cabo';
   atributos: {
-    categoria: 'energia_atx24' | 'energia_eps' | 'energia_pcie' | 'video' | 'sata' | 'esd';
+    categoria:
+      | 'energia_atx24'
+      | 'energia_eps'
+      | 'energia_pcie'
+      | 'video'
+      | 'sata'
+      | 'esd'
+      | 'painel_frontal';
     interface: string;
   };
 }
@@ -115,7 +122,13 @@ export interface PecaCabo extends PecaBase {
 export interface PecaFerramenta extends PecaBase {
   tipo: 'ferramenta';
   atributos: {
-    funcao: 'esd_protecao' | 'pasta_termica' | 'jump_power' | 'parafusar';
+    funcao:
+      | 'esd_protecao'
+      | 'pasta_termica'
+      | 'jump_power'
+      | 'parafusar'
+      | 'espelho_traseiro'
+      | 'espacadores';
   };
 }
 
@@ -183,6 +196,7 @@ export interface PassoMissaoDefinicao {
       | 'vestir_esd'
       | 'encaixar'
       | 'aplicar_pasta'
+      | 'instalar_espacadores'
       | 'conectar_cabo'
       | 'desligar_fonte'
       | 'ligar_fonte'

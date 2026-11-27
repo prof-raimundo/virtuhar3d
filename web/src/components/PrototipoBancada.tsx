@@ -212,6 +212,7 @@ export function PrototipoBancada() {
         aplicarAcao({ tipo: 'inspecionar', pecaId, ponto: pontoId }),
       removePart: (pontoId) => aplicarAcao({ tipo: 'retirar', ponto: pontoId }),
       applyThermalPaste: () => aplicarAcao({ tipo: 'aplicar_pasta' }),
+      installSpacers: () => aplicarAcao({ tipo: 'instalar_espacadores' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
       triggerJumpPower: () => aplicarAcao({ tipo: 'jump_power' }),
       resetMission: () => trocarMissao(missaoId, modo),

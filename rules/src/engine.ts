@@ -145,6 +145,7 @@ function validarCaboNoPonto(cabo: PecaCabo, ponto: string): ResultadoRegra {
     video: ['ponto_hdmi_placa', 'ponto_hdmi_monitor'],
     sata: ['ponto_sata1', 'ponto_sata2', 'ponto_sata'],
     esd: ['ponto_aterramento'],
+    painel_frontal: ['ponto_f_panel_power'],
   };
 
   const pontosValidos = mapaCategoriaParaPontos[cabo.atributos.categoria] ?? [];
@@ -465,6 +466,17 @@ export function validarEnergiaEPost(
           comoCorrigir: `Escolha uma fonte que forneça conector ${conectorPcie}.`,
         };
       }
+      const temCaboPcie = cabos.some((c) => c.peca.atributos.categoria === 'energia_pcie');
+      if (!temCaboPcie) {
+        return {
+          permitido: false,
+          regraId: 'RN-08',
+          subcodigo: 'energia_pcie_ausente',
+          tipoErro: 'energia',
+          mensagem: `A placa de vídeo "${gpuTipada.nome}" exige alimentação auxiliar ${conectorPcie} conectada antes de ligar.`,
+          comoCorrigir: `Desligue a fonte e conecte o cabo ${conectorPcie} no conector auxiliar da placa de vídeo.`,
+        };
+      }
     }
   }
 
@@ -642,11 +654,27 @@ export function executarAcaoBancada(
     }
 
     case 'instalar_espacadores': {
+      const preReq = validarPreRequisitosMissao(estado, missao, 'instalar_espacadores');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const comEspacadores: EstadoBancada = {
+        ...estado,
+        espacadoresInstalados: true,
+        instaladas: {
+          ...estado.instaladas,
+          ponto_espacadores: 'espacadores-atx',
+        },
+      };
+      const novoEstado = registrarPassoSeAplicavel(comEspacadores, missao, 'instalar_espacadores');
       return {
-        novoEstado: { ...estado, espacadoresInstalados: true },
+        novoEstado,
         resultado: {
           permitido: true,
-          mensagem: 'Espaçadores metálicos fixados no gabinete.',
+          mensagem: 'Espaçadores metálicos fixados no chassi do gabinete.',
         },
       };
     }
@@ -809,6 +837,7 @@ export function executarAcaoBancada(
 
       const retirouCpu = peca?.tipo === 'cpu';
       const retirouFonte = peca?.tipo === 'fonte';
+      const retirouEspacadores = acao.ponto === 'ponto_espacadores';
 
       return {
         novoEstado: {
@@ -816,6 +845,7 @@ export function executarAcaoBancada(
           instaladas: novasInstaladas,
           pastaTermicaAplicada: retirouCpu ? false : estado.pastaTermicaAplicada,
           fonteLigada: retirouFonte ? false : estado.fonteLigada,
+          espacadoresInstalados: retirouEspacadores ? false : estado.espacadoresInstalados,
           passosConcluidos: passosAtualizados,
           postExibido: false,
         },

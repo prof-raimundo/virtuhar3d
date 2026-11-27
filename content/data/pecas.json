@@ -318,6 +318,194 @@
         "autor": "Equipe VIRTUHAR3D (Asset Base)",
         "origem": "Acervo Educacional VIRTUHAR3D"
       }
+    },
+    {
+      "id": "gabinete-atx",
+      "tipo": "gabinete",
+      "nome": "Gabinete Mid-Tower ATX Aberto",
+      "modelo3d": "modelos/gabinete/gabinete-atx.glb",
+      "pontosDeEncaixe": [
+        "ponto_gabinete",
+        "ponto_espelho_traseiro",
+        "ponto_espacadores",
+        "ponto_placa_mae",
+        "ponto_fonte",
+        "ponto_armazenamento"
+      ],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "formatosAceitos": ["ATX", "Micro-ATX", "Mini-ITX"],
+        "alturaMaxCoolerMm": 160
+      },
+      "descricao": "Chassi metálico Mid-Tower padrão ATX com tampa lateral removida para montagem, compartimento inferior de fonte, baia de SSD 2,5\" e altura máxima de 160 mm para cooler de CPU.",
+      "textoAlternativo": "Gabinete preto metálico aberto lateralmente mostrando bandeja da placa-mãe, recorte traseiro do espelho, baia de fonte e botão Power frontal.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "espelho-traseiro",
+      "tipo": "ferramenta",
+      "nome": "Espelho Traseiro (I/O Shield)",
+      "modelo3d": "modelos/gabinete/espelho-traseiro.glb",
+      "pontosDeEncaixe": ["ponto_espelho_traseiro"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "funcao": "espelho_traseiro"
+      },
+      "descricao": "Chapa metálica encaixada na janela traseira do gabinete antes da placa-mãe para proteger e identificar as portas traseiras (USB, HDMI, áudio e rede).",
+      "textoAlternativo": "Placa metálica retangular prateada com recortes para conectores traseiros da placa-mãe.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "espacadores-atx",
+      "tipo": "ferramenta",
+      "nome": "Kit de Espaçadores Metálicos ATX",
+      "modelo3d": "modelos/gabinete/espacadores-atx.glb",
+      "pontosDeEncaixe": ["ponto_espacadores"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "funcao": "espacadores"
+      },
+      "descricao": "Conjunto de espaçadores hexagonais de latão fixados na bandeja do gabinete para isolar eletricamente as trilhas inferiores da placa-mãe e evitar curto-circuito.",
+      "textoAlternativo": "Conjunto de nove pequenos pinos hexagonais dourados rosqueados nos furos ATX do chassi.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "cooler-torre-170mm",
+      "tipo": "cooler",
+      "nome": "Cooler Torre Alto 170 mm (Incompatível c/ 160 mm)",
+      "modelo3d": "modelos/cooler/cooler-torre-170mm.glb",
+      "pontosDeEncaixe": ["ponto_soquete", "ponto_cpu_fan"],
+      "sensivelESD": false,
+      "consumoW": 8,
+      "atributos": {
+        "soquetesCompativeis": ["LGA1151", "LGA1200"],
+        "alturaMm": 170,
+        "potenciaTermicaW": 150,
+        "conector": "CPU_FAN"
+      },
+      "descricao": "Dissipador em torre com heatpipes de 170 mm de altura — excede o limite interno de 160 mm do gabinete Mid-Tower (RN-04).",
+      "textoAlternativo": "Cooler de CPU em torre vertical alta com bloco de aletas metálicas e ventoinha lateral, maior que a largura útil do gabinete.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "ssd-sata-480gb",
+      "tipo": "armazenamento",
+      "nome": "SSD 2,5\" SATA III 480 GB",
+      "modelo3d": "modelos/armazenamento/ssd-sata-480gb.glb",
+      "pontosDeEncaixe": ["ponto_armazenamento"],
+      "sensivelESD": true,
+      "consumoW": 4,
+      "atributos": {
+        "interface": "SATA",
+        "capacidadeGB": 480
+      },
+      "descricao": "Unidade de estado sólido SATA III de 480 GB fixada na baia 2,5\" do gabinete e conectada à placa-mãe via cabo SATA.",
+      "textoAlternativo": "Unidade retangular fina preta com etiqueta azul de SSD 480 GB e conectores SATA de dados e energia.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "gpu-gtx-pcie",
+      "tipo": "gpu",
+      "nome": "Placa de Vídeo Dedicada PCIe x16 (6 Pinos)",
+      "modelo3d": "modelos/gpu/gpu-gtx-pcie.glb",
+      "pontosDeEncaixe": ["ponto_pcie1", "ponto_pcie_energia"],
+      "sensivelESD": true,
+      "consumoW": 120,
+      "atributos": {
+        "exigeEnergiaPcie": true,
+        "conectorEnergiaPcie": "PCIE_6P",
+        "slot": "PCIe_x16"
+      },
+      "descricao": "Placa de vídeo dedicada com interface PCIe x16, duplo cooler e conector auxiliar PCIe 6 pinos obrigatório para energização.",
+      "textoAlternativo": "Placa de vídeo preta com duas ventoinhas, barramento PCIe x16 dourado na base e conector auxiliar de 6 pinos na lateral.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "cabo-pcie-6p",
+      "tipo": "cabo",
+      "nome": "Cabo de Energia GPU PCIe 6 Pinos",
+      "modelo3d": "modelos/cabos/cabo-pcie-6p.glb",
+      "pontosDeEncaixe": ["ponto_pcie_energia"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "categoria": "energia_pcie",
+        "interface": "PCIE_6P"
+      },
+      "descricao": "Cabo auxiliar de 12 V (PCIe 6 pinos) da fonte de alimentação para energizar a placa de vídeo dedicada.",
+      "textoAlternativo": "Cabo preto com conector retangular de 6 pinos identificado como PCI-E para alimentação da GPU.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "cabo-sata-dados",
+      "tipo": "cabo",
+      "nome": "Cabo de Dados SATA III",
+      "modelo3d": "modelos/cabos/cabo-sata-dados.glb",
+      "pontosDeEncaixe": ["ponto_sata1"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "categoria": "sata",
+        "interface": "SATA"
+      },
+      "descricao": "Cabo plano com conectores em L para interligar o SSD SATA à porta SATA1 da placa-mãe.",
+      "textoAlternativo": "Cabo flat vermelho-escuro com conectores SATA de 7 pinos nas extremidades.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
+    },
+    {
+      "id": "cabo-painel-frontal",
+      "tipo": "cabo",
+      "nome": "Cabo do Painel Frontal (PWR_SW)",
+      "modelo3d": "modelos/cabos/cabo-painel-frontal.glb",
+      "pontosDeEncaixe": ["ponto_f_panel_power"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "atributos": {
+        "categoria": "painel_frontal",
+        "interface": "F_PANEL"
+      },
+      "descricao": "Chicote do botão Power do gabinete conectado aos pinos PWR_SW do cabeçalho F_PANEL da placa-mãe.",
+      "textoAlternativo": "Par de fios finos trançados terminando em conector plástico preto de 2 pinos rotulado PWR_SW.",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Equipe VIRTUHAR3D (Asset V1)",
+        "origem": "Acervo Educacional VIRTUHAR3D"
+      }
     }
   ]
 }
