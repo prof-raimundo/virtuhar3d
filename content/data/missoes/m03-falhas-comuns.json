@@ -1,0 +1,142 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M03",
+  "titulo": "Falhas comuns de montagem",
+  "trilha": "diagnostico",
+  "versao": "V1",
+  "etiqueta": {
+    "modulo": "Módulo V — Diagnóstico inicial e correção de montagem",
+    "aulas": [52]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Informática #02",
+    "equipamento": "Estação Desktop Mid-Tower ATX (Pré-montada com falhas)",
+    "relato": "Uma equipe montou este computador no gabinete, mas ao tentar ligar o monitor permanece sem imagem. Inspecione o cabeamento de alimentação com segurança ESD, conecte os cabos de energia ausentes (EPS 8 pinos, PCIe 6 pinos da GPU e cabo de força AC) e valide o POST."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m03-1",
+      "pergunta": "Quando um computador montado não inicializa o vídeo apesar de o cabo ATX 24 pinos estar conectado, quais cabos de energia frequentemente são esquecidos?",
+      "opcoes": [
+        "Apenas o cabo de áudio frontal",
+        "O cabo auxiliar EPS 8 pinos da CPU, o cabo auxiliar PCIe da placa de vídeo dedicada e o cabo de força AC na tomada",
+        "Somente o cabo SATA do SSD",
+        "Nenhum outro cabo é necessário além do ATX 24 pinos"
+      ],
+      "correta": 1,
+      "explicacao": "Esquecer o cabo EPS 8p (CPU) ou o cabo auxiliar PCIe 6p (GPU dedicada) está entre as falhas de montagem mais comuns em laboratório (RN-06 e RN-08).",
+      "regras": ["RN-06", "RN-08"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Inspeção sistemática de falhas comuns de montagem",
+    "topicos": [
+      "Nunca altere conexões internas de energia com a chave da fonte ligada (I); confirme sempre a posição desligada (0).",
+      "Verifique o trio crítico de alimentação: ATX 24 pinos (placa-mãe), EPS 8 pinos (VRM da CPU) e PCIe 6 pinos (GPU dedicada).",
+      "Antes de acionar a chave traseira da fonte, confira o cabo de força AC entre a entrada IEC da fonte e a tomada elétrica da bancada."
+    ],
+    "glossario": [
+      {
+        "termo": "VRM (Voltage Regulator Module)",
+        "definicao": "Circuito da placa-mãe alimentado pelo conector EPS 12V que fornece tensão regulada ao processador."
+      },
+      {
+        "termo": "Inspeção Pré-Energização",
+        "definicao": "Revisão visual de todos os encaixes mecânicos e cabos de alimentação antes de ligar a fonte."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["pulseira-esd", "cabo-eps-8p", "cabo-pcie-6p", "cabo-forca-ac"],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de corrigir o cabeamento interno",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" },
+      "dica": "Mesmo em diagnósticos rápidos, conecte primeiro a pulseira ESD ao aterramento."
+    },
+    {
+      "id": "corrigir-eps",
+      "descricao": "Conectar o cabo auxiliar CPU EPS 8 pinos ausente na placa-mãe",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-eps-8p", "em": "ponto_eps" },
+      "dica": "Sem o cabo EPS 8 pinos no topo da placa-mãe, o regulador da CPU não recebe 12 V."
+    },
+    {
+      "id": "corrigir-pcie",
+      "descricao": "Conectar o cabo auxiliar PCIe 6 pinos na placa de vídeo dedicada",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-pcie-6p",
+        "em": "ponto_pcie_energia"
+      },
+      "dica": "Placas de vídeo dedicadas de 120 W exigem o conector auxiliar PCIe 6 pinos (RN-08)."
+    },
+    {
+      "id": "corrigir-forca-ac",
+      "descricao": "Conectar o cabo de força AC entre a fonte ATX e a tomada da bancada",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
+      "dica": "Conecte o cabo de força AC na tomada NBR 14136 da bancada com a fonte desligada (0)."
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": ["corrigir-eps", "corrigir-pcie", "corrigir-forca-ac"],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "validar-post",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar o POST sem erros no monitor",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      },
+      "dica": "Com os três cabos corrigidos e a chave da fonte em (I), acione o botão Ligar PC (Power)."
+    }
+  ],
+  "tempoReferenciaSeg": 480,
+  "cartoes": [
+    {
+      "tipo": "erros_frequentes",
+      "gatilhoPassoId": "corrigir-eps",
+      "titulo": "Checklist de falhas silenciosas",
+      "conteudo": "Um PC com ATX 24p ligado mas sem EPS 8p gira ventoinhas sem exibir vídeo. Confira sempre o conector próximo ao soquete da CPU."
+    },
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "validar-post",
+      "titulo": "Diagnóstico metódico",
+      "conteudo": "Corrigir alimentação da CPU, GPU e rede AC antes de trocar peças evita diagnósticos falsos de placa-mãe queimada."
+    }
+  ],
+  "questoes": ["q-m03-01", "q-m03-02"]
+}

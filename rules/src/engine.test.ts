@@ -1587,7 +1587,39 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     expect(postGabinete.resultado.postExibido).toBe(true);
     expect(postGabinete.novoEstado.postExibido).toBe(true);
 
-    // 8. Retirar espaçadores limpa espacadoresInstalados
+    // 8. Configurar BIOS antes do POST é recusado e após o POST conclui o passo configurar_bios (US-18 / M05)
+    const biosAntes = executarAcaoBancada(
+      { tipo: 'configurar_bios', ordemBoot: ['UEFI: SSD'] },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+    );
+    expect(biosAntes.resultado.permitido).toBe(false);
+    expect(biosAntes.resultado.subcodigo).toBe('pre_requisito');
+
+    const missaoBiosFixture: MissaoDefinicao = {
+      ...missaoM02Fixture,
+      id: 'M05',
+      passos: [
+        {
+          id: 'configurar-boot-bios',
+          descricao: 'Salvar ordem de boot no Setup BIOS',
+          preRequisitos: [],
+          acaoEsperada: { tipo: 'configurar_bios', peca: 'monitor-virtual', em: 'ponto_monitor' },
+        },
+      ],
+    };
+    const biosOk = executarAcaoBancada(
+      { tipo: 'configurar_bios', ordemBoot: ['UEFI: SSD 480 GB', 'USB'] },
+      postGabinete.novoEstado,
+      catalogoM02,
+      regrasPadrao,
+      missaoBiosFixture,
+    );
+    expect(biosOk.resultado.permitido).toBe(true);
+    expect(biosOk.novoEstado.passosConcluidos).toContain('configurar-boot-bios');
+
+    // 9. Retirar espaçadores limpa espacadoresInstalados
     const retEsp = executarAcaoBancada(
       { tipo: 'retirar', ponto: 'ponto_espacadores' },
       postGabinete.novoEstado,

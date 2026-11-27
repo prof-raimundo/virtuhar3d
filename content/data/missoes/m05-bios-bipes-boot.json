@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M05",
+  "titulo": "BIOS, bipes e ordem de boot",
+  "trilha": "configuracao",
+  "versao": "V1",
+  "etiqueta": {
+    "modulo": "Módulo III e V — Firmware UEFI/BIOS e diagnóstico sonoro",
+    "aulas": [26, 27, 28, 29, 30, 62]
+  },
+  "ordemServico": {
+    "cliente": "Biblioteca Escolar — Estação de Pesquisa",
+    "equipamento": "Desktop Mid-Tower ATX (3 bipes curtos no POST)",
+    "relato": "Ao tentar ligar esta estação, o alto-falante emite 3 bipes curtos e não há imagem (falha de memória RAM ausente). Instale os módulos DDR4 compatíveis com proteção ESD, confirme o POST de 1 bipe curto, abra o Setup da BIOS e salve a ordem de boot."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m05-1",
+      "pergunta": "Qual falha física é tipicamente sinalizada por 3 bipes curtos repetidos durante o POST antes de exibir vídeo?",
+      "opcoes": [
+        "Ordem de boot configurada para o SSD SATA",
+        "Ausência, incompatibilidade ou mau encaixe dos módulos de memória RAM",
+        "Monitor desligado da tomada elétrica",
+        "Pulseira antiestática conectada ao aterramento"
+      ],
+      "correta": 1,
+      "explicacao": "Os códigos de bipe da BIOS permitem diagnosticar falhas críticas mesmo sem vídeo; 3 bipes curtos indicam erro na inicialização da memória RAM.",
+      "regras": ["RN-02", "RN-10"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Interpretação de bipes POST e configuração do Setup UEFI/BIOS",
+    "topicos": [
+      "1 bipe curto indica POST aprovado; 3 bipes curtos indicam falha de RAM; 1 longo + 2 curtos indicam falha de vídeo/GPU.",
+      "Após corrigir a falha física e confirmar o POST, abra o botão Setup BIOS na barra superior para inspecionar CPU, RAM e armazenamento.",
+      "Na aba Ordem de Boot, defina o dispositivo prioritário (ex.: UEFI: SSD SATA ou USB Instalador) e salve com Salvar e Sair (F10)."
+    ],
+    "glossario": [
+      {
+        "termo": "BIOS / UEFI",
+        "definicao": "Firmware gravado na placa-mãe que executa o POST, inicializa o hardware e entrega o controle ao carregador de boot."
+      },
+      {
+        "termo": "Ordem de Boot (Boot Priority)",
+        "definicao": "Sequência de dispositivos que o firmware consulta para localizar e iniciar um sistema operacional."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["pulseira-esd", "ram-ddr4-8gb", "ram-ddr3-4gb"],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de instalar as memórias RAM",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "instalar-ram-1",
+      "descricao": "Instalar o 1º módulo de memória DDR4 compatível no slot 1",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram1" },
+      "dica": "Escolha o módulo DDR4 (288 pinos) com chanfro alinhado (0°); DDR3 é recusado pela RN-02."
+    },
+    {
+      "id": "instalar-ram-2",
+      "descricao": "Instalar o 2º módulo de memória DDR4 no slot 2 (dual-channel)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram2" }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": ["instalar-ram-1", "instalar-ram-2"],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power-post",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar 1 bipe curto de POST aprovado",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "configurar-boot-bios",
+      "descricao": "Abrir o Setup BIOS, conferir o hardware detectado e salvar a ordem de boot (F10)",
+      "preRequisitos": ["acionar-power-post"],
+      "acaoEsperada": {
+        "tipo": "configurar_bios",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Clique em Setup BIOS na barra superior, confira a aba 2 (Ordem de Boot) e clique em Salvar e Sair (F10)."
+    }
+  ],
+  "tempoReferenciaSeg": 420,
+  "cartoes": [
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "instalar-ram-1",
+      "titulo": "3 bipes curtos = diagnóstico de memória",
+      "conteudo": "Se o equipamento for ligado sem memória RAM instalada, o sistema emitirá 3 bipes curtos com legenda visual acessível alertando sobre o erro de memória."
+    },
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "configurar-boot-bios",
+      "titulo": "Conferência de Dual-Channel e Boot UEFI",
+      "conteudo": "No Setup da BIOS, valide se os 16384 MB (2x DDR4) e o SSD SATA 480 GB aparecem listados antes de salvar a prioridade de boot."
+    }
+  ],
+  "questoes": ["q-m05-01", "q-m05-02"]
+}

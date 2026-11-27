@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.7.0-alpha] - V1 Completa (Catálogo M00–M06: Falhas Comuns, Orçamento, BIOS/Bipes e Cronometrada)
+
+### Adicionado
+
+- **4 novas missões V1 do Documento 8 §9** com ordens de serviço, micro-aulas, glossários, cartões pedagógicos e **8 novas questões graduadas** em `content/data/questoes.json` (total: 7 missões `M00`–`M06` e 18 questões):
+  - **M03 (`m03-falhas-comuns.json`)**: diagnóstico e reparo de gabinete pré-montado com falhas reais de alimentação (EPS 8p, PCIe 6p e cabo AC ausentes).
+  - **M04 (`m04-orcamento-compatibilidade.json`)**: triagem técnica em estoque misto com todos os distratores físicos (`cpu-am4-ryzen`, `ram-ddr3-4gb`, `cooler-torre-170mm`).
+  - **M05 (`m05-bios-bipes-boot.json`)**: estação sem RAM (3 bipes curtos no POST), instalação de dual-channel DDR4 e salvamento da ordem de boot no Setup da BIOS (`configurar_bios`).
+  - **M06 (`m06-montagem-cronometrada.json`)**: prova prática cronometrada (360 s) na bancada preservando segurança ESD e ordem técnica.
+- **Ação `configurar_bios` e estado inicial pré-montado (`pastaTermicaAplicada`, `espacadoresInstalados`)** em `@virtuhar3d/rules` e `content/src/schemas.ts`, integrada ao salvamento `F10` do `BiosSetupModal.tsx`.
+- **Liberação dinâmica de todas as missões (`M00`–`M06`)** no endpoint `/api/professor/turmas/:turmaId/painel` e no `ProfessorPanelScreen.tsx` (iniciando `M02`–`M06` bloqueadas por padrão conforme `RN-22`).
+
 ## [0.6.0-alpha] - V1 (US-14 Modo Avaliação, US-17 Meu Progresso & Ranking Opcional, US-18 Bipes & Setup BIOS, 26 GLBs 1:1 `mak3d`)
 
 ### Adicionado

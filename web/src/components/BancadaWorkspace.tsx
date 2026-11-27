@@ -662,8 +662,9 @@ export function BancadaWorkspace({
             <span>{estado.esdColocada ? 'ESD: Conectada' : 'ESD: Desconectada'}</span>
           </button>
 
-          {/* Chave da fonte ATX (presente quando há fonte na missão) */}
-          {missao.pecasDisponiveis.includes('fonte-500w') && (
+          {/* Chave da fonte ATX (presente quando há fonte na missão ou já instalada na bancada) */}
+          {(missao.pecasDisponiveis.includes('fonte-500w') ||
+            Boolean(estado.instaladas['ponto_fonte'])) && (
             <button
               type="button"
               disabled={!estado.instaladas['ponto_fonte']}
@@ -679,8 +680,9 @@ export function BancadaWorkspace({
             </button>
           )}
 
-          {/* Botão Power do gabinete (M02 / V1 quando cabo do painel frontal faz parte da missão) */}
-          {missao.pecasDisponiveis.includes('cabo-painel-frontal') && (
+          {/* Botão Power do gabinete (M02..M05 quando cabo do painel frontal faz parte da montagem) */}
+          {(missao.pecasDisponiveis.includes('cabo-painel-frontal') ||
+            estado.instaladas['ponto_f_panel_power'] === 'cabo-painel-frontal') && (
             <button
               type="button"
               disabled={
@@ -1151,10 +1153,7 @@ export function BancadaWorkspace({
         ordemBootAtual={ordemBootSalva ?? montarDispositivosBootPadrao(estado, catalogo)}
         onSaveBootOrder={(novaOrdem) => {
           setOrdemBootSalva(novaOrdem);
-          setUltimoResultado({
-            permitido: true,
-            mensagem: `Ordem de boot salva na BIOS: 1º ${novaOrdem[0] ?? 'Padrão'}.`,
-          });
+          aplicarAcao({ tipo: 'configurar_bios', ordemBoot: novaOrdem });
           eventQueueRef.current.push({
             seq: seqRef.current++,
             instanteMs: Math.max(0, Date.now() - startedAtMsRef.current),

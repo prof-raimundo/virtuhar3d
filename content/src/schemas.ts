@@ -234,6 +234,7 @@ export const PassoMissaoSchema = z.object({
       'ligar_fonte',
       'jump_power',
       'inspecionar',
+      'configurar_bios',
     ]),
     peca: z.string().min(1),
     em: z.string().min(1),
@@ -307,6 +308,8 @@ export const MissaoSchema = z.object({
   estadoInicial: z.object({
     esdColocada: z.boolean(),
     fonteLigada: z.boolean(),
+    pastaTermicaAplicada: z.boolean().optional(),
+    espacadoresInstalados: z.boolean().optional(),
     pecasInstaladas: z.array(
       z.object({
         pecaId: z.string().min(1),

@@ -1,0 +1,254 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M04",
+  "titulo": "Orçamento e compatibilidade de peças",
+  "trilha": "montagem_hardware",
+  "versao": "V1",
+  "etiqueta": {
+    "modulo": "Módulo III e IV — Especificação técnica e compatibilidade",
+    "aulas": [22, 25, 34]
+  },
+  "ordemServico": {
+    "cliente": "Coordenação Administrativa — EEEP",
+    "equipamento": "Estação de Escritório ATX (Seleção em estoque misto)",
+    "relato": "O almoxarifado recebeu um lote misto de componentes com peças incompatíveis (CPU AM4, RAM DDR3 e cooler torre de 170 mm). Selecione exclusivamente os componentes compatíveis com a placa-mãe LGA1151 DDR4 e o gabinete Mid-Tower (limite 160 mm) e valide o POST."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m04-1",
+      "pergunta": "Ao especificar um computador para orçamento escolar, quais verificações impedem a compra de peças incompatíveis?",
+      "opcoes": [
+        "Conferir apenas a cor do gabinete e o comprimento do cabo HDMI",
+        "Verificar soquete CPU/placa-mãe (RN-01), padrão de RAM (RN-02), formato/altura de cooler no gabinete (RN-03/RN-04) e margem de +20% na fonte (RN-05)",
+        "Escolher sempre a memória mais barata independente de ser DDR3 ou DDR4",
+        "Comprar cooler maior que a largura do gabinete para melhorar a ventilação"
+      ],
+      "correta": 1,
+      "explicacao": "Uma especificação técnica correta cruza todas as restrições mecânicas e elétricas (RN-01 a RN-06) antes da aquisição.",
+      "regras": ["RN-01", "RN-02", "RN-04", "RN-05"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Triagem técnica de peças compatíveis dentro do orçamento",
+    "topicos": [
+      "Placa-mãe ATX LGA1151 exige processador LGA1151 (recuse PGA AM4) e módulos DDR4 (recuse DDR3).",
+      "Gabinete Mid-Tower com limite de 160 mm exige cooler compatível abaixo desse teto (recuse torre de 170 mm).",
+      "Some o consumo das peças (placa-mãe + CPU + cooler + RAM + SSD) e confira margem mínima de +20% na fonte ATX."
+    ],
+    "glossario": [
+      {
+        "termo": "BOM (Bill of Materials)",
+        "definicao": "Lista técnica discriminada de componentes compatíveis usada para cotação e orçamento de um computador."
+      },
+      {
+        "termo": "Clearance do Cooler",
+        "definicao": "Altura interna útil entre o processador e a tampa lateral do gabinete especificada pelo fabricante."
+      }
+    ]
+  },
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "espelho-traseiro",
+    "espacadores-atx",
+    "placa-mae-lga1151",
+    "cpu-lga1151-i3",
+    "cpu-am4-ryzen",
+    "pasta-termica",
+    "cooler-lga1151",
+    "cooler-torre-170mm",
+    "ram-ddr4-8gb",
+    "ram-ddr3-4gb",
+    "fonte-500w",
+    "ssd-sata-480gb",
+    "cabo-atx-24p",
+    "cabo-eps-8p",
+    "cabo-sata-dados",
+    "cabo-painel-frontal",
+    "cabo-forca-ac",
+    "cabo-video-hdmi"
+  ],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) ao aterramento da bancada",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "instalar-espelho",
+      "descricao": "Encaixar o espelho traseiro (I/O Shield) na janela do gabinete",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": {
+        "tipo": "encaixar",
+        "peca": "espelho-traseiro",
+        "em": "ponto_espelho_traseiro"
+      }
+    },
+    {
+      "id": "instalar-espacadores",
+      "descricao": "Instalar os espaçadores metálicos ATX na bandeja do gabinete",
+      "preRequisitos": ["vestir-esd", "instalar-espelho"],
+      "acaoEsperada": {
+        "tipo": "instalar_espacadores",
+        "peca": "espacadores-atx",
+        "em": "ponto_espacadores"
+      }
+    },
+    {
+      "id": "instalar-placa-mae",
+      "descricao": "Fixar a placa-mãe ATX LGA1151 sobre os espaçadores",
+      "preRequisitos": ["vestir-esd", "instalar-espacadores"],
+      "acaoEsperada": {
+        "tipo": "encaixar",
+        "peca": "placa-mae-lga1151",
+        "em": "ponto_placa_mae"
+      }
+    },
+    {
+      "id": "instalar-cpu",
+      "descricao": "Selecionar e instalar a CPU compatível com soquete LGA1151 (rejeitar AM4)",
+      "preRequisitos": ["vestir-esd", "instalar-placa-mae"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "cpu-lga1151-i3", "em": "ponto_soquete" },
+      "dica": "Verifique o soquete LGA1151 na especificação da placa-mãe antes de escolher a CPU."
+    },
+    {
+      "id": "aplicar-pasta",
+      "descricao": "Aplicar gota central de pasta térmica sobre o processador",
+      "preRequisitos": ["instalar-cpu"],
+      "acaoEsperada": { "tipo": "aplicar_pasta", "peca": "pasta-termica", "em": "ponto_soquete" }
+    },
+    {
+      "id": "instalar-cooler",
+      "descricao": "Selecionar e fixar o cooler dentro do limite de 160 mm do gabinete",
+      "preRequisitos": ["instalar-cpu", "aplicar-pasta"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "cooler-lga1151", "em": "ponto_soquete" },
+      "dica": "O cooler torre de 170 mm ultrapassa o limite de 160 mm do gabinete (RN-04)."
+    },
+    {
+      "id": "instalar-ram-1",
+      "descricao": "Selecionar e encaixar o 1º módulo DDR4 compatível no slot 1 (rejeitar DDR3)",
+      "preRequisitos": ["vestir-esd", "instalar-placa-mae"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram1" }
+    },
+    {
+      "id": "instalar-ram-2",
+      "descricao": "Encaixar o 2º módulo DDR4 no slot 2 para operar em dual-channel",
+      "preRequisitos": ["vestir-esd", "instalar-placa-mae"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram2" }
+    },
+    {
+      "id": "posicionar-fonte",
+      "descricao": "Instalar a fonte ATX 500W com margem de potência superior a +20%",
+      "preRequisitos": ["instalar-placa-mae"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "instalar-ssd",
+      "descricao": "Fixar o SSD 2,5\" SATA 480 GB na baia de armazenamento",
+      "preRequisitos": ["vestir-esd", "instalar-placa-mae"],
+      "acaoEsperada": {
+        "tipo": "encaixar",
+        "peca": "ssd-sata-480gb",
+        "em": "ponto_armazenamento"
+      }
+    },
+    {
+      "id": "conectar-24p",
+      "descricao": "Conectar o cabo ATX 24 pinos com a fonte desligada",
+      "preRequisitos": ["instalar-placa-mae", "posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-atx-24p", "em": "ponto_24pinos" }
+    },
+    {
+      "id": "conectar-eps",
+      "descricao": "Conectar o cabo EPS 8 pinos com a fonte desligada",
+      "preRequisitos": ["instalar-placa-mae", "posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-eps-8p", "em": "ponto_eps" }
+    },
+    {
+      "id": "conectar-sata",
+      "descricao": "Conectar o cabo de dados SATA do SSD à placa-mãe",
+      "preRequisitos": ["instalar-ssd"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-sata-dados", "em": "ponto_sata1" }
+    },
+    {
+      "id": "conectar-painel-frontal",
+      "descricao": "Conectar o cabo PWR_SW do painel frontal aos pinos F_PANEL",
+      "preRequisitos": ["instalar-placa-mae"],
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "conectar-forca-ac",
+      "descricao": "Conectar o cabo de força AC entre a fonte ATX e a tomada da bancada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" }
+    },
+    {
+      "id": "conectar-video",
+      "descricao": "Conectar o cabo HDMI ao monitor virtual",
+      "preRequisitos": ["instalar-placa-mae"],
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-video-hdmi",
+        "em": "ponto_hdmi_placa"
+      }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Acionar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [
+        "conectar-24p",
+        "conectar-eps",
+        "conectar-sata",
+        "conectar-painel-frontal",
+        "conectar-forca-ac"
+      ],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power-gabinete",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar POST da estação de escritório",
+      "preRequisitos": [
+        "instalar-cooler",
+        "instalar-ram-1",
+        "instalar-ram-2",
+        "conectar-video",
+        "ligar-fonte"
+      ],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 1080,
+  "cartoes": [
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "instalar-cpu",
+      "titulo": "Atenção ao lote misto (RN-01 / RN-02 / RN-04)",
+      "conteudo": "Este estoque contém CPU AM4, RAM DDR3 e cooler torre de 170 mm como distratores reais. Consulte sempre as especificações antes de encaixar."
+    },
+    {
+      "tipo": "conexao_fgb",
+      "gatilhoPassoId": "posicionar-fonte",
+      "titulo": "Matemática aplicada ao dimensionamento elétrico",
+      "conteudo": "O conjunto de escritório consome 117 W. Aplicando +20% de margem (117 × 1,2 = 140,4 W), a fonte de 500 W atende com folga para futuros upgrades.",
+      "areaFgb": "Matematica"
+    }
+  ],
+  "questoes": ["q-m04-01", "q-m04-02"]
+}

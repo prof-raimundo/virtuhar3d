@@ -202,7 +202,8 @@ export interface PassoMissaoDefinicao {
       | 'desligar_fonte'
       | 'ligar_fonte'
       | 'jump_power'
-      | 'inspecionar';
+      | 'inspecionar'
+      | 'configurar_bios';
     peca: string;
     em: string;
   };
@@ -221,6 +222,8 @@ export interface MissaoDefinicao {
   estadoInicial: {
     esdColocada: boolean;
     fonteLigada: boolean;
+    pastaTermicaAplicada?: boolean;
+    espacadoresInstalados?: boolean;
     pecasInstaladas: Array<{ pecaId: string; ponto: string }>;
   };
   passos: PassoMissaoDefinicao[];
@@ -300,6 +303,7 @@ export type AcaoBancada =
   | { tipo: 'alternar_fonte'; ligada: boolean }
   | { tipo: 'jump_power'; ponto?: string; ferramentaId?: string }
   | { tipo: 'inspecionar'; pecaId: string; ponto: string }
+  | { tipo: 'configurar_bios'; ordemBoot: string[] }
   | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {

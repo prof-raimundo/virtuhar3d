@@ -28,8 +28,8 @@ export function criarEstadoInicial(
     esdColocada: missao.estadoInicial.esdColocada,
     esdRetiradaDurantePratica: false,
     fonteLigada: missao.estadoInicial.fonteLigada,
-    pastaTermicaAplicada: false,
-    espacadoresInstalados: false,
+    pastaTermicaAplicada: Boolean(missao.estadoInicial.pastaTermicaAplicada),
+    espacadoresInstalados: Boolean(missao.estadoInicial.espacadoresInstalados),
     instaladas,
     passosConcluidos: [],
     violacoesEsd: 0,
@@ -1175,6 +1175,30 @@ export function executarAcaoBancada(
       return {
         novoEstado: comPost,
         resultado: post,
+      };
+    }
+
+    case 'configurar_bios': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'O Setup da BIOS só pode ser configurado após o POST ser exibido.',
+            comoCorrigir: 'Energize o computador e conclua o POST antes de abrir o Setup da BIOS.',
+          },
+        };
+      }
+      const novoEstado = registrarPassoSeAplicavel(estado, missao, 'configurar_bios');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Setup da BIOS salvo com sucesso (1º Boot: ${acao.ordemBoot[0] ?? 'Padrão'}).`,
+        },
       };
     }
   }

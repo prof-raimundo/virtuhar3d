@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M06",
+  "titulo": "Montagem cronometrada",
+  "trilha": "montagem_hardware",
+  "versao": "V1",
+  "etiqueta": {
+    "modulo": "Módulo V — Agilidade com rigor técnico",
+    "aulas": [53]
+  },
+  "ordemServico": {
+    "cliente": "Prova Prática — Assistência Técnica EEEP",
+    "equipamento": "Kit de Bancada de Triagem Rápida (6 minutos)",
+    "relato": "Execute a montagem completa do kit mínimo de bancada (ESD, CPU, pasta térmica, cooler, 2x RAM DDR4, fonte ATX, cabos ATX 24p, EPS 8p, cabo de força AC, HDMI, chave da fonte e jump PWR_SW) dentro do tempo de referência de 6 minutos sem abrir mão de nenhuma regra de segurança."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m06-1",
+      "pergunta": "Em uma montagem cronometrada no laboratório, vale a pena pular a pulseira ESD para economizar 10 segundos?",
+      "opcoes": [
+        "Sim, porque o tempo vale 80% da pontuação total",
+        "Não, porque boas práticas (ESD, ordem e compatibilidade) valem 80% da nota enquanto o bônus de tempo vale no máximo 20%",
+        "Sim, desde que o computador esteja fora do gabinete",
+        "Apenas no Modo Avaliação"
+      ],
+      "correta": 1,
+      "explicacao": "Pelo princípio pedagógico do VIRTUHAR3D (RN-14 / US-17), nenhum atalho inseguro compensa: ESD e ordem correta pesam muito mais do que velocidade.",
+      "regras": ["RN-11", "RN-14"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Fluxo ágil sem sacrificar qualidade técnica",
+    "topicos": [
+      "Organize mentalmente a sequência em blocos: ESD -> CPU + pasta + cooler -> RAM -> Fonte -> Cabos (com fonte em 0) -> Chave I -> Jump PWR_SW.",
+      "Use o Modo Avaliação na trilha de missões para registrar sua prova prática oficial com cronômetro ativo e sem dicas.",
+      "Lembre-se: zero erros de ESD e ordem garantem pontuação elevada mesmo que o tempo fique próximo ao limite."
+    ],
+    "glossario": [
+      {
+        "termo": "Tempo de Referência",
+        "definicao": "Meta de tempo técnico (aqui 360 segundos) para obter integralmente o bônus de 20 pontos de agilidade."
+      }
+    ]
+  },
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "cpu-lga1151-i3",
+    "pasta-termica",
+    "cooler-lga1151",
+    "ram-ddr4-8gb",
+    "fonte-500w",
+    "cabo-atx-24p",
+    "cabo-eps-8p",
+    "cabo-forca-ac",
+    "cabo-video-hdmi",
+    "chave-fenda"
+  ],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) ao aterramento",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "instalar-cpu",
+      "descricao": "Instalar o processador LGA1151 alinhado no soquete",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "cpu-lga1151-i3", "em": "ponto_soquete" }
+    },
+    {
+      "id": "aplicar-pasta",
+      "descricao": "Aplicar gota central de pasta térmica sobre a CPU",
+      "preRequisitos": ["instalar-cpu"],
+      "acaoEsperada": { "tipo": "aplicar_pasta", "peca": "pasta-termica", "em": "ponto_soquete" }
+    },
+    {
+      "id": "instalar-cooler",
+      "descricao": "Fixar o cooler box sobre a CPU",
+      "preRequisitos": ["instalar-cpu", "aplicar-pasta"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "cooler-lga1151", "em": "ponto_soquete" }
+    },
+    {
+      "id": "instalar-ram-1",
+      "descricao": "Encaixar o 1º módulo DDR4 no slot 1",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram1" }
+    },
+    {
+      "id": "instalar-ram-2",
+      "descricao": "Encaixar o 2º módulo DDR4 no slot 2",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram2" }
+    },
+    {
+      "id": "posicionar-fonte",
+      "descricao": "Posicionar a fonte ATX 500W na bancada",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "conectar-24p",
+      "descricao": "Conectar o cabo ATX 24 pinos com a fonte desligada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-atx-24p", "em": "ponto_24pinos" }
+    },
+    {
+      "id": "conectar-eps",
+      "descricao": "Conectar o cabo EPS 8 pinos com a fonte desligada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-eps-8p", "em": "ponto_eps" }
+    },
+    {
+      "id": "conectar-forca-ac",
+      "descricao": "Conectar o cabo de força AC entre a fonte e a tomada da bancada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" }
+    },
+    {
+      "id": "conectar-video",
+      "descricao": "Conectar o cabo HDMI ao monitor virtual",
+      "preRequisitos": [],
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-video-hdmi",
+        "em": "ponto_hdmi_placa"
+      }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Acionar a chave traseira da fonte para a posição (I)",
+      "preRequisitos": ["conectar-24p", "conectar-eps", "conectar-forca-ac"],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "jump-power",
+      "descricao": "Fazer o jump nos pinos PWR_SW com a chave de fenda e confirmar o POST",
+      "preRequisitos": [
+        "instalar-cooler",
+        "instalar-ram-1",
+        "instalar-ram-2",
+        "conectar-video",
+        "ligar-fonte"
+      ],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "chave-fenda",
+        "em": "ponto_f_panel_power"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 360,
+  "cartoes": [
+    {
+      "tipo": "desafio",
+      "gatilhoPassoId": "vestir-esd",
+      "titulo": "Meta de precisão sob cronômetro (6 min)",
+      "conteudo": "Conclua todos os 13 passos em até 360 segundos com zero violações ESD e zero erros de ordem para conquistar a insígnia Montagem Ágil."
+    }
+  ],
+  "questoes": ["q-m06-01", "q-m06-02"]
+}

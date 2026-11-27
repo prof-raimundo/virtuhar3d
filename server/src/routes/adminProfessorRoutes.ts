@@ -116,7 +116,11 @@ async function verifyTurmaOwnership(
   return res.rows.length > 0;
 }
 
-export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: AuthContext): void {
+export function registerAdminProfessorRoutes(
+  app: FastifyInstance,
+  authCtx: AuthContext,
+  missionIds: string[] = ['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06'],
+): void {
   app.post('/api/admin/professores', async (request, reply) => {
     const user = await requireProfessorOrAdmin(request, reply, authCtx, ['admin']);
     if (!user) {
@@ -615,7 +619,10 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       'SELECT missao_id, liberada FROM liberacoes WHERE turma_id = $1',
       [params.turmaId],
     );
-    const liberacoes: Record<string, boolean> = { M00: true, M01: true, M02: false };
+    const liberacoes: Record<string, boolean> = {};
+    for (const id of missionIds) {
+      liberacoes[id] = id === 'M00' || id === 'M01';
+    }
     for (const row of liberacoesRes.rows) {
       liberacoes[row.missao_id] = row.liberada;
     }

@@ -160,6 +160,129 @@
       "explicacao": "A sequência correta evita danos por ESD e retrabalho: primeiro ESD, espelho traseiro e espaçadores no chassi, depois a fixação segura da placa-mãe.",
       "regras": ["RN-11", "ORDEM", "RN-03"],
       "tags": ["RN-11", "ORDEM", "RN-03", "sequencia", "gabinete"]
+    },
+    {
+      "id": "q-m03-01",
+      "missao": "M03",
+      "nivel": "analise",
+      "enunciado": "Um computador liga as ventoinhas mas não dá vídeo porque o cabo EPS 8 pinos ficou solto. Qual subsistema está sem alimentação de 12 V?",
+      "opcoes": [
+        "Apenas o LED do botão Power do gabinete",
+        "O circuito regulador de tensão (VRM) responsável pela alimentação do processador",
+        "O cabo HDMI entre a placa-mãe e o monitor",
+        "A bateria CR2032 da CMOS"
+      ],
+      "correta": 1,
+      "explicacao": "O cabo EPS 8 pinos entrega energia dedicada de 12 V ao VRM da CPU; sem ele, o processador não inicializa o POST.",
+      "regras": ["RN-06"],
+      "tags": ["RN-06", "eps", "diagnostico", "energia"]
+    },
+    {
+      "id": "q-m03-02",
+      "missao": "M03",
+      "nivel": "aplicacao",
+      "enunciado": "Antes de conectar o cabo auxiliar PCIe 6 pinos na GPU durante um reparo, qual medida de segurança elétrica é obrigatória?",
+      "opcoes": [
+        "Manter a fonte ligada na posição (I) para verificar se a GPU acende na hora",
+        "Garantir a chave traseira da fonte na posição desligada (0) e utilizar a pulseira ESD",
+        "Retirar os dois pentes de RAM com o PC ligado",
+        "Remover os espaçadores metálicos da placa-mãe"
+      ],
+      "correta": 1,
+      "explicacao": "Qualquer intervenção em cabos de alimentação deve ocorrer com a fonte desligada (0) e proteção ESD conectada.",
+      "regras": ["ORDEM", "RN-11"],
+      "tags": ["ORDEM", "RN-11", "seguranca", "gpu"]
+    },
+    {
+      "id": "q-m04-01",
+      "missao": "M04",
+      "nivel": "projeto",
+      "enunciado": "Um laboratório possui gabinete Mid-Tower com altura máxima de 160 mm para cooler e placa-mãe LGA1151 DDR4. Qual combinação do orçamento é 100% compatível?",
+      "opcoes": [
+        "CPU Ryzen AM4 + 2x RAM DDR3 + Cooler Torre 170 mm",
+        "CPU Core i3 LGA1151 + 2x RAM DDR4 + Cooler Box 65 mm + Fonte ATX 500 W",
+        "CPU Core i3 LGA1151 + 2x RAM DDR4 + Cooler Torre 170 mm",
+        "CPU Core i3 LGA1151 + 1x RAM DDR3 + Fonte 500 W"
+      ],
+      "correta": 1,
+      "explicacao": "Apenas a combinação LGA1151 + DDR4 + cooler de 65 mm (<= 160 mm) atende simultaneamente às regras RN-01, RN-02, RN-04 e RN-05.",
+      "regras": ["RN-01", "RN-02", "RN-04", "RN-05"],
+      "tags": ["RN-01", "RN-02", "RN-04", "RN-05", "orcamento"]
+    },
+    {
+      "id": "q-m04-02",
+      "missao": "M04",
+      "nivel": "compreensao",
+      "enunciado": "Se o consumo somado das peças de um computador for 250 W, qual é a potência mínima recomendada da fonte considerando a margem de segurança de +20% (RN-05)?",
+      "opcoes": ["250 W exatos", "270 W", "300 W (250 W × 1,20)", "180 W"],
+      "correta": 2,
+      "explicacao": "A margem de +20% sobre 250 W equivale a 250 × 1,20 = 300 W mínimos para operar com segurança e estabilidade.",
+      "regras": ["RN-05"],
+      "tags": ["RN-05", "fonte", "potencia", "orcamento"]
+    },
+    {
+      "id": "q-m05-01",
+      "missao": "M05",
+      "nivel": "analise",
+      "enunciado": "Ao ligar uma estação na assistência, o alto-falante emite 3 bipes curtos e não há sinal no monitor. Qual deve ser a primeira verificação técnica?",
+      "opcoes": [
+        "Alterar o papel de parede do sistema operacional",
+        "Desligar a fonte, conectar a pulseira ESD e verificar a presença e o encaixe correto dos módulos de memória RAM",
+        "Trocar o cabo de força AC por um cabo HDMI",
+        "Remover a pasta térmica da CPU"
+      ],
+      "correta": 1,
+      "explicacao": "O padrão de 3 bipes curtos sinaliza falha na inicialização da memória RAM durante o POST (US-18 / RF-26).",
+      "regras": ["RN-02", "RN-10"],
+      "tags": ["RN-02", "RN-10", "bipes", "bios", "diagnostico"]
+    },
+    {
+      "id": "q-m05-02",
+      "missao": "M05",
+      "nivel": "aplicacao",
+      "enunciado": "Para instalar um sistema operacional a partir de um pendrive em um computador recém-montado com SSD novo, qual ajuste é feito no Setup da BIOS?",
+      "opcoes": [
+        "Desativar o cooler da CPU",
+        "Ajustar a Ordem de Boot (Boot Priority) colocando o dispositivo desejado em 1º lugar e salvar as alterações (F10)",
+        "Remover o cabo SATA do SSD durante o boot",
+        "Desligar a chave da fonte antes de salvar a BIOS"
+      ],
+      "correta": 1,
+      "explicacao": "A prioridade de boot define qual mídia o firmware carrega primeiro; é essencial salvar (F10) para persistir na CMOS/NVRAM.",
+      "regras": ["RN-10"],
+      "tags": ["bios", "boot", "configuracao"]
+    },
+    {
+      "id": "q-m06-01",
+      "missao": "M06",
+      "nivel": "compreensao",
+      "enunciado": "Na avaliação prática cronometrada (M06), qual peso têm as boas práticas técnicas (ESD, ordem e compatibilidade) em comparação ao tempo de execução?",
+      "opcoes": [
+        "O tempo vale 80 pontos e as boas práticas valem 20 pontos",
+        "As boas práticas somam 80 pontos (ESD 20 + Ordem 30 + Compatibilidade 30) e o tempo vale no máximo 20 pontos",
+        "Apenas o tempo define aprovação ou reprovação",
+        "ESD não é pontuado no modo Avaliação"
+      ],
+      "correta": 1,
+      "explicacao": "O critério do VIRTUHAR3D protege a qualidade do procedimento: segurança e técnica respondem por 80% da nota (US-17 / RN-14).",
+      "regras": ["RN-14"],
+      "tags": ["RN-14", "pontuacao", "avaliacao"]
+    },
+    {
+      "id": "q-m06-02",
+      "missao": "M06",
+      "nivel": "integracao",
+      "enunciado": "Qual hábito mais contribui para concluir uma montagem de bancada dentro dos 6 minutos sem cometer erros de ordem?",
+      "opcoes": [
+        "Ligar a chave da fonte logo no início para ganhar tempo",
+        "Seguir o fluxo por subsistemas: ESD -> conjunto CPU/pasta/cooler -> RAM -> fonte e cabos desligados -> chave I -> jump PWR_SW",
+        "Encaixar o cooler antes da pasta térmica e aplicar a pasta por cima da ventoinha",
+        "Testar peças aleatoriamente até o sistema aceitar"
+      ],
+      "correta": 1,
+      "explicacao": "Trabalhar em sequência lógica por subsistemas reduz retrabalho, evita penalidades de ordem e maximiza velocidade com segurança.",
+      "regras": ["ORDEM", "RN-11"],
+      "tags": ["ORDEM", "RN-11", "agilidade", "sequencia"]
     }
   ]
 }

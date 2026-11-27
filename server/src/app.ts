@@ -56,7 +56,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   registerAuthRoutes(app, authCtx);
-  registerAdminProfessorRoutes(app, authCtx);
+  registerAdminProfessorRoutes(
+    app,
+    authCtx,
+    options.content.missoes.map((m) => m.id),
+  );
   registerMissoesSessoesRoutes(app, authCtx, options.content);
 
   return app;

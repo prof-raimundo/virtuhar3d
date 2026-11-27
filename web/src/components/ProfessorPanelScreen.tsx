@@ -62,6 +62,10 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
     M00: true,
     M01: true,
     M02: false,
+    M03: false,
+    M04: false,
+    M05: false,
+    M06: false,
   });
   const [rankingAtivo, setRankingAtivo] = useState(false);
 
@@ -490,31 +494,33 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
               Controle quais missões (MVP e V1) estão visíveis para os alunos da turma selecionada.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
-              {(['M00', 'M01', 'M02'] as const).map((id) => {
-                const ativa = Boolean(liberacoes[id]);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={!turmaAtivaId}
-                    onClick={() => void handleToggleMissao(id)}
-                    aria-pressed={ativa}
-                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors ${
-                      ativa
-                        ? 'border-emerald-700 bg-emerald-950/60 text-emerald-100 hover:bg-emerald-900/70'
-                        : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <CheckCircle2
-                      className={`h-4 w-4 ${ativa ? 'text-emerald-400' : 'text-slate-600'}`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {id}: {ativa ? 'Liberada' : 'Bloqueada'}
-                    </span>
-                  </button>
-                );
-              })}
+              {Object.keys(liberacoes)
+                .sort()
+                .map((id) => {
+                  const ativa = Boolean(liberacoes[id]);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={!turmaAtivaId}
+                      onClick={() => void handleToggleMissao(id)}
+                      aria-pressed={ativa}
+                      className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors ${
+                        ativa
+                          ? 'border-emerald-700 bg-emerald-950/60 text-emerald-100 hover:bg-emerald-900/70'
+                          : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`h-4 w-4 ${ativa ? 'text-emerald-400' : 'text-slate-600'}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {id}: {ativa ? 'Liberada' : 'Bloqueada'}
+                      </span>
+                    </button>
+                  );
+                })}
 
               <button
                 type="button"
