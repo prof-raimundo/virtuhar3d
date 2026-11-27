@@ -14,6 +14,7 @@ import {
   Power,
   RotateCcw,
   RotateCw,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -50,7 +51,8 @@ import {
   type RelatorioConcluido,
   type RespostaQuestaoPayload,
 } from '../api/client.js';
-import { emitAudioCue } from '../audio/biosAudio.js';
+import { classificarBipeDiagnostico, emitAudioCue } from '../audio/biosAudio.js';
+import { BiosSetupModal, montarDispositivosBootPadrao } from './BiosSetupModal.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
 import {
   BancadaScene,
@@ -109,6 +111,10 @@ export function BancadaWorkspace({
   const [elapsedSeg, setElapsedSeg] = useState(0);
   const [painelPecasAberto, setPainelPecasAberto] = useState(true);
   const [painelPassosAberto, setPainelPassosAberto] = useState(true);
+
+  // Modal de Setup da BIOS/UEFI (US-18 / RF-26)
+  const [biosAberta, setBiosAberta] = useState(false);
+  const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
 
   // Modal de finalização, questões de verificação e autoavaliação (Doc 8, Seção 6)
   const [modalAutoavaliacao, setModalAutoavaliacao] = useState(false);
@@ -217,7 +223,11 @@ export function BancadaWorkspace({
       }
 
       if (!resultado.permitido) {
-        setLegendaAudio(emitAudioCue('erro', audioMuted));
+        const cueErro =
+          acao.tipo === 'jump_power'
+            ? classificarBipeDiagnostico(resultado, novoEstado, catalogo)
+            : 'erro';
+        setLegendaAudio(emitAudioCue(cueErro, audioMuted));
       } else if (resultado.postExibido) {
         setLegendaAudio(emitAudioCue('post_ok', audioMuted));
       } else if (
@@ -592,7 +602,13 @@ export function BancadaWorkspace({
             <span aria-hidden="true">·</span>
             <span className="max-w-[200px] truncate text-slate-200">{missao.titulo}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-slate-400">{modo === 'guiado' ? 'Guiado' : 'Livre'}</span>
+            <span className="text-slate-400">
+              {modo === 'guiado'
+                ? 'Guiado'
+                : modo === 'avaliacao'
+                  ? 'Avaliação (Oficial)'
+                  : 'Prática Livre'}
+            </span>
           </div>
         </div>
 
@@ -676,6 +692,37 @@ export function BancadaWorkspace({
             >
               <Power className="h-4 w-4 text-sky-400" aria-hidden="true" />
               <span>Ligar PC (Power)</span>
+            </button>
+          )}
+
+          {/* Cronômetro explícito no Modo Avaliação (US-14 / RF-22) */}
+          {modo === 'avaliacao' && (
+            <div
+              role="status"
+              aria-label="Cronômetro do Modo Avaliação"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-700 bg-amber-950/70 px-3 font-mono text-xs font-semibold tabular-nums text-amber-100"
+            >
+              <span>
+                Avaliação · {elapsedSeg}s / {missao.tempoReferenciaSeg}s
+              </span>
+            </div>
+          )}
+
+          {/* Setup da BIOS / Guia de Bipes POST (US-18 / RF-26) */}
+          {missao.id !== 'M00' && (
+            <button
+              type="button"
+              disabled={!estado.postExibido}
+              onClick={() => setBiosAberta(true)}
+              title={
+                estado.postExibido
+                  ? 'Abrir Setup da BIOS (hardware detectado, ordem de boot e bipes POST)'
+                  : 'Disponível após o POST ser exibido no monitor'
+              }
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-sky-700 bg-slate-900 px-3 text-sm font-semibold text-sky-100 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Settings className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <span>Setup BIOS</span>
             </button>
           )}
 
@@ -1094,6 +1141,30 @@ export function BancadaWorkspace({
           {estado.pecasRecusadasCompatibilidade.length}
         </span>
       </footer>
+
+      {/* Modal de Setup da BIOS / UEFI (US-18 / RF-26) */}
+      <BiosSetupModal
+        open={biosAberta}
+        estado={estado}
+        catalogo={catalogo}
+        audioMuted={audioMuted}
+        ordemBootAtual={ordemBootSalva ?? montarDispositivosBootPadrao(estado, catalogo)}
+        onSaveBootOrder={(novaOrdem) => {
+          setOrdemBootSalva(novaOrdem);
+          setUltimoResultado({
+            permitido: true,
+            mensagem: `Ordem de boot salva na BIOS: 1º ${novaOrdem[0] ?? 'Padrão'}.`,
+          });
+          eventQueueRef.current.push({
+            seq: seqRef.current++,
+            instanteMs: Math.max(0, Date.now() - startedAtMsRef.current),
+            tipo: 'bios_configurada',
+            detalhe: { ordemBoot: novaOrdem },
+          });
+        }}
+        onEmitCaption={setLegendaAudio}
+        onClose={() => setBiosAberta(false)}
+      />
 
       {/* Modal de Autoavaliação e Conclusão da Missão (Doc 8, Seção 6) */}
       {modalAutoavaliacao && (

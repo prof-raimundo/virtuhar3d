@@ -733,4 +733,132 @@ export function registerMissoesSessoesRoutes(
       },
     });
   });
+
+  app.get('/api/progresso', async (request, reply) => {
+    const user = await requireAuthenticatedActiveUser(request, reply, authCtx);
+    if (!user) {
+      return;
+    }
+
+    const pontRes = await authCtx.db.query<{ pontos_total: number; nivel: string }>(
+      'SELECT pontos_total, nivel FROM pontuacao_aluno WHERE aluno_id = $1',
+      [user.id],
+    );
+    const pontosTotal = pontRes.rows[0]?.pontos_total ?? 0;
+    const nivel = pontRes.rows[0]?.nivel ?? 'Aprendiz';
+
+    const niveisOrdenados = [...content.regras.niveis].sort(
+      (a, b) => a.pontosMinimos - b.pontosMinimos,
+    );
+    const proximoNivelObj = niveisOrdenados.find((n) => n.pontosMinimos > pontosTotal) ?? null;
+
+    const insigniasRes = await authCtx.db.query<{
+      insignia_id: string;
+      conquistada_em: Date | string;
+    }>(
+      'SELECT insignia_id, conquistada_em FROM insignias_aluno WHERE aluno_id = $1 ORDER BY conquistada_em ASC',
+      [user.id],
+    );
+
+    const sessoesRes = await authCtx.db.query<{
+      missao_id: string;
+      modo: string;
+      nota_total: number | null;
+    }>(
+      `SELECT missao_id, modo, nota_total
+       FROM sessoes_missao
+       WHERE aluno_id = $1 AND estado = 'concluida'`,
+      [user.id],
+    );
+
+    const missoesConcluidasIds = Array.from(new Set(sessoesRes.rows.map((s) => s.missao_id)));
+
+    const turmaRes = await authCtx.db.query<{
+      id: string;
+      nome: string;
+      ranking_ativo: boolean;
+    }>(
+      `SELECT t.id, t.nome, t.ranking_ativo
+       FROM matriculas m
+       JOIN turmas t ON t.id = m.turma_id
+       WHERE m.aluno_id = $1
+       ORDER BY t.ano_letivo DESC, t.nome ASC
+       LIMIT 1`,
+      [user.id],
+    );
+
+    let turmaRanking: {
+      turmaId: string;
+      turmaNome: string;
+      ativo: boolean;
+      posicoes: Array<{
+        posicao: number;
+        nome: string;
+        pontosTotal: number;
+        nivel: string;
+        ehUsuarioAtual: boolean;
+      }>;
+    } | null = null;
+
+    const turma = turmaRes.rows[0];
+    if (turma) {
+      const ativo = Boolean(turma.ranking_ativo);
+      if (ativo) {
+        // US-17 / RN-16: ranking opcional exibe apenas posição, nome, pontos e nível — nunca erros individuais
+        const rankRes = await authCtx.db.query<{
+          id: string;
+          nome: string;
+          pontos_total: number | null;
+          nivel: string | null;
+        }>(
+          `SELECT u.id, u.nome, p.pontos_total, p.nivel
+           FROM matriculas m
+           JOIN usuarios u ON u.id = m.aluno_id
+           LEFT JOIN pontuacao_aluno p ON p.aluno_id = u.id
+           WHERE m.turma_id = $1
+           ORDER BY COALESCE(p.pontos_total, 0) DESC, u.nome ASC`,
+          [turma.id],
+        );
+
+        turmaRanking = {
+          turmaId: turma.id,
+          turmaNome: turma.nome,
+          ativo: true,
+          posicoes: rankRes.rows.map((r, idx) => ({
+            posicao: idx + 1,
+            nome: r.nome,
+            pontosTotal: r.pontos_total ?? 0,
+            nivel: r.nivel ?? 'Aprendiz',
+            ehUsuarioAtual: r.id === user.id,
+          })),
+        };
+      } else {
+        turmaRanking = {
+          turmaId: turma.id,
+          turmaNome: turma.nome,
+          ativo: false,
+          posicoes: [],
+        };
+      }
+    }
+
+    return reply.send({
+      progresso: {
+        pontosTotal,
+        nivel,
+        proximoNivel: proximoNivelObj?.nome ?? null,
+        pontosProximoNivel: proximoNivelObj?.pontosMinimos ?? null,
+        sessoesConcluidas: sessoesRes.rows.length,
+        missoesConcluidasIds,
+        totalMissoesCatalogo: content.missoes.length,
+        insigniasConquistadas: insigniasRes.rows.map((r) => ({
+          id: r.insignia_id,
+          conquistadaEm: r.conquistada_em,
+        })),
+        catalogoInsignias: content.insignias,
+        niveis: niveisOrdenados,
+        turmaRanking,
+      },
+    });
+  });
 }

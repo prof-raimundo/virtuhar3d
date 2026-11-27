@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   atualizarLiberacaoMissao,
+  atualizarRankingTurma,
   concluirSessao,
   criarProfessor,
   criarTurma,
@@ -10,6 +11,7 @@ import {
   fetchMissaoDetalhe,
   fetchMissoes,
   fetchPainelTurma,
+  fetchProgressoAluno,
   fetchRelatorioDetalhe,
   fetchRelatorios,
   fetchTurmas,
@@ -102,6 +104,10 @@ describe('Cliente HTTP da API VIRTUHAR3D', () => {
       .mockResolvedValueOnce(mockJsonResponse(200, { ok: true }))
       .mockResolvedValueOnce(
         mockJsonResponse(200, { turmaId: 't1', alunos: [], errosFrequentes: [] }),
+      )
+      .mockResolvedValueOnce(mockJsonResponse(200, { turmaId: 't1', rankingAtivo: true }))
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, { progresso: { pontosTotal: 100, nivel: 'Aprendiz' } }),
       );
 
     await login('a', '12345678');
@@ -127,8 +133,10 @@ describe('Cliente HTTP da API VIRTUHAR3D', () => {
     await importarAlunosLote({ turmaId: 't1', textoLista: 'Ana' });
     await atualizarLiberacaoMissao('t1', 'M00', true);
     await fetchPainelTurma('t1');
+    await atualizarRankingTurma('t1', true);
+    await fetchProgressoAluno();
 
-    expect(fetchMock).toHaveBeenCalledTimes(16);
+    expect(fetchMock).toHaveBeenCalledTimes(18);
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe('include');
   });
 });

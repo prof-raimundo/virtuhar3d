@@ -862,5 +862,53 @@ describe('API VIRTUHAR3D — Integração, Autenticação, Persistência e RBAC'
         relatorio: { pontuacao: { notaTotal: number; entraNoRanking: boolean } };
       }>().relatorio.pontuacao,
     ).toMatchObject({ notaTotal: 100, entraNoRanking: true });
+
+    // US-17 / RN-16: progresso do aluno retorna ranking desativado inicialmente, depois ativo sem expor erros
+    const progAntes = await app.inject({
+      method: 'GET',
+      url: '/api/progresso',
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(progAntes.statusCode).toBe(200);
+    const progAntesJson = progAntes.json<{
+      progresso: {
+        pontosTotal: number;
+        turmaRanking: { ativo: boolean; posicoes: unknown[] } | null;
+      };
+    }>().progresso;
+    expect(progAntesJson.pontosTotal).toBe(100);
+    expect(progAntesJson.turmaRanking?.ativo).toBe(false);
+    expect(progAntesJson.turmaRanking?.posicoes).toEqual([]);
+
+    const ativarRanking = await app.inject({
+      method: 'PATCH',
+      url: `/api/professor/turmas/${turmaId}/ranking`,
+      cookies: { vh3d_sessao: profCookie },
+      payload: { ativo: true },
+    });
+    expect(ativarRanking.statusCode).toBe(200);
+    expect(ativarRanking.json<{ rankingAtivo: boolean }>().rankingAtivo).toBe(true);
+
+    const progDepois = await app.inject({
+      method: 'GET',
+      url: '/api/progresso',
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(progDepois.statusCode).toBe(200);
+    const rankingAtivoPayload = progDepois.json<{
+      progresso: {
+        turmaRanking: {
+          ativo: boolean;
+          posicoes: Array<Record<string, unknown>>;
+        };
+      };
+    }>().progresso.turmaRanking;
+    expect(rankingAtivoPayload.ativo).toBe(true);
+    expect(rankingAtivoPayload.posicoes.length).toBeGreaterThanOrEqual(1);
+    const primeiraPos = rankingAtivoPayload.posicoes[0] ?? {};
+    expect(primeiraPos['posicao']).toBe(1);
+    expect(primeiraPos['pontosTotal']).toBe(100);
+    expect(primeiraPos['erros']).toBeUndefined();
+    expect(primeiraPos['violacoesEsd']).toBeUndefined();
   });
 });

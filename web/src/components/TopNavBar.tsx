@@ -1,7 +1,7 @@
 import { BookOpen, LogOut } from 'lucide-react';
 import type { UsuarioSessao } from '../api/client.js';
 
-export type NavTab = 'missoes' | 'relatorios' | 'painel';
+export type NavTab = 'missoes' | 'progresso' | 'relatorios' | 'painel';
 
 interface TopNavBarProps {
   usuario: UsuarioSessao;
@@ -42,6 +42,18 @@ export function TopNavBar({
             }`}
           >
             Missões
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('progresso')}
+            className={`min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+              activeTab === 'progresso'
+                ? 'border-sky-400 text-slate-50'
+                : 'border-transparent text-slate-300 hover:border-slate-600 hover:text-slate-50'
+            }`}
+          >
+            Meu Progresso
           </button>
 
           <button

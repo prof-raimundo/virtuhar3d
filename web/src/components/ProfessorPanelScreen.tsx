@@ -6,12 +6,14 @@ import {
   Download,
   RefreshCw,
   ShieldAlert,
+  Trophy,
   UserPlus,
   Users,
 } from 'lucide-react';
 import {
   ApiError,
   atualizarLiberacaoMissao,
+  atualizarRankingTurma,
   criarProfessor,
   criarTurma,
   fetchPainelTurma,
@@ -55,12 +57,13 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
     senhaProvisoriaTexto: string;
   } | null>(null);
 
-  // Estado local dos toggles de liberação de missão na turma selecionada
+  // Estado local dos toggles de liberação de missão e ranking opcional na turma selecionada
   const [liberacoes, setLiberacoes] = useState<Record<string, boolean>>({
     M00: true,
     M01: true,
     M02: false,
   });
+  const [rankingAtivo, setRankingAtivo] = useState(false);
 
   const carregarTurmas = useCallback(async () => {
     setCarregando(true);
@@ -88,6 +91,9 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
       setPainel(data);
       if (data.liberacoes) {
         setLiberacoes((prev) => ({ ...prev, ...data.liberacoes }));
+      }
+      if (typeof data.rankingAtivo === 'boolean') {
+        setRankingAtivo(data.rankingAtivo);
       }
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : 'Erro ao atualizar o painel da turma.');
@@ -509,6 +515,44 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
                   </button>
                 );
               })}
+
+              <button
+                type="button"
+                disabled={!turmaAtivaId}
+                aria-pressed={rankingAtivo}
+                onClick={async () => {
+                  if (!turmaAtivaId) {
+                    return;
+                  }
+                  const proximo = !rankingAtivo;
+                  setErro(null);
+                  setMensagemSucesso(null);
+                  try {
+                    await atualizarRankingTurma(turmaAtivaId, proximo);
+                    setRankingAtivo(proximo);
+                    setMensagemSucesso(
+                      `Ranking opcional da turma ${proximo ? 'ativado' : 'desativado'} (sem expor erros individuais).`,
+                    );
+                  } catch (err) {
+                    setErro(
+                      err instanceof ApiError
+                        ? err.message
+                        : 'Falha ao atualizar o ranking opcional da turma.',
+                    );
+                  }
+                }}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors ${
+                  rankingAtivo
+                    ? 'border-amber-600 bg-amber-950/60 text-amber-100 hover:bg-amber-900/70'
+                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <Trophy
+                  className={`h-4 w-4 ${rankingAtivo ? 'text-amber-400' : 'text-slate-500'}`}
+                  aria-hidden="true"
+                />
+                <span>Ranking: {rankingAtivo ? 'Ativo' : 'Desativado'}</span>
+              </button>
             </div>
           </div>
 

@@ -1,4 +1,7 @@
-export type AudioCueType = 'post_ok' | 'erro' | 'encaixe';
+import type { EstadoBancada, PecaCatalogo, ResultadoRegra } from '@virtuhar3d/rules';
+
+export type AudioCueType =
+  'post_ok' | 'erro' | 'encaixe' | 'bipe_sem_ram' | 'bipe_sem_video' | 'bipe_energia';
 
 let sharedAudioContext: AudioContext | null = null;
 
@@ -52,7 +55,50 @@ const CAPTIONS: Record<AudioCueType, string> = {
   post_ok: 'Legenda de áudio: 1 bipe curto (1000 Hz) — POST concluído sem erros.',
   erro: 'Legenda de áudio: 2 bipes graves (440 Hz) — Ação recusada pela verificação.',
   encaixe: 'Legenda de áudio: clique de confirmação — Componente posicionado.',
+  bipe_sem_ram:
+    'Legenda de áudio: 3 bipes curtos (900 Hz) — Falha de memória RAM (módulo ausente ou mal encaixado).',
+  bipe_sem_video:
+    'Legenda de áudio: 1 bipe longo + 2 curtos (880 Hz) — Falha de vídeo/GPU (cabo de vídeo ou energia PCIe ausente).',
+  bipe_energia:
+    'Legenda de áudio: 3 bipes graves contínuos (520 Hz) — Falha de alimentação elétrica (cabos ATX/EPS/AC ou potência).',
 };
+
+/**
+ * Mapeia falhas de energização/POST para o código sonoro de diagnóstico da BIOS (US-18 / RF-26).
+ */
+export function classificarBipeDiagnostico(
+  resultado: ResultadoRegra,
+  estado?: Pick<EstadoBancada, 'instaladas'>,
+  catalogo?: Record<string, PecaCatalogo>,
+): AudioCueType {
+  if (resultado.postExibido) {
+    return 'post_ok';
+  }
+  if (resultado.permitido) {
+    return 'encaixe';
+  }
+
+  if (resultado.subcodigo === 'sem_video' || resultado.subcodigo === 'energia_pcie_ausente') {
+    return 'bipe_sem_video';
+  }
+
+  if (
+    resultado.subcodigo === 'cabos_obrigatorios_ausentes' ||
+    resultado.subcodigo === 'potencia_insuficiente' ||
+    resultado.subcodigo === 'fonte_ausente'
+  ) {
+    return 'bipe_energia';
+  }
+
+  if (resultado.subcodigo === 'conjunto_minimo' && estado && catalogo) {
+    const temRam = Object.values(estado.instaladas).some((id) => catalogo[id]?.tipo === 'ram');
+    if (!temRam) {
+      return 'bipe_sem_ram';
+    }
+  }
+
+  return 'erro';
+}
 
 export function emitAudioCue(cue: AudioCueType, muted: boolean): string {
   const caption = CAPTIONS[cue];
@@ -68,6 +114,18 @@ export function emitAudioCue(cue: AudioCueType, muted: boolean): string {
   try {
     if (cue === 'post_ok') {
       playTone(ctx, 1000, 0, 0.14, 'square', 0.06);
+    } else if (cue === 'bipe_sem_ram') {
+      playTone(ctx, 900, 0, 0.12, 'square', 0.055);
+      playTone(ctx, 900, 0.18, 0.12, 'square', 0.055);
+      playTone(ctx, 900, 0.36, 0.12, 'square', 0.055);
+    } else if (cue === 'bipe_sem_video') {
+      playTone(ctx, 880, 0, 0.32, 'square', 0.055);
+      playTone(ctx, 880, 0.4, 0.11, 'square', 0.055);
+      playTone(ctx, 880, 0.56, 0.11, 'square', 0.055);
+    } else if (cue === 'bipe_energia') {
+      playTone(ctx, 520, 0, 0.22, 'sawtooth', 0.055);
+      playTone(ctx, 520, 0.28, 0.22, 'sawtooth', 0.055);
+      playTone(ctx, 520, 0.56, 0.22, 'sawtooth', 0.055);
     } else if (cue === 'erro') {
       playTone(ctx, 440, 0, 0.09, 'sawtooth', 0.05);
       playTone(ctx, 370, 0.13, 0.11, 'sawtooth', 0.05);

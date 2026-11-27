@@ -163,6 +163,39 @@ export interface TurmaItem {
   nome: string;
   anoLetivo: number;
   professorId: string;
+  rankingAtivo?: boolean;
+}
+
+export interface ProgressoInsigniaCatalogo {
+  id: string;
+  nome: string;
+  descricao: string;
+  textoAlternativo: string;
+}
+
+export interface ProgressoAlunoData {
+  pontosTotal: number;
+  nivel: string;
+  proximoNivel: string | null;
+  pontosProximoNivel: number | null;
+  sessoesConcluidas: number;
+  missoesConcluidasIds: string[];
+  totalMissoesCatalogo: number;
+  insigniasConquistadas: Array<{ id: string; conquistadaEm: string }>;
+  catalogoInsignias: ProgressoInsigniaCatalogo[];
+  niveis: Array<{ nome: string; pontosMinimos: number }>;
+  turmaRanking: {
+    turmaId: string;
+    turmaNome: string;
+    ativo: boolean;
+    posicoes: Array<{
+      posicao: number;
+      nome: string;
+      pontosTotal: number;
+      nivel: string;
+      ehUsuarioAtual: boolean;
+    }>;
+  } | null;
 }
 
 export interface SinaisPedagogicosTurma {
@@ -191,6 +224,7 @@ export interface SinaisPedagogicosTurma {
 
 export interface PainelTurmaData {
   turmaId: string;
+  rankingAtivo?: boolean;
   liberacoes?: Record<string, boolean>;
   alunos: Array<{
     id: string;
@@ -437,4 +471,16 @@ export async function atualizarLiberacaoMissao(
 
 export async function fetchPainelTurma(turmaId: string): Promise<PainelTurmaData> {
   return apiFetch<PainelTurmaData>(`/professor/turmas/${encodeURIComponent(turmaId)}/painel`);
+}
+
+export async function atualizarRankingTurma(turmaId: string, ativo: boolean): Promise<void> {
+  await apiFetch(`/professor/turmas/${encodeURIComponent(turmaId)}/ranking`, {
+    method: 'PATCH',
+    body: JSON.stringify({ ativo }),
+  });
+}
+
+export async function fetchProgressoAluno(): Promise<ProgressoAlunoData> {
+  const data = await apiFetch<{ progresso: ProgressoAlunoData }>('/progresso');
+  return data.progresso;
 }

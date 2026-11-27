@@ -266,9 +266,19 @@ export function RelatorioScreen({
           <h1 className="mt-2 text-2xl font-bold text-slate-50 sm:text-3xl">
             Relatório da Sessão — {dadosExibidos?.missaoId ?? ''}
           </h1>
-          {dadosExibidos?.alunoNome && (
-            <p className="mt-1 text-sm text-slate-300">Estudante: {dadosExibidos.alunoNome}</p>
-          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+            {dadosExibidos?.alunoNome && <span>Estudante: {dadosExibidos.alunoNome}</span>}
+            {dadosExibidos && (
+              <span className="inline-flex items-center rounded-md border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                Modo:{' '}
+                {dadosExibidos.modo === 'avaliacao'
+                  ? 'Avaliação (Nota Oficial)'
+                  : dadosExibidos.modo === 'livre'
+                    ? 'Prática Livre'
+                    : 'Guiado'}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

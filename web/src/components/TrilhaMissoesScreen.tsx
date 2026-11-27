@@ -99,6 +99,18 @@ export function TrilhaMissoesScreen({ onSelectMission }: TrilhaMissoesScreenProp
             >
               Prática Livre
             </button>
+            <button
+              type="button"
+              onClick={() => setModoSelecionado('avaliacao')}
+              title="Prova prática sem dicas, com tempo contado e nota oficial (US-14)"
+              className={`min-h-[40px] whitespace-nowrap rounded-md px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                modoSelecionado === 'avaliacao'
+                  ? 'bg-amber-700 text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Avaliação
+            </button>
           </div>
         </div>
       </div>
@@ -196,7 +208,13 @@ export function TrilhaMissoesScreen({ onSelectMission }: TrilhaMissoesScreenProp
                 <div className="mt-6 flex items-center justify-between border-t border-slate-800 pt-5">
                   <span className="inline-flex items-center gap-2 text-sm text-slate-400">
                     <Award className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    <span>{modoSelecionado === 'guiado' ? 'Com dicas (-2 pts)' : 'Sem dicas'}</span>
+                    <span>
+                      {modoSelecionado === 'guiado'
+                        ? 'Com dicas (-2 pts)'
+                        : modoSelecionado === 'avaliacao'
+                          ? 'Avaliação · Sem dicas · Tempo pontuado'
+                          : 'Prática Livre · Sem dicas'}
+                    </span>
                   </span>
 
                   <button

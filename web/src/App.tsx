@@ -11,6 +11,7 @@ import {
 import { BancadaWorkspace } from './components/BancadaWorkspace.js';
 import { CreditosLicencasModal } from './components/CreditosLicencasModal.js';
 import { LoginScreen } from './components/LoginScreen.js';
+import { MeuProgressoScreen } from './components/MeuProgressoScreen.js';
 import { OrdemServicoScreen } from './components/OrdemServicoScreen.js';
 import { ProfessorPanelScreen } from './components/ProfessorPanelScreen.js';
 import { RelatorioScreen } from './components/RelatorioScreen.js';
@@ -35,6 +36,7 @@ type RotaMvp =
       relatorioRecemConcluido: RelatorioConcluido | null;
       sessaoSelecionadaId: string | null;
     }
+  | { tela: 'progresso' }
   | { tela: 'painel_professor' };
 
 export function VirtuharApp() {
@@ -90,6 +92,8 @@ export function VirtuharApp() {
   const handleNavigateTab = useCallback((tab: NavTab) => {
     if (tab === 'missoes') {
       setRota({ tela: 'trilha' });
+    } else if (tab === 'progresso') {
+      setRota({ tela: 'progresso' });
     } else if (tab === 'relatorios') {
       setRota({ tela: 'relatorio', relatorioRecemConcluido: null, sessaoSelecionadaId: null });
     } else {
@@ -150,9 +154,11 @@ export function VirtuharApp() {
   const activeTab: NavTab =
     rota.tela === 'relatorio'
       ? 'relatorios'
-      : rota.tela === 'painel_professor'
-        ? 'painel'
-        : 'missoes';
+      : rota.tela === 'progresso'
+        ? 'progresso'
+        : rota.tela === 'painel_professor'
+          ? 'painel'
+          : 'missoes';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -199,6 +205,10 @@ export function VirtuharApp() {
             setRota({ tela: 'ordem_servico', missaoId, modo: 'guiado' })
           }
         />
+      )}
+
+      {rota.tela === 'progresso' && (
+        <MeuProgressoScreen onBackToTrail={() => setRota({ tela: 'trilha' })} />
       )}
 
       {rota.tela === 'painel_professor' && (

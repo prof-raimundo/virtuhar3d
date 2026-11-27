@@ -45,6 +45,10 @@ const AtualizarLiberacaoSchema = z.object({
   liberada: z.boolean(),
 });
 
+const AtualizarRankingSchema = z.object({
+  ativo: z.boolean(),
+});
+
 function slugifyUsername(nome: string): string {
   return nome
     .normalize('NFD')
@@ -216,8 +220,9 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
               nome: string;
               ano_letivo: number;
               professor_id: string;
+              ranking_ativo: boolean;
             }>(
-              'SELECT id, nome, ano_letivo, professor_id FROM turmas ORDER BY ano_letivo DESC, nome ASC',
+              'SELECT id, nome, ano_letivo, professor_id, ranking_ativo FROM turmas ORDER BY ano_letivo DESC, nome ASC',
             )
           ).rows
         : (
@@ -226,8 +231,9 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
               nome: string;
               ano_letivo: number;
               professor_id: string;
+              ranking_ativo: boolean;
             }>(
-              'SELECT id, nome, ano_letivo, professor_id FROM turmas WHERE professor_id = $1 ORDER BY ano_letivo DESC, nome ASC',
+              'SELECT id, nome, ano_letivo, professor_id, ranking_ativo FROM turmas WHERE professor_id = $1 ORDER BY ano_letivo DESC, nome ASC',
               [user.id],
             )
           ).rows;
@@ -238,6 +244,7 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
         nome: t.nome,
         anoLetivo: t.ano_letivo,
         professorId: t.professor_id,
+        rankingAtivo: Boolean(t.ranking_ativo),
       })),
     });
   });
@@ -366,6 +373,39 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       turmaId: params.turmaId,
       missaoId: params.missaoId,
       liberada: parsed.data.liberada,
+    });
+  });
+
+  app.patch('/api/professor/turmas/:turmaId/ranking', async (request, reply) => {
+    const user = await requireProfessorOrAdmin(request, reply, authCtx, ['professor', 'admin']);
+    if (!user) {
+      return;
+    }
+
+    const params = request.params as { turmaId: string };
+    const temAcesso = await verifyTurmaOwnership(authCtx, params.turmaId, user);
+    if (!temAcesso) {
+      return reply.status(403).send({ erro: 'Turma não encontrada ou sem permissão.' });
+    }
+
+    const parsed = AtualizarRankingSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ erro: 'Informe ativo: true ou false.' });
+    }
+
+    await authCtx.db.query('UPDATE turmas SET ranking_ativo = $1 WHERE id = $2', [
+      parsed.data.ativo,
+      params.turmaId,
+    ]);
+
+    await recordAuditLog(authCtx.db, user.id, 'atualizar_ranking_turma', {
+      turmaId: params.turmaId,
+      ativo: parsed.data.ativo,
+    });
+
+    return reply.send({
+      turmaId: params.turmaId,
+      rankingAtivo: parsed.data.ativo,
     });
   });
 
@@ -565,6 +605,12 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
       .map(([passoId, quantidade]) => ({ passoId, quantidade }))
       .sort((a, b) => b.quantidade - a.quantidade);
 
+    const turmaRes = await authCtx.db.query<{ ranking_ativo: boolean }>(
+      'SELECT ranking_ativo FROM turmas WHERE id = $1',
+      [params.turmaId],
+    );
+    const rankingAtivo = Boolean(turmaRes.rows[0]?.ranking_ativo);
+
     const liberacoesRes = await authCtx.db.query<{ missao_id: string; liberada: boolean }>(
       'SELECT missao_id, liberada FROM liberacoes WHERE turma_id = $1',
       [params.turmaId],
@@ -576,6 +622,7 @@ export function registerAdminProfessorRoutes(app: FastifyInstance, authCtx: Auth
 
     return reply.send({
       turmaId: params.turmaId,
+      rankingAtivo,
       liberacoes,
       alunos: alunosRes.rows.map((a) => ({
         id: a.id,

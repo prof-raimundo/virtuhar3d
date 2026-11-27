@@ -393,12 +393,65 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
     await expect(page.getByText(/Legenda de áudio: 1 bipe curto/i)).toBeVisible();
 
+    // 4. US-18: Abrir Setup da BIOS após o POST, verificar hardware, reordenar boot e testar guia de bipes
+    await page.getByRole('button', { name: /Setup BIOS/i }).click();
+    await expect(
+      page.getByRole('heading', { name: /Diagnóstico de Hardware, Bipes POST e Ordem de Boot/i }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: /Resumo do hardware detectado/i })
+        .getByText(/SSD 2,5" SATA III 480 GB/i),
+    ).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Modal Setup BIOS M02');
+
+    await page.getByRole('tab', { name: /2\. Ordem de Boot/i }).click();
+    await page.getByRole('button', { name: /Subir USB Flash Drive/i }).click();
+    await page.getByRole('tab', { name: /3\. Guia de Bipes POST/i }).click();
+    await page
+      .getByRole('button', { name: /Ouvir bipe/i })
+      .nth(1)
+      .click();
+    await expect(page.getByText(/3 bipes curtos/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();
+
     await page.getByRole('button', { name: 'Concluir Missão' }).click();
     await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
 
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M02/ })).toBeVisible();
+    await expect(page.getByText(/Modo: Guiado/i)).toBeVisible();
     await expect(page.getByText(/Regra RN-04:altura_excedida/)).toBeVisible();
     await expect(page.getByText(/Regra ORDEM:espacadores_ausentes/)).toBeVisible();
     await assertNoSeriousA11yViolations(page, 'Relatório Final M02');
+  });
+
+  test('US-14 e US-17 (V1): Modo Avaliação sem dicas, ativação do Ranking da Turma e Tela Meu Progresso', async ({
+    page,
+  }) => {
+    // 1. Professor ativa o ranking opcional da turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    const rankingToggle = page.getByRole('button', { name: /Ranking:/i });
+    await expect(rankingToggle).toBeVisible();
+    await rankingToggle.click();
+    await expect(page.getByRole('button', { name: /Ranking: Ativo/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre "Meu Progresso" e confirma nível, insígnias e ranking sem exposição de erros (RN-16)
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.getByRole('button', { name: 'Meu Progresso' }).click();
+    await expect(page.getByRole('heading', { name: 'Meu Progresso e Insígnias' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Ranking da Turma/i })).toBeVisible();
+    await expect(page.getByText(/\(Você\)/)).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Meu Progresso e Ranking');
+
+    // 3. Aluno volta para Missões, seleciona Modo Avaliação (US-14) e abre M00 sem botão de Dica
+    await page.getByRole('button', { name: 'Missões', exact: true }).click();
+    await page.getByRole('button', { name: 'Avaliação', exact: true }).click();
+    await page.locator('article', { hasText: 'M00' }).getByRole('button').click();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+
+    await expect(page.getByLabel('Cronômetro do Modo Avaliação')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Dica/i })).toHaveCount(0);
+    await assertNoSeriousA11yViolations(page, 'Bancada 3D Modo Avaliação');
   });
 });

@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.6.0-alpha] - V1 (US-14 Modo Avaliação, US-17 Meu Progresso & Ranking Opcional, US-18 Bipes & Setup BIOS, 26 GLBs 1:1 `mak3d`)
+
+### Adicionado
+
+- **US-14 / RF-22 (Modo Avaliação)**: seletor de 3 modos (`Modo Guiado`, `Prática Livre` e `Avaliação`) na trilha de missões, cronômetro explícito sem dicas na bancada 3D e exibição clara do modo utilizado no relatório da sessão.
+- **US-17 / RF-25 (Meu Progresso e Ranking Opcional da Turma)**: migração `003_ranking_turma.sql`, endpoints `GET /api/progresso` e `PATCH /api/professor/turmas/:turmaId/ranking`, nova tela acessível `MeuProgressoScreen.tsx` (nível técnico, barra de evolução, galeria completa de insígnias e ranking opcional da turma sem exposição de erros individuais conforme `RN-16`) e controle de ativação no painel do professor.
+- **US-18 / RF-26 (Diagnóstico por Bipes POST e Setup da BIOS)**: códigos sonoros autênticos em `biosAudio.ts` (`post_ok`, `bipe_sem_ram`, `bipe_sem_video`, `bipe_energia`) com legendas visuais acessíveis obrigatórias e modal interativo `BiosSetupModal.tsx` (hardware detectado em tempo real, reordenação de prioridade de boot salva em telemetria `bios_configurada` e guia interativo de bipes POST).
+- **Fábrica 3D 100% `mak3d` (26 GLBs 1:1 Meshopt + WebP)**: migração completa de `BancadaScene.tsx` para consumir diretamente os 26 modelos `.glb` em escala real 1:1 (incluindo régua de tomadas NBR 14136 na bancada, cabo de força AC `cabo-forca-ac.glb` no inventário e regras de M01/M02, e roteamento traseiro do cabo HDMI por trás do monitor).
+
 ## [0.5.0-alpha] - Início da V1 (US-13 / M02 — Montagem Completa no Gabinete)
 
 ### Adicionado
