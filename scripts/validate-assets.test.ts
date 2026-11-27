@@ -106,7 +106,9 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     expect(fonte.nodes).toContain('interruptor');
 
     const monitor = parseGlbBuffer(
-      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/perifericos/monitor-virtual.glb')),
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'public/modelos/perifericos/monitor-virtual.glb'),
+      ),
     );
     expect(monitor.nodes).toContain('tela');
     expect(monitor.snapPoints).toContain('ponto_hdmi_monitor');

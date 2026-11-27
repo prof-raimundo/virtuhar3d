@@ -585,7 +585,9 @@ describe('API VIRTUHAR3D — Integração, Autenticação, Persistência e RBAC'
       cookies: { vh3d_sessao: alunoCookie },
     });
     expect(m01Detalhe.statusCode).toBe(200);
-    expect(m01Detalhe.json<{ questoes: Array<{ id: string }> }>().questoes.length).toBeGreaterThanOrEqual(5);
+    expect(
+      m01Detalhe.json<{ questoes: Array<{ id: string }> }>().questoes.length,
+    ).toBeGreaterThanOrEqual(5);
 
     // Sessão 1: eventos estruturados com seq (reenvio idempotente) + respostas + conclusão
     const s1Res = await app.inject({

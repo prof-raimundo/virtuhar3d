@@ -441,7 +441,12 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
                     </button>
                   </div>
                 </div>
-                <div className="mt-3 max-h-56 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Lista de credenciais geradas"
+                  className="mt-3 max-h-56 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
+                >
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-800 text-slate-400">
@@ -561,10 +566,14 @@ export function ProfessorPanelScreen({ usuario, onOpenRelatorio }: ProfessorPane
 
                   {painel.sinaisPedagogicos.errosRepetidos.length > 0 && (
                     <div className="rounded-lg border border-red-800 bg-red-950/40 p-3 text-red-100">
-                      <p className="font-semibold">Mesmo erro repetido 3+ vezes (reforço individual):</p>
+                      <p className="font-semibold">
+                        Mesmo erro repetido 3+ vezes (reforço individual):
+                      </p>
                       <ul className="mt-1 space-y-1">
                         {painel.sinaisPedagogicos.errosRepetidos.map((r) => (
-                          <li key={`${r.alunoId}-${r.regra}-${r.subcodigo ?? ''}-${r.pecaId ?? ''}`}>
+                          <li
+                            key={`${r.alunoId}-${r.regra}-${r.subcodigo ?? ''}-${r.pecaId ?? ''}`}
+                          >
                             {r.alunoNome}: {r.regra}
                             {r.subcodigo ? `:${r.subcodigo}` : ''}
                             {r.pecaId ? ` (${r.pecaId})` : ''} — {r.quantidade}x

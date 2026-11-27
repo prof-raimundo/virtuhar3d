@@ -17,22 +17,102 @@ interface AssetOption {
 }
 
 const MVP_ASSETS: AssetOption[] = [
-  { id: 'placa-mae-lga1151', lote: 'A', label: '[Lote A] Placa-Mãe ATX LGA1151 Completa', url: '/modelos/placa_mae/placa-mae-lga1151.glb' },
-  { id: 'ram-ddr4-8gb', lote: 'Fatia', label: '[Fatia] RAM DDR4 8 GB (MO-309)', url: '/modelos/ram/ram-ddr4-8gb.glb' },
-  { id: 'ram-ddr3-4gb', lote: 'Fatia', label: '[Fatia] RAM DDR3 4 GB (MO-269 — incompat.)', url: '/modelos/ram/ram-ddr3-4gb.glb' },
-  { id: 'cpu-lga1151-i3', lote: 'B', label: '[Lote B] CPU LGA1151 (37,5 mm)', url: '/modelos/cpu/cpu-lga1151-i3.glb' },
-  { id: 'cpu-am4-ryzen', lote: 'B', label: '[Lote B] CPU AM4 PGA (40 mm — incompat.)', url: '/modelos/cpu/cpu-am4-ryzen.glb' },
-  { id: 'cooler-lga1151', lote: 'B', label: '[Lote B] Cooler Box PWM (ventoinha)', url: '/modelos/cooler/cooler-lga1151.glb' },
-  { id: 'pasta-termica', lote: 'B', label: '[Lote B] Seringa de Pasta Térmica', url: '/modelos/ferramentas/pasta-termica.glb' },
-  { id: 'pasta-gota', lote: 'B', label: '[Lote B] Gota de Pasta Térmica (D-09)', url: '/modelos/ferramentas/pasta-gota.glb' },
-  { id: 'fonte-500w', lote: 'C', label: '[Lote C] Fonte ATX 500W (ventoinha/interruptor)', url: '/modelos/fonte/fonte-500w.glb' },
-  { id: 'cabo-atx-24p', lote: 'C', label: '[Lote C] Cabo ATX 24 Pinos', url: '/modelos/cabos/cabo-atx-24p.glb' },
-  { id: 'cabo-eps-8p', lote: 'C', label: '[Lote C] Cabo EPS 8 Pinos', url: '/modelos/cabos/cabo-eps-8p.glb' },
-  { id: 'cabo-video-hdmi', lote: 'C', label: '[Lote C] Cabo de Vídeo HDMI', url: '/modelos/cabos/cabo-video-hdmi.glb' },
-  { id: 'bancada-esd', lote: 'D', label: '[Lote D] Bancada com Tapete ESD', url: '/modelos/bancada/bancada-esd.glb' },
-  { id: 'monitor-virtual', lote: 'D', label: '[Lote D] Monitor Virtual (tela POST D-07)', url: '/modelos/perifericos/monitor-virtual.glb' },
-  { id: 'pulseira-esd', lote: 'D', label: '[Lote D] Pulseira Antiestática ESD', url: '/modelos/ferramentas/pulseira-esd.glb' },
-  { id: 'chave-fenda', lote: 'D', label: '[Lote D] Chave de Fenda Isolada (6 mm)', url: '/modelos/ferramentas/chave-fenda.glb' },
+  {
+    id: 'placa-mae-lga1151',
+    lote: 'A',
+    label: '[Lote A] Placa-Mãe ATX LGA1151 Completa',
+    url: '/modelos/placa_mae/placa-mae-lga1151.glb',
+  },
+  {
+    id: 'ram-ddr4-8gb',
+    lote: 'Fatia',
+    label: '[Fatia] RAM DDR4 8 GB (MO-309)',
+    url: '/modelos/ram/ram-ddr4-8gb.glb',
+  },
+  {
+    id: 'ram-ddr3-4gb',
+    lote: 'Fatia',
+    label: '[Fatia] RAM DDR3 4 GB (MO-269 — incompat.)',
+    url: '/modelos/ram/ram-ddr3-4gb.glb',
+  },
+  {
+    id: 'cpu-lga1151-i3',
+    lote: 'B',
+    label: '[Lote B] CPU LGA1151 (37,5 mm)',
+    url: '/modelos/cpu/cpu-lga1151-i3.glb',
+  },
+  {
+    id: 'cpu-am4-ryzen',
+    lote: 'B',
+    label: '[Lote B] CPU AM4 PGA (40 mm — incompat.)',
+    url: '/modelos/cpu/cpu-am4-ryzen.glb',
+  },
+  {
+    id: 'cooler-lga1151',
+    lote: 'B',
+    label: '[Lote B] Cooler Box PWM (ventoinha)',
+    url: '/modelos/cooler/cooler-lga1151.glb',
+  },
+  {
+    id: 'pasta-termica',
+    lote: 'B',
+    label: '[Lote B] Seringa de Pasta Térmica',
+    url: '/modelos/ferramentas/pasta-termica.glb',
+  },
+  {
+    id: 'pasta-gota',
+    lote: 'B',
+    label: '[Lote B] Gota de Pasta Térmica (D-09)',
+    url: '/modelos/ferramentas/pasta-gota.glb',
+  },
+  {
+    id: 'fonte-500w',
+    lote: 'C',
+    label: '[Lote C] Fonte ATX 500W (ventoinha/interruptor)',
+    url: '/modelos/fonte/fonte-500w.glb',
+  },
+  {
+    id: 'cabo-atx-24p',
+    lote: 'C',
+    label: '[Lote C] Cabo ATX 24 Pinos',
+    url: '/modelos/cabos/cabo-atx-24p.glb',
+  },
+  {
+    id: 'cabo-eps-8p',
+    lote: 'C',
+    label: '[Lote C] Cabo EPS 8 Pinos',
+    url: '/modelos/cabos/cabo-eps-8p.glb',
+  },
+  {
+    id: 'cabo-video-hdmi',
+    lote: 'C',
+    label: '[Lote C] Cabo de Vídeo HDMI',
+    url: '/modelos/cabos/cabo-video-hdmi.glb',
+  },
+  {
+    id: 'bancada-esd',
+    lote: 'D',
+    label: '[Lote D] Bancada com Tapete ESD',
+    url: '/modelos/bancada/bancada-esd.glb',
+  },
+  {
+    id: 'monitor-virtual',
+    lote: 'D',
+    label: '[Lote D] Monitor Virtual (tela POST D-07)',
+    url: '/modelos/perifericos/monitor-virtual.glb',
+  },
+  {
+    id: 'pulseira-esd',
+    lote: 'D',
+    label: '[Lote D] Pulseira Antiestática ESD',
+    url: '/modelos/ferramentas/pulseira-esd.glb',
+  },
+  {
+    id: 'chave-fenda',
+    lote: 'D',
+    label: '[Lote D] Chave de Fenda Isolada (6 mm)',
+    url: '/modelos/ferramentas/chave-fenda.glb',
+  },
 ];
 
 const CATALOGO_INSPECTOR: Record<string, PecaCatalogo> = {
@@ -258,7 +338,11 @@ export function AssetInspector() {
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z, 0.05);
     controls.target.copy(center);
-    camera.position.set(center.x + maxDim * 1.15, center.y + maxDim * 0.9, center.z + maxDim * 1.15);
+    camera.position.set(
+      center.x + maxDim * 1.15,
+      center.y + maxDim * 0.9,
+      center.z + maxDim * 1.15,
+    );
     camera.lookAt(center);
     controls.update();
   }, []);
@@ -372,7 +456,12 @@ export function AssetInspector() {
 
         const container = new THREE.Group();
         container.add(moboLoaded.scene);
-        const residualMm = alignChildByPoints(moboLoaded.scene, 'ponto_ram1', ramLoaded.scene, 'ponto_ram');
+        const residualMm = alignChildByPoints(
+          moboLoaded.scene,
+          'ponto_ram1',
+          ramLoaded.scene,
+          'ponto_ram',
+        );
         if (!regra.permitido) {
           ramLoaded.scene.position.y += 0.012;
         }
@@ -432,7 +521,12 @@ export function AssetInspector() {
 
       const container = new THREE.Group();
       container.add(moboLoaded.scene);
-      const resCpu = alignChildByPoints(moboLoaded.scene, 'ponto_soquete', cpuLoaded.scene, 'ponto_soquete');
+      const resCpu = alignChildByPoints(
+        moboLoaded.scene,
+        'ponto_soquete',
+        cpuLoaded.scene,
+        'ponto_soquete',
+      );
       const resCooler = alignChildByPoints(
         moboLoaded.scene,
         'ponto_soquete',
@@ -468,7 +562,11 @@ export function AssetInspector() {
           Number((size.z * 1000).toFixed(2)),
         ],
         minYMm: Number((box.min.y * 1000).toFixed(3)),
-        snapPoints: [...moboLoaded.snapPoints, ...cpuLoaded.snapPoints, ...coolerLoaded.snapPoints].sort(),
+        snapPoints: [
+          ...moboLoaded.snapPoints,
+          ...cpuLoaded.snapPoints,
+          ...coolerLoaded.snapPoints,
+        ].sort(),
         specialNodes: collectSpecialNodes(container),
         snapTestResult: {
           pecaId: 'cpu-lga1151-i3 + cooler-lga1151',

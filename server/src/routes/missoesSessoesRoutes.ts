@@ -265,9 +265,7 @@ export function registerMissoesSessoesRoutes(
       [params.id],
     );
     const seqsVistos = new Set<number>(
-      seqsExistentesRes.rows
-        .map((r) => r.seq)
-        .filter((s): s is number => typeof s === 'number'),
+      seqsExistentesRes.rows.map((r) => r.seq).filter((s): s is number => typeof s === 'number'),
     );
 
     let inseridos = 0;

@@ -722,7 +722,9 @@ export function executarAcaoBancada(
 
       const passosLigacao = missao
         ? missao.passos
-            .filter((p) => p.acaoEsperada.tipo === 'ligar_fonte' || p.acaoEsperada.tipo === 'jump_power')
+            .filter(
+              (p) => p.acaoEsperada.tipo === 'ligar_fonte' || p.acaoEsperada.tipo === 'jump_power',
+            )
             .map((p) => p.id)
         : [];
       const passosAtualizados = revogarPassosDependentes(
@@ -1061,7 +1063,11 @@ export function executarAcaoBancada(
     case 'jump_power': {
       if (acao.ferramentaId !== undefined) {
         const ferramenta = catalogo[acao.ferramentaId];
-        if (!ferramenta || ferramenta.tipo !== 'ferramenta' || ferramenta.atributos.funcao !== 'jump_power') {
+        if (
+          !ferramenta ||
+          ferramenta.tipo !== 'ferramenta' ||
+          ferramenta.atributos.funcao !== 'jump_power'
+        ) {
           return {
             novoEstado: registrarErroOrdem(estado),
             resultado: {

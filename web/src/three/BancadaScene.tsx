@@ -579,8 +579,8 @@ export function BancadaScene({
                 isInfra
                   ? undefined
                   : () => {
-                    onSelectInstalled(ponto, pecaId);
-                  }
+                      onSelectInstalled(ponto, pecaId);
+                    }
               }
               onHover={(hovered) => {
                 if (!isInfra) {
@@ -637,11 +637,7 @@ export function BancadaScene({
             <boxGeometry args={[0.06, 0.016, 0.06]} />
             <meshStandardMaterial
               color={
-                selectedOrientacao !== 0
-                  ? '#f59e0b'
-                  : nearestSnapPonto
-                    ? '#34d399'
-                    : '#38bdf8'
+                selectedOrientacao !== 0 ? '#f59e0b' : nearestSnapPonto ? '#34d399' : '#38bdf8'
               }
               transparent
               opacity={0.55}
@@ -653,7 +649,7 @@ export function BancadaScene({
       <button
         type="button"
         onClick={resetCamera}
-        aria-label="Recentralizar câmera na bancada inteira"
+        aria-label="Enquadrar bancada: recentralizar câmera na bancada inteira"
         className="absolute right-3 bottom-3 z-10 min-h-[36px] rounded-lg border border-slate-700 bg-slate-900/90 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
       >
         Enquadrar bancada

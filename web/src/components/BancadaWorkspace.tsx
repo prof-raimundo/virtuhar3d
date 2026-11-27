@@ -371,7 +371,13 @@ export function BancadaWorkspace({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedInstalledPonto, handleDeleteSelectedInstalled, selectedPecaId, catalogo, girarOrientacao]);
+  }, [
+    selectedInstalledPonto,
+    handleDeleteSelectedInstalled,
+    selectedPecaId,
+    catalogo,
+    girarOrientacao,
+  ]);
 
   const pontuacao = useMemo(
     () => calcularPontuacao(estado, elapsedSeg, missao.tempoReferenciaSeg, regras),
@@ -578,9 +584,7 @@ export function BancadaWorkspace({
             <span aria-hidden="true">·</span>
             <span className="max-w-[200px] truncate text-slate-200">{missao.titulo}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-slate-400">
-              {modo === 'guiado' ? 'Guiado' : 'Livre'}
-            </span>
+            <span className="text-slate-400">{modo === 'guiado' ? 'Guiado' : 'Livre'}</span>
           </div>
         </div>
 
@@ -978,7 +982,11 @@ export function BancadaWorkspace({
               </div>
             )}
 
-            <ol className="flex-1 space-y-1.5 overflow-y-auto p-2">
+            <ol
+              tabIndex={0}
+              aria-label="Passos da ordem de serviço"
+              className="flex-1 space-y-1.5 overflow-y-auto p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
+            >
               {missao.passos.map((passo, idx) => {
                 const concluido = estado.passosConcluidos.includes(passo.id);
                 const ehAtual = proximoPasso?.id === passo.id;
@@ -1093,7 +1101,10 @@ export function BancadaWorkspace({
                     const escolhida = respostasQuiz[q.id];
                     const acertou = escolhida === q.correta;
                     return (
-                      <fieldset key={q.id} className="space-y-2 border-t border-slate-800 pt-3 first:border-t-0 first:pt-0">
+                      <fieldset
+                        key={q.id}
+                        className="space-y-2 border-t border-slate-800 pt-3 first:border-t-0 first:pt-0"
+                      >
                         <legend className="text-sm font-medium text-slate-100">
                           {qIdx + 1}. {q.enunciado}{' '}
                           <span className="ml-1 font-mono text-xs text-slate-400">
