@@ -57,6 +57,7 @@
     "fonte-500w",
     "cabo-atx-24p",
     "cabo-eps-8p",
+    "cabo-forca-ac",
     "cabo-video-hdmi",
     "chave-fenda"
   ],
@@ -142,9 +143,16 @@
       "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-eps-8p", "em": "ponto_eps" }
     },
     {
+      "id": "conectar-forca-ac",
+      "descricao": "Conectar o cabo de força AC da fonte de alimentação à tomada da bancada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
+      "dica": "Com a fonte desligada (0), ligue o cabo de força AC entre a entrada traseira da fonte e a tomada elétrica da bancada."
+    },
+    {
       "id": "ligar-fonte",
       "descricao": "Acionar a chave traseira da fonte para a posição ligada (I)",
-      "preRequisitos": ["conectar-24p", "conectar-eps"],
+      "preRequisitos": ["conectar-24p", "conectar-eps", "conectar-forca-ac"],
       "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
     },
     {

@@ -123,6 +123,7 @@ export const PecaCaboSchema = PecaBaseSchema.extend({
       'energia_atx24',
       'energia_eps',
       'energia_pcie',
+      'energia_ac',
       'video',
       'sata',
       'esd',

@@ -24,6 +24,15 @@ export const DEFAULT_LOCAL_ANCHORS: AnchorOffsetsMap = {
     ponto_fonte: [0.28, 0.8, 0.04],
     ponto_monitor: [-0.08, 0.8, -0.22],
     ponto_aterramento: [0.42, 0.801, 0.2],
+    ponto_tomada: [0.52, 0.821, -0.032],
+  },
+  'fonte-500w': {
+    ponto_fonte: [0, 0, 0],
+    ponto_energia_ac: [0.032, 0.044, -0.072],
+  },
+  'cabo-forca-ac': {
+    ponto_tomada: [0, 0, 0],
+    ponto_energia_ac: [-0.208, 0.023, 0],
   },
   'gabinete-atx': {
     ponto_gabinete: [0, 0, 0],
@@ -88,6 +97,8 @@ export const SNAP_POINTS_WORLD: Record<string, Vec3Tuple> = {
   ponto_espacadores: [-0.18, 0.806, 0.04],
   ponto_placa_mae: [-0.12, 0.8, 0.06],
   ponto_fonte: [0.28, 0.8, 0.04],
+  ponto_energia_ac: [0.312, 0.844, -0.032],
+  ponto_tomada: [0.52, 0.821, -0.032],
   ponto_monitor: [-0.08, 0.8, -0.22],
   ponto_aterramento: [0.42, 0.801, 0.2],
   ponto_soquete: [-0.152, 0.8056, 0.035],
@@ -126,6 +137,7 @@ export function computeWorldSnapPoints(
     ponto_fonte: bancadaAnchors['ponto_fonte'] ?? [0.28, 0.8, 0.04],
     ponto_monitor: bancadaAnchors['ponto_monitor'] ?? [-0.08, 0.8, -0.22],
     ponto_aterramento: bancadaAnchors['ponto_aterramento'] ?? [0.42, 0.801, 0.2],
+    ponto_tomada: bancadaAnchors['ponto_tomada'] ?? [0.52, 0.821, -0.032],
   };
 
   if (temGabinete) {
@@ -161,6 +173,12 @@ export function computeWorldSnapPoints(
 
   for (const [ponto, local] of Object.entries(moboAnchors)) {
     world[ponto] = addVec3(moboPos, local);
+  }
+
+  const fontePos = world['ponto_fonte'] ?? [0.28, 0.8, 0.04];
+  const fonteAcLocal = getLocalAnchor('fonte-500w', 'ponto_energia_ac', dynamicAnchors);
+  if (fonteAcLocal) {
+    world['ponto_energia_ac'] = addVec3(fontePos, fonteAcLocal);
   }
 
   const pciePos = world['ponto_pcie1'] ?? [-0.155, 0.8056, 0.122];

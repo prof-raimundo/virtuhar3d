@@ -111,6 +111,7 @@ export interface PecaCabo extends PecaBase {
       | 'energia_atx24'
       | 'energia_eps'
       | 'energia_pcie'
+      | 'energia_ac'
       | 'video'
       | 'sata'
       | 'esd'

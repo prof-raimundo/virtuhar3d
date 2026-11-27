@@ -86,6 +86,7 @@
     "cabo-pcie-6p",
     "cabo-sata-dados",
     "cabo-painel-frontal",
+    "cabo-forca-ac",
     "cabo-video-hdmi"
   ],
   "estadoInicial": {
@@ -244,6 +245,13 @@
       }
     },
     {
+      "id": "conectar-forca-ac",
+      "descricao": "Conectar o cabo de força AC da fonte de alimentação à tomada da bancada",
+      "preRequisitos": ["posicionar-fonte"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-forca-ac", "em": "ponto_tomada" },
+      "dica": "Com a fonte desligada (0), conecte o cabo de força AC entre a entrada traseira IEC da fonte e a tomada elétrica da bancada."
+    },
+    {
       "id": "ligar-fonte",
       "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
       "preRequisitos": [
@@ -251,7 +259,8 @@
         "conectar-eps",
         "conectar-pcie",
         "conectar-sata",
-        "conectar-painel-frontal"
+        "conectar-painel-frontal",
+        "conectar-forca-ac"
       ],
       "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
     },

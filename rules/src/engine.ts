@@ -142,6 +142,7 @@ function validarCaboNoPonto(cabo: PecaCabo, ponto: string): ResultadoRegra {
     energia_atx24: ['ponto_24pinos'],
     energia_eps: ['ponto_eps'],
     energia_pcie: ['ponto_pcie_energia'],
+    energia_ac: ['ponto_energia_ac', 'ponto_tomada'],
     video: ['ponto_hdmi_placa', 'ponto_hdmi_monitor'],
     sata: ['ponto_sata1', 'ponto_sata2', 'ponto_sata'],
     esd: ['ponto_aterramento'],
@@ -401,6 +402,22 @@ export function validarEnergiaEPost(
   const tem24P = cabos.some((c) => c.peca.atributos.categoria === 'energia_atx24');
   const temEps = cabos.some((c) => c.peca.atributos.categoria === 'energia_eps');
   const temVideoCabo = cabos.some((c) => c.peca.atributos.categoria === 'video');
+  const catalogoTemCaboAc = Object.values(catalogo).some(
+    (p) => p.tipo === 'cabo' && p.atributos.categoria === 'energia_ac',
+  );
+  const temCaboAc = cabos.some((c) => c.peca.atributos.categoria === 'energia_ac');
+
+  if (catalogoTemCaboAc && !temCaboAc) {
+    return {
+      permitido: false,
+      regraId: 'RN-06',
+      subcodigo: 'cabos_obrigatorios_ausentes',
+      tipoErro: 'energia',
+      mensagem: 'Cabo de força AC desconectado entre a fonte de alimentação e a tomada da bancada.',
+      comoCorrigir:
+        'Desligue a chave da fonte (0) e conecte o cabo de força AC na entrada traseira da fonte e na tomada da bancada.',
+    };
+  }
 
   if (!tem24P || !temEps) {
     return {
@@ -907,7 +924,8 @@ export function executarAcaoBancada(
       const ehCaboEnergia =
         cabo.atributos.categoria === 'energia_atx24' ||
         cabo.atributos.categoria === 'energia_eps' ||
-        cabo.atributos.categoria === 'energia_pcie';
+        cabo.atributos.categoria === 'energia_pcie' ||
+        cabo.atributos.categoria === 'energia_ac';
 
       if (ehCaboEnergia && estado.fonteLigada) {
         return {
@@ -917,7 +935,7 @@ export function executarAcaoBancada(
             regraId: 'ORDEM',
             subcodigo: 'fonte_ligada_ao_cabear',
             tipoErro: 'ordem',
-            mensagem: 'Risco elétrico: não conecte cabos internos com a fonte ligada.',
+            mensagem: 'Risco elétrico: não conecte cabos de energia com a fonte ligada.',
             comoCorrigir: 'Desligue a chave traseira da fonte (0) antes de plugar o cabo.',
           },
         };
@@ -931,12 +949,14 @@ export function executarAcaoBancada(
         };
       }
 
+      const pontoCanonico = cabo.atributos.categoria === 'energia_ac' ? 'ponto_tomada' : acao.ponto;
+
       const preReq = validarPreRequisitosMissao(
         estado,
         missao,
         'conectar_cabo',
         cabo.id,
-        acao.ponto,
+        pontoCanonico,
       );
       if (preReq) {
         return {
@@ -949,7 +969,7 @@ export function executarAcaoBancada(
         ...estado,
         instaladas: {
           ...estado.instaladas,
-          [acao.ponto]: cabo.id,
+          [pontoCanonico]: cabo.id,
         },
       };
 
@@ -958,7 +978,7 @@ export function executarAcaoBancada(
         missao,
         'conectar_cabo',
         cabo.id,
-        acao.ponto,
+        pontoCanonico,
       );
       return {
         novoEstado,

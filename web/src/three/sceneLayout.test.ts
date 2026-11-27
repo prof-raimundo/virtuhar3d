@@ -25,6 +25,28 @@ describe('sceneLayout — composição 1:1 dos 25 GLBs do mak3d', () => {
     expect(world['ponto_soquete']?.[2]).toBeCloseTo(0.035, 5);
     expect(world['ponto_f_panel_reset']?.[0]).toBeCloseTo(-0.00708, 5);
     expect(world['ponto_monitor']).toEqual([-0.08, BANCADA_TOP_Y, -0.22]);
+    expect(world['ponto_tomada']).toEqual([0.52, 0.821, -0.032]);
+    expect(world['ponto_energia_ac']?.[0]).toBeCloseTo(0.312, 5);
+    expect(world['ponto_energia_ac']?.[1]).toBeCloseTo(0.844, 5);
+    expect(world['ponto_energia_ac']?.[2]).toBeCloseTo(-0.032, 5);
+
+    const caboAcTomada = resolvePartWorldTransform(
+      'ponto_tomada',
+      'cabo-forca-ac',
+      world,
+      {},
+      false,
+    );
+    const caboAcFonte = resolvePartWorldTransform(
+      'ponto_energia_ac',
+      'cabo-forca-ac',
+      world,
+      {},
+      false,
+    );
+    expect(caboAcTomada.position[0]).toBeCloseTo(caboAcFonte.position[0], 5);
+    expect(caboAcTomada.position[1]).toBeCloseTo(caboAcFonte.position[1], 5);
+    expect(caboAcTomada.position[2]).toBeCloseTo(caboAcFonte.position[2], 5);
   });
 
   it('compõe hierarquia bancada -> gabinete-atx -> placa-mae -> gpu em M02', () => {
