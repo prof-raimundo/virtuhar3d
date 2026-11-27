@@ -804,7 +804,16 @@ export function BancadaScene({
       if (INTERNAL_NON_SNAP_POINTS.has(pontoId)) {
         continue;
       }
+      if (pecaSel?.tipo === 'placa_mae' && pontoId !== 'ponto_placa_mae') {
+        continue;
+      }
       if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
+        continue;
+      }
+      if (pecaSel?.tipo === 'fonte' && pontoId !== 'ponto_fonte') {
+        continue;
+      }
+      if (pecaSel?.tipo === 'gpu' && pontoId === 'ponto_pcie_energia') {
         continue;
       }
       _dragVec.set(coords[0], dragY, coords[2]);
@@ -874,7 +883,19 @@ export function BancadaScene({
       if (INTERNAL_NON_SNAP_POINTS.has(pontoId)) {
         continue;
       }
-      if (pontoId === 'ponto_placa_mae' && pecaSel?.tipo !== 'placa_mae') {
+      if (pecaSel?.tipo === 'placa_mae') {
+        if (pontoId === 'ponto_placa_mae') {
+          lista.push({ pontoId, coords });
+        }
+        continue;
+      }
+      if (pontoId === 'ponto_placa_mae') {
+        continue;
+      }
+      if (pecaSel?.tipo === 'fonte' && pontoId === 'ponto_energia_ac') {
+        continue;
+      }
+      if (pecaSel?.tipo === 'gpu' && pontoId === 'ponto_pcie_energia') {
         continue;
       }
       if (

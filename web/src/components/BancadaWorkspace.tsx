@@ -343,7 +343,14 @@ export function BancadaWorkspace({
 
     setSelectedPecaId(pecaId);
     const peca = catalogo[pecaId];
-    const primeiroPonto = peca?.pontosDeEncaixe[0] ?? PONTOS_SELECIONAVEIS[0] ?? null;
+    const primeiroPonto =
+      peca?.tipo === 'placa_mae'
+        ? 'ponto_placa_mae'
+        : peca?.tipo === 'fonte'
+          ? 'ponto_fonte'
+          : peca?.tipo === 'gpu'
+            ? 'ponto_pcie1'
+            : (peca?.pontosDeEncaixe[0] ?? PONTOS_SELECIONAVEIS[0] ?? null);
     setActiveSnapPoint(primeiroPonto);
   };
 

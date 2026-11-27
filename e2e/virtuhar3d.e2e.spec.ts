@@ -307,19 +307,33 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
     await assertNoSeriousA11yViolations(page, 'Bancada 3D M02 Gabinete');
 
+    const resultadoM02Pre = await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) {
+        throw new Error('Test mode bridge ausente');
+      }
+      const esdOk = api.equipEsd();
+      // US-06: tentar fixar placa-mãe no gabinete sem espaçadores -> ORDEM / espacadores_ausentes
+      const moboSemEsp = api.snapPart('placa-mae-lga1151', 'ponto_placa_mae');
+      const espelhoOk = api.snapPart('espelho-traseiro', 'ponto_espelho_traseiro');
+      const espacadoresOk = api.installSpacers();
+      return { esdOk, moboSemEsp, espelhoOk, espacadoresOk };
+    });
+
+    // Regressão M02 passo 4 via UI real: selecionar placa-mãe na bandeja e clicar Encaixar (Espaço)
+    // deve instalar em ponto_placa_mae (nunca ocupar ponto_soquete antes da CPU!)
+    await page.getByRole('button', { name: /Placa-Mãe ATX LGA1151 DDR4/i }).click();
+    await page.getByRole('button', { name: /Encaixar \(Espaço\)/i }).click();
+
     const resultadoM02 = await page.evaluate(() => {
       const api = window.__VIRTUHAR3D_TEST__;
       if (!api) {
         throw new Error('Test mode bridge ausente');
       }
 
-      const esdOk = api.equipEsd();
-      // US-06: tentar fixar placa-mãe no gabinete sem espaçadores -> ORDEM / espacadores_ausentes
-      const moboSemEsp = api.snapPart('placa-mae-lga1151', 'ponto_placa_mae');
-
-      const espelhoOk = api.snapPart('espelho-traseiro', 'ponto_espelho_traseiro');
-      const espacadoresOk = api.installSpacers();
-      const moboOk = api.snapPart('placa-mae-lga1151', 'ponto_placa_mae');
+      const moboInstaladaEmPontoCerto =
+        api.getState().estado.instaladas['ponto_placa_mae'] === 'placa-mae-lga1151' &&
+        api.getState().estado.instaladas['ponto_soquete'] === undefined;
       const cpuOk = api.snapPart('cpu-lga1151-i3', 'ponto_soquete', 0);
       const pastaOk = api.applyThermalPaste();
 
@@ -345,11 +359,7 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       const fonteLigada = api.toggleFonte(true);
 
       return {
-        esdOk,
-        moboSemEsp,
-        espelhoOk,
-        espacadoresOk,
-        moboOk,
+        moboInstaladaEmPontoCerto,
         cpuOk,
         pastaOk,
         coolerAlto,
@@ -372,12 +382,12 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
       };
     });
 
-    expect(resultadoM02.esdOk.permitido).toBe(true);
-    expect(resultadoM02.moboSemEsp.permitido).toBe(false);
-    expect(resultadoM02.moboSemEsp.subcodigo).toBe('espacadores_ausentes');
-    expect(resultadoM02.espelhoOk.permitido).toBe(true);
-    expect(resultadoM02.espacadoresOk.permitido).toBe(true);
-    expect(resultadoM02.moboOk.permitido).toBe(true);
+    expect(resultadoM02Pre.esdOk.permitido).toBe(true);
+    expect(resultadoM02Pre.moboSemEsp.permitido).toBe(false);
+    expect(resultadoM02Pre.moboSemEsp.subcodigo).toBe('espacadores_ausentes');
+    expect(resultadoM02Pre.espelhoOk.permitido).toBe(true);
+    expect(resultadoM02Pre.espacadoresOk.permitido).toBe(true);
+    expect(resultadoM02.moboInstaladaEmPontoCerto).toBe(true);
     expect(resultadoM02.cpuOk.permitido).toBe(true);
     expect(resultadoM02.pastaOk.permitido).toBe(true);
     expect(resultadoM02.coolerAlto.permitido).toBe(false);

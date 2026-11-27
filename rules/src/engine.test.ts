@@ -1495,6 +1495,37 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     expect(moboOk.resultado.permitido).toBe(true);
     estado = moboOk.novoEstado;
 
+    // Regressão: placa-mãe não pode ser encaixada em ponto_soquete, nem fonte em ponto_energia_ac, nem GPU em ponto_pcie_energia
+    const moboEmSoquete = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'placa-mae-lga1151', ponto: 'ponto_soquete' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(moboEmSoquete.resultado.permitido).toBe(false);
+    expect(moboEmSoquete.resultado.subcodigo).toBe('ponto_invalido');
+
+    const fonteEmAc = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fonte-500w', ponto: 'ponto_energia_ac' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(fonteEmAc.resultado.permitido).toBe(false);
+    expect(fonteEmAc.resultado.subcodigo).toBe('ponto_invalido');
+
+    const gpuEmEnergia = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'gpu-dedicada', ponto: 'ponto_pcie_energia' },
+      estado,
+      catalogoM02,
+      regrasPadrao,
+      missaoM02Fixture,
+    );
+    expect(gpuEmEnergia.resultado.permitido).toBe(false);
+    expect(gpuEmEnergia.resultado.subcodigo).toBe('ponto_invalido');
+
     estado = executarAcaoBancada(
       { tipo: 'encaixar', pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
       estado,

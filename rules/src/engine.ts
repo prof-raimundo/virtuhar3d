@@ -346,21 +346,27 @@ export function validarCompatibilidadePeca(
     }
   }
 
-  const permitePontoPlacaMae = peca.tipo === 'placa_mae' && ponto === 'ponto_placa_mae';
-  const permitePontoPcie = peca.tipo === 'gpu' && ponto.startsWith('ponto_pcie');
-  if (
-    !permitePontoPlacaMae &&
-    !permitePontoPcie &&
-    !peca.pontosDeEncaixe.includes(ponto) &&
-    peca.tipo !== 'cooler'
-  ) {
+  const pontoValidoParaPeca =
+    peca.tipo === 'placa_mae'
+      ? ponto === 'ponto_placa_mae'
+      : peca.tipo === 'fonte'
+        ? ponto === 'ponto_fonte'
+        : peca.tipo === 'gpu'
+          ? ponto.startsWith('ponto_pcie') && ponto !== 'ponto_pcie_energia'
+          : peca.tipo === 'cooler'
+            ? true
+            : peca.pontosDeEncaixe.includes(ponto);
+  if (!pontoValidoParaPeca) {
     return {
       permitido: false,
       regraId: 'RN-09',
       subcodigo: 'ponto_invalido',
       tipoErro: 'compatibilidade',
       mensagem: `A peça "${peca.nome}" não pode ser encaixada em "${ponto}".`,
-      comoCorrigir: 'Posicione a peça no encaixe correspondente ao seu formato.',
+      comoCorrigir:
+        peca.tipo === 'placa_mae'
+          ? 'Posicione a placa-mãe no encaixe principal da bandeja (ponto_placa_mae).'
+          : 'Posicione a peça no encaixe correspondente ao seu formato.',
     };
   }
 
