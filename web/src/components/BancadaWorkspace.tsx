@@ -73,6 +73,7 @@ const PONTOS_INTERNOS_NAO_SELECIONAVEIS = new Set([
   'ponto_saida_eps',
   'ponto_saida_pcie',
   'ponto_saida_sata',
+  'ponto_sata_ssd',
   'ponto_botao_power',
 ]);
 

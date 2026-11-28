@@ -287,37 +287,40 @@ export function buildCableRoute(
 
     case 'cabo-sata-dados': {
       const start = worldPoints['ponto_sata1'];
-      const end = worldPoints['ponto_armazenamento'];
+      const end = worldPoints['ponto_sata_ssd'] ?? worldPoints['ponto_armazenamento'];
       if (!start || !end) {
         return null;
       }
 
+      // Conector traseiro (-Z) do SSD 2,5": cabo sai de SATA1 na placa-mãe e entra horizontalmente
+      // pela traseira (-Z) da unidade, sem atravessar ou encostar na face superior do SSD.
       const waypoints: Vec3Tuple[] = [
         start,
-        [start[0], start[1] + 0.022, start[2]],
+        [start[0], start[1] + 0.018, start[2]],
         [
-          (start[0] + end[0]) * 0.5 + 0.014,
-          Math.max(start[1], end[1]) + 0.026,
-          (start[2] + end[2]) * 0.5,
+          (start[0] + end[0]) * 0.5,
+          Math.max(start[1], end[1]) + 0.012,
+          Math.min(start[2], end[2]) - 0.022,
         ],
-        [end[0], end[1] + 0.02, end[2]],
+        [end[0], end[1], end[2] - 0.028],
+        [end[0], end[1], end[2] - 0.012],
         end,
       ];
 
       return {
         waypoints,
-        radius: 0.003,
+        radius: 0.0026,
         color: '#b91c1c',
         strands: 1,
         strandSpread: 0,
         startConnector: {
           position: [start[0], start[1] + 0.008, start[2]],
-          size: [0.015, 0.016, 0.01],
+          size: [0.014, 0.016, 0.009],
           color: '#111827',
         },
         endConnector: {
-          position: [end[0], end[1] + 0.008, end[2]],
-          size: [0.015, 0.016, 0.01],
+          position: [end[0], end[1], end[2] - 0.009],
+          size: [0.014, 0.007, 0.018],
           color: '#111827',
         },
       };

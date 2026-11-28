@@ -92,7 +92,7 @@ describe('sceneLayout e cableRouting — composição 1:1 dos 29 GLBs do mak3d e
       ['cabo-atx-24p', 'ponto_24pinos', 'ponto_24pinos', 'ponto_saida_24pinos'],
       ['cabo-eps-8p', 'ponto_eps', 'ponto_eps', 'ponto_saida_eps'],
       ['cabo-pcie-6p', 'ponto_pcie_energia', 'ponto_pcie_energia', 'ponto_saida_pcie'],
-      ['cabo-sata-dados', 'ponto_sata1', 'ponto_sata1', 'ponto_armazenamento'],
+      ['cabo-sata-dados', 'ponto_sata1', 'ponto_sata1', 'ponto_sata_ssd'],
       ['cabo-painel-frontal', 'ponto_f_panel_power', 'ponto_f_panel_power', 'ponto_botao_power'],
       ['cabo-video-hdmi', 'ponto_hdmi_placa', 'ponto_hdmi_placa', 'ponto_hdmi_monitor'],
     ] as const) {
@@ -101,6 +101,19 @@ describe('sceneLayout e cableRouting — composição 1:1 dos 29 GLBs do mak3d e
       expect(rota).not.toBeNull();
       expect(rota?.waypoints[0]).toEqual(world[origemKey]);
       expect(rota?.waypoints.at(-1)).toEqual(world[destinoKey]);
+    }
+
+    // Cabo SATA III conecta horizontalmente pela traseira (-Z) do SSD e não pela face superior
+    const rotaSata = buildCableRoute('cabo-sata-dados', 'ponto_sata1', world, true);
+    expect(rotaSata).not.toBeNull();
+    const ssdCenter = world['ponto_armazenamento'];
+    const ssdRear = world['ponto_sata_ssd'];
+    expect(ssdCenter).toBeDefined();
+    expect(ssdRear).toBeDefined();
+    if (ssdCenter && ssdRear) {
+      expect(ssdRear[2]).toBeCloseTo(ssdCenter[2] - 0.05, 5);
+      expect(rotaSata?.waypoints.at(-2)?.[2]).toBeLessThan(ssdRear[2]);
+      expect(rotaSata?.waypoints.at(-2)?.[1]).toBeCloseTo(ssdRear[1], 5);
     }
 
     // Cabo de força NEMA na tomada NEMA 230V conecta entrada traseira da fonte (-0.332) à tomada (+0.52, +0.105)

@@ -86,6 +86,10 @@ export const DEFAULT_LOCAL_ANCHORS: AnchorOffsetsMap = {
     ponto_pcie1: [0, 0, 0],
     ponto_pcie_energia: [0.088, 0.112, 0],
   },
+  'ssd-sata-480gb': {
+    ponto_armazenamento: [0, 0, 0],
+    ponto_sata_ssd: [0.006, 0.0035, -0.05],
+  },
   'cooler-lga1151': {
     ponto_soquete: [0, -CPU_ALTURA_INSTALADA_M, 0],
     ponto_cpu_fan: [0.047, 0, -0.073],
@@ -150,6 +154,7 @@ export const SNAP_POINTS_WORLD: Record<string, Vec3Tuple> = {
   ponto_pcie1: [-0.155, 0.8056, 0.122],
   ponto_pcie_energia: [-0.067, 0.9176, 0.122],
   ponto_armazenamento: [0.045, 0.816, 0.165],
+  ponto_sata_ssd: [0.051, 0.8195, 0.115],
   ponto_sata1: [0.025, 0.8056, 0.116],
   ponto_24pinos: [0.016, 0.8056, 0.05],
   ponto_eps: [-0.235, 0.8056, -0.038],
@@ -258,6 +263,12 @@ export function computeWorldSnapPoints(
   const gpuEnergiaLocal = getLocalAnchor('gpu-gtx-pcie', 'ponto_pcie_energia', dynamicAnchors);
   if (gpuEnergiaLocal) {
     world['ponto_pcie_energia'] = addVec3(pciePos, gpuEnergiaLocal);
+  }
+
+  const ssdPos = world['ponto_armazenamento'] ?? [0.045, 0.816, 0.165];
+  const ssdSataLocal = getLocalAnchor('ssd-sata-480gb', 'ponto_sata_ssd', dynamicAnchors);
+  if (ssdSataLocal) {
+    world['ponto_sata_ssd'] = addVec3(ssdPos, ssdSataLocal);
   }
 
   return world;

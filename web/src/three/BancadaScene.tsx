@@ -33,6 +33,7 @@ const INTERNAL_NON_SNAP_POINTS = new Set([
   'ponto_saida_eps',
   'ponto_saida_pcie',
   'ponto_saida_sata',
+  'ponto_sata_ssd',
   'ponto_botao_power',
 ]);
 
