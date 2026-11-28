@@ -1,4 +1,5 @@
 import type {
+  AcaoBancada,
   EstadoBancada,
   OrientacaoEncaixe,
   RelatorioPontuacao,
@@ -26,6 +27,7 @@ export interface VirtuharTestBridge {
   installSpacers: () => ResultadoRegra;
   toggleFonte: (ligada: boolean) => ResultadoRegra;
   setFonteTensao: (tensao: 115 | 230) => ResultadoRegra;
+  runAction?: (acao: AcaoBancada) => ResultadoRegra;
   triggerJumpPower: (pontoId?: string) => ResultadoRegra;
   resetMission: () => void;
 }

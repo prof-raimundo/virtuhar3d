@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Cpu, HardDrive, Save, Volume2, X } from 'lucide-react';
 import type { EstadoBancada, PecaCatalogo } from '@virtuhar3d/rules';
 import { emitAudioCue, type AudioCueType } from '../audio/biosAudio.js';
@@ -76,12 +76,14 @@ export function BiosSetupModal({
   const [aba, setAba] = useState<BiosTab>('hardware');
   const [ordemLocal, setOrdemLocal] = useState<string[]>(ordemBootAtual);
   const [legendaBipeLocal, setLegendaBipeLocal] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setOrdemLocal(ordemBootAtual);
       setLegendaBipeLocal(null);
     }
+    wasOpenRef.current = open;
   }, [open, ordemBootAtual]);
 
   const hardwareDetectado = useMemo(() => {

@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M08",
+  "titulo": "Backup, particionamento GPT e instalação do sistema operacional",
+  "trilha": "instalacao_so",
+  "versao": "V2",
+  "etiqueta": {
+    "modulo": "Módulo VII — Sistemas operacionais, backup e particionamento UEFI",
+    "aulas": [71, 72, 73, 74]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Informática #01 — EEEP",
+    "equipamento": "Estação Desktop Mid-Tower ATX (SSD SATA 480 GB)",
+    "relato": "O sistema operacional antigo desta estação corrompeu após queda de energia, mas ainda há 14,2 GB de arquivos pedagógicos na pasta Documentos_Escola. Realize o backup prévio, configure o boot via USB na BIOS UEFI, particione o SSD em GPT (EFI + / ext4), instale o Kubuntu 26.04 LTS e retorne o SSD como 1º dispositivo de boot."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m08-1",
+      "pergunta": "Qual ação é estritamente obrigatória antes de criar uma nova tabela de partições GPT e formatar um SSD em uso?",
+      "opcoes": [
+        "Remover os pentes de memória RAM durante a formatação",
+        "Realizar e conferir o backup dos arquivos importantes do usuário em mídia externa ou rede",
+        "Mudar a tabela de partições para MBR para apagar os dados mais rápido",
+        "Desligar a fonte no meio do particionamento"
+      ],
+      "correta": 1,
+      "explicacao": "Criar uma nova tabela de partições e formatar o disco apaga os dados existentes; o backup prévio é obrigatório para evitar perda irreversível (RN-SO-01).",
+      "regras": ["RN-SO-01"]
+    },
+    {
+      "id": "cp-m08-2",
+      "pergunta": "Para instalar o Kubuntu em modo UEFI moderno em um SSD de 480 GB, qual tabela de partições e partição inicial são exigidas?",
+      "opcoes": [
+        "Tabela MBR sem partição de sistema",
+        "Tabela GPT com partição EFI System (FAT32 ≥ 256 MB) e partição raiz (/) em ext4",
+        "Apenas uma partição FAT16 de 2 GB",
+        "Somente partição Swap sem partição raiz"
+      ],
+      "correta": 1,
+      "explicacao": "Firmwares UEFI utilizam tabela GPT com uma partição ESP (EFI System Partition) em FAT32 para o carregador GRUB e a partição raiz (/) em ext4 (RN-SO-03).",
+      "regras": ["RN-SO-03"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Fluxo seguro de formatação e instalação UEFI (Backup → BIOS → GPT → SO)",
+    "topicos": [
+      "Regra de ouro (RN-SO-01): nunca formate ou particione um disco antes de realizar o backup verificado dos dados do cliente.",
+      "No Setup da BIOS (RN-SO-02), defina o \"USB Flash Drive (Instalador SO)\" como 1º dispositivo de boot e salve (F10).",
+      "No particionador UEFI (RN-SO-03), escolha tabela GPT com partição EFI (512 MB FAT32) e raiz / em ext4 (≥ 30 GB).",
+      "Após concluir a instalação do Kubuntu 26.04 LTS, retorne ao Setup da BIOS e recoloque o SSD interno em 1º lugar na ordem de boot."
+    ],
+    "glossario": [
+      {
+        "termo": "GPT (GUID Partition Table)",
+        "definicao": "Padrão moderno de tabela de partições associado ao firmware UEFI, suportando discos maiores que 2 TB e mais de 4 partições primárias."
+      },
+      {
+        "termo": "ESP (EFI System Partition)",
+        "definicao": "Partição dedicada em FAT32 (tipicamente 512 MB) onde ficam armazenados os carregadores de inicialização UEFI (como o GRUB)."
+      },
+      {
+        "termo": "ext4",
+        "definicao": "Sistema de arquivos padrão do Linux com suporte a journaling para maior integridade em quedas de energia."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["monitor-virtual"],
+  "estadoInicial": {
+    "esdColocada": true,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-750w-bivolt", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-750w-bivolt", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar POST no monitor virtual",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "executar-backup",
+      "descricao": "Realizar o backup prévio da pasta Documentos_Escola (14,2 GB) antes de formatar o SSD",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "executar_backup",
+        "peca": "ssd-sata-480gb",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra \"Sistema / Instalador\" na barra superior e conclua a etapa 1 (Backup Prévio) antes de particionar."
+    },
+    {
+      "id": "configurar-boot-usb",
+      "descricao": "Abrir Setup BIOS, colocar USB Flash Drive em 1º na Ordem de Boot e salvar (F10)",
+      "preRequisitos": ["executar-backup"],
+      "acaoEsperada": {
+        "tipo": "configurar_bios",
+        "peca": "monitor-virtual",
+        "em": "ponto_boot_usb"
+      },
+      "dica": "Clique em \"Setup BIOS\" na barra superior, vá à aba 2 (Ordem de Boot), suba o USB Flash Drive para #1 e clique em Salvar e Sair (F10)."
+    },
+    {
+      "id": "particionar-gpt",
+      "descricao": "Particionar o SSD 480 GB em GPT com partição EFI (512 MB FAT32) e raiz / (ext4 ≥ 30 GB)",
+      "preRequisitos": ["executar-backup", "configurar-boot-usb"],
+      "acaoEsperada": {
+        "tipo": "particionar_disco",
+        "peca": "ssd-sata-480gb",
+        "em": "ponto_monitor"
+      },
+      "dica": "Em \"Sistema / Instalador\" → aba 2 (Particionamento), selecione tabela GPT, EFI ≥ 256 MB e raiz ext4 ≥ 30 GB."
+    },
+    {
+      "id": "instalar-kubuntu",
+      "descricao": "Instalar o sistema operacional Kubuntu 26.04 LTS configurando usuário técnico e fuso horário",
+      "preRequisitos": ["particionar-gpt"],
+      "acaoEsperada": {
+        "tipo": "instalar_so",
+        "peca": "ssd-sata-480gb",
+        "em": "ponto_monitor"
+      },
+      "dica": "Na aba 3 (Instalação do SO) de \"Sistema / Instalador\", preencha o usuário técnico e confirme a instalação."
+    },
+    {
+      "id": "restaurar-boot-ssd",
+      "descricao": "Retornar ao Setup BIOS e colocar UEFI: SSD SATA 480 GB em 1º na Ordem de Boot (F10)",
+      "preRequisitos": ["instalar-kubuntu"],
+      "acaoEsperada": {
+        "tipo": "configurar_bios",
+        "peca": "monitor-virtual",
+        "em": "ponto_boot_ssd"
+      },
+      "dica": "Abra \"Setup BIOS\" novamente, suba \"UEFI: SSD 2,5\\\" SATA III 480 GB\" para #1 e salve (F10) para iniciar pelo sistema instalado."
+    }
+  ],
+  "tempoReferenciaSeg": 600,
+  "cartoes": [
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "executar-backup",
+      "titulo": "Backup obrigatório antes da formatação (RN-SO-01)",
+      "conteudo": "Tentar particionar ou formatar o SSD sem concluir o backup dos documentos do cliente é uma das falhas mais graves em assistência técnica."
+    },
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "particionar-gpt",
+      "titulo": "UEFI exige tabela GPT + partição EFI",
+      "conteudo": "Usar MBR em modo UEFI impede o carregador GRUB de registrar a entrada de inicialização; sempre confira GPT + ESP FAT32 + raiz ext4."
+    },
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "restaurar-boot-ssd",
+      "titulo": "Pós-instalação: prioridade para o SSD interno",
+      "conteudo": "Se o pendrive continuar em 1º na ordem de boot, o computador reiniciará no instalador em vez de carregar o Kubuntu recém-instalado."
+    }
+  ],
+  "questoes": ["q-m08-01", "q-m08-02", "q-m08-03"]
+}

@@ -99,6 +99,12 @@ export function criarEstadoInicial(
     dicasUsadas: 0,
     modo,
     postExibido: false,
+    ordemBootAtual: [],
+    backupRealizado: false,
+    discoParticionado: false,
+    soInstalado: null,
+    softwaresInstalados: [],
+    softwaresRemovidos: [],
   };
 }
 
@@ -1494,12 +1500,372 @@ export function executarAcaoBancada(
           },
         };
       }
-      const novoEstado = registrarPassoSeAplicavel(estado, missao, 'configurar_bios');
+
+      const passoBiosPendente = missao?.passos.find(
+        (p) =>
+          p.acaoEsperada.tipo === 'configurar_bios' &&
+          !estado.passosConcluidos.includes(p.id) &&
+          p.preRequisitos.every((req) => estado.passosConcluidos.includes(req)),
+      );
+      const primeiroBoot = (acao.ordemBoot[0] ?? '').toLowerCase();
+
+      if (
+        passoBiosPendente?.acaoEsperada.em === 'ponto_boot_usb' &&
+        !primeiroBoot.includes('usb')
+      ) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-02',
+            subcodigo: 'boot_usb_ausente',
+            tipoErro: 'ordem',
+            mensagem:
+              'A ordem de boot não inicia pela mídia de instalação: coloque o USB Flash Drive em 1º lugar.',
+            comoCorrigir:
+              'Na aba 2 (Ordem de Boot), clique em "Subir" no USB Flash Drive até a posição #1 e salve (F10).',
+          },
+        };
+      }
+
+      if (
+        passoBiosPendente?.acaoEsperada.em === 'ponto_boot_ssd' &&
+        !primeiroBoot.includes('ssd')
+      ) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem:
+              'Após instalar o sistema operacional, defina o SSD SATA interno como 1º dispositivo de boot.',
+            comoCorrigir:
+              'Na aba 2 (Ordem de Boot), suba "UEFI: SSD 2,5\\" SATA III 480 GB" para a posição #1 e salve (F10).',
+          },
+        };
+      }
+
+      const comBios: EstadoBancada = {
+        ...estado,
+        ordemBootAtual: [...acao.ordemBoot],
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comBios,
+        missao,
+        'configurar_bios',
+        undefined,
+        passoBiosPendente?.acaoEsperada.em,
+      );
       return {
         novoEstado,
         resultado: {
           permitido: true,
           mensagem: `Setup da BIOS salvo com sucesso (1º Boot: ${acao.ordemBoot[0] ?? 'Padrão'}).`,
+        },
+      };
+    }
+
+    case 'executar_backup': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem:
+              'Ligue o computador e conclua o POST antes de realizar o backup dos arquivos.',
+            comoCorrigir: 'Acione a fonte e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'executar_backup');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const comBackup: EstadoBancada = {
+        ...estado,
+        backupRealizado: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comBackup, missao, 'executar_backup');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Backup concluído com segurança em "${acao.destino}". Disco liberado para particionamento.`,
+        },
+      };
+    }
+
+    case 'particionar_disco': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de abrir o particionador do instalador.',
+            comoCorrigir: 'Ligue a estação de trabalho primeiro.',
+          },
+        };
+      }
+
+      if (!estado.backupRealizado) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-01',
+            subcodigo: 'backup_ausente',
+            tipoErro: 'ordem',
+            mensagem:
+              'Formatação bloqueada por segurança de dados: você ainda não realizou o backup da pasta Documentos_Escola!',
+            comoCorrigir:
+              'Abra a etapa 1 (Backup Prévio) e copie os arquivos da escola antes de apagar ou particionar o SSD.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'particionar_disco');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      if (acao.tabela !== 'GPT') {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, 'particao:mbr'),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-03',
+            subcodigo: 'tabela_particao_invalida',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              'Tabela MBR incompatível com firmware UEFI moderno: selecione a tabela de partições GPT.',
+            comoCorrigir:
+              'Altere o esquema de particionamento para GPT (GUID Partition Table) compatível com UEFI.',
+          },
+        };
+      }
+
+      if (acao.efiMb < 256 || acao.raizGb < 30 || acao.formatoRaiz !== 'ext4') {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, 'particao:layout'),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-03',
+            subcodigo: 'particoes_obrigatorias_ausentes',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              'Esquema de partições inválido para o Kubuntu UEFI: exige partição EFI (≥ 256 MB FAT32) e raiz / em ext4 (≥ 30 GB).',
+            comoCorrigir:
+              'Configure EFI System com pelo menos 512 MB e partição raiz (/) em ext4 com no mínimo 30 GB.',
+          },
+        };
+      }
+
+      const comParticao: EstadoBancada = {
+        ...estado,
+        discoParticionado: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comParticao, missao, 'particionar_disco');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `SSD particionado em GPT (EFI ${acao.efiMb} MB FAT32 + Raiz / ${acao.raizGb} GB ${acao.formatoRaiz}).`,
+        },
+      };
+    }
+
+    case 'instalar_so': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de instalar o sistema operacional.',
+            comoCorrigir: 'Energize a estação de trabalho primeiro.',
+          },
+        };
+      }
+
+      if (!estado.backupRealizado) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-01',
+            subcodigo: 'backup_ausente',
+            tipoErro: 'ordem',
+            mensagem:
+              'Instalação bloqueada: realize o backup dos dados antes de gravar o SO no SSD.',
+            comoCorrigir: 'Conclua a etapa 1 (Backup Prévio) antes de prosseguir.',
+          },
+        };
+      }
+
+      if (!estado.discoParticionado) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SO-03',
+            subcodigo: 'particoes_obrigatorias_ausentes',
+            tipoErro: 'ordem',
+            mensagem:
+              'Particione o SSD em GPT (EFI + /) antes de iniciar a gravação do sistema operacional.',
+            comoCorrigir: 'Aplique o esquema de partições GPT na etapa 2.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'instalar_so');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const comSo: EstadoBancada = {
+        ...estado,
+        soInstalado: acao.sistema,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comSo, missao, 'instalar_so');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `${acao.sistema} instalado com sucesso (usuário "${acao.usuario}", fuso ${acao.fuso}).`,
+        },
+      };
+    }
+
+    case 'instalar_software': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Ligue o computador e aguarde o POST antes de instalar aplicativos.',
+            comoCorrigir: 'Ligue a fonte e acione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      if (acao.origem === 'nao_oficial_adware' || acao.origem === 'pirata_crack') {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, acao.pacoteId),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-SW-01',
+            subcodigo: 'origem_software_nao_confiavel',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              acao.origem === 'pirata_crack'
+                ? `Bloqueado por ética e segurança: "${acao.nome}" é um instalador pirata/crackeado com alto risco de malware e violação de direitos autorais.`
+                : `Bloqueado por segurança: "${acao.nome}" provém de fonte não oficial com adware embutido.`,
+            comoCorrigir:
+              'Utilize somente pacotes oficiais do repositório confiável ou software livre com licença regular (ex.: LibreOffice, Firefox ESR).',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'instalar_software', acao.pacoteId);
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const atuais = estado.softwaresInstalados ?? [];
+      const atualizados = atuais.includes(acao.pacoteId) ? atuais : [...atuais, acao.pacoteId];
+      const comSw: EstadoBancada = {
+        ...estado,
+        softwaresInstalados: atualizados,
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comSw,
+        missao,
+        'instalar_software',
+        acao.pacoteId,
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Aplicativo "${acao.nome}" instalado com licença verificada.`,
+        },
+      };
+    }
+
+    case 'desinstalar_software': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Ligue o computador antes de gerenciar programas instalados.',
+            comoCorrigir: 'Ligue a fonte e acione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(
+        estado,
+        missao,
+        'desinstalar_software',
+        acao.pacoteId,
+      );
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const removidosAtuais = estado.softwaresRemovidos ?? [];
+      const removidosAtualizados = removidosAtuais.includes(acao.pacoteId)
+        ? removidosAtuais
+        : [...removidosAtuais, acao.pacoteId];
+      const comRemocao: EstadoBancada = {
+        ...estado,
+        softwaresRemovidos: removidosAtualizados,
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comRemocao,
+        missao,
+        'desinstalar_software',
+        acao.pacoteId,
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Programa indesejado "${acao.nome}" desinstalado de forma limpa.`,
         },
       };
     }

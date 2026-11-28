@@ -1916,4 +1916,223 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     expect(postAuto.resultado.permitido).toBe(true);
     expect(postAuto.resultado.postExibido).toBe(true);
   });
+
+  it('valida trilha V2 (Instalação de Software M07 e Instalação de SO M08: RN-SW-01, RN-SO-01..03)', () => {
+    const missaoM07Fixture: MissaoDefinicao = {
+      id: 'M07',
+      titulo: 'Instalação segura de softwares',
+      tempoReferenciaSeg: 360,
+      estadoInicial: {
+        esdColocada: true,
+        fonteLigada: true,
+        pastaTermicaAplicada: true,
+        espacadoresInstalados: true,
+        pecasInstaladas: [
+          { pecaId: 'placa-mae-lga1151', ponto: 'ponto_placa_mae' },
+          { pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
+          { pecaId: 'cooler-1151', ponto: 'ponto_cooler' },
+          { pecaId: 'ram-ddr4', ponto: 'ponto_ram1' },
+          { pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+          { pecaId: 'cabo-24p', ponto: 'ponto_24pinos' },
+          { pecaId: 'cabo-eps', ponto: 'ponto_eps' },
+          { pecaId: 'cabo-hdmi', ponto: 'ponto_hdmi_placa' },
+        ],
+      },
+      passos: [
+        {
+          id: 'remover-adware',
+          descricao: 'Desinstalar adware',
+          preRequisitos: [],
+          acaoEsperada: {
+            tipo: 'desinstalar_software',
+            peca: 'adware-fastsearch',
+            em: 'ponto_monitor',
+          },
+        },
+        {
+          id: 'instalar-libreoffice',
+          descricao: 'Instalar LibreOffice',
+          preRequisitos: [],
+          acaoEsperada: { tipo: 'instalar_software', peca: 'libreoffice-lts', em: 'ponto_monitor' },
+        },
+      ],
+    };
+
+    const estadoM07 = { ...criarEstadoInicial(missaoM07Fixture, 'guiado'), postExibido: true };
+
+    // 1. Recusa software pirata/crackeado e adware (RN-SW-01)
+    const pirata = executarAcaoBancada(
+      {
+        tipo: 'instalar_software',
+        pacoteId: 'office-crack',
+        nome: 'Office Crackeado',
+        origem: 'pirata_crack',
+      },
+      estadoM07,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM07Fixture,
+    );
+    expect(pirata.resultado.permitido).toBe(false);
+    expect(pirata.resultado.regraId).toBe('RN-SW-01');
+    expect(pirata.resultado.subcodigo).toBe('origem_software_nao_confiavel');
+
+    // 2. Desinstala adware e instala software livre oficial
+    const remAdware = executarAcaoBancada(
+      { tipo: 'desinstalar_software', pacoteId: 'adware-fastsearch', nome: 'FastSearch' },
+      pirata.novoEstado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM07Fixture,
+    );
+    expect(remAdware.resultado.permitido).toBe(true);
+    expect(remAdware.novoEstado.passosConcluidos).toContain('remover-adware');
+
+    const instLibre = executarAcaoBancada(
+      {
+        tipo: 'instalar_software',
+        pacoteId: 'libreoffice-lts',
+        nome: 'LibreOffice LTS',
+        origem: 'oficial_livre',
+      },
+      remAdware.novoEstado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM07Fixture,
+    );
+    expect(instLibre.resultado.permitido).toBe(true);
+    expect(instLibre.novoEstado.passosConcluidos).toContain('instalar-libreoffice');
+
+    // 3. M08 — Instalação de SO: exige backup antes de particionar, boot USB na BIOS, GPT+EFI+ext4 e boot SSD final
+    const missaoM08Fixture: MissaoDefinicao = {
+      id: 'M08',
+      titulo: 'Backup, GPT e instalação de SO',
+      tempoReferenciaSeg: 600,
+      estadoInicial: missaoM07Fixture.estadoInicial,
+      passos: [
+        {
+          id: 'executar-backup',
+          descricao: 'Backup prévio',
+          preRequisitos: [],
+          acaoEsperada: { tipo: 'executar_backup', peca: 'ssd-sata', em: 'ponto_monitor' },
+        },
+        {
+          id: 'configurar-boot-usb',
+          descricao: 'Boot USB na BIOS',
+          preRequisitos: ['executar-backup'],
+          acaoEsperada: { tipo: 'configurar_bios', peca: 'monitor-virtual', em: 'ponto_boot_usb' },
+        },
+        {
+          id: 'particionar-gpt',
+          descricao: 'Particionar GPT',
+          preRequisitos: ['executar-backup', 'configurar-boot-usb'],
+          acaoEsperada: { tipo: 'particionar_disco', peca: 'ssd-sata', em: 'ponto_monitor' },
+        },
+        {
+          id: 'instalar-kubuntu',
+          descricao: 'Instalar Kubuntu',
+          preRequisitos: ['particionar-gpt'],
+          acaoEsperada: { tipo: 'instalar_so', peca: 'ssd-sata', em: 'ponto_monitor' },
+        },
+        {
+          id: 'restaurar-boot-ssd',
+          descricao: 'Boot SSD final',
+          preRequisitos: ['instalar-kubuntu'],
+          acaoEsperada: { tipo: 'configurar_bios', peca: 'monitor-virtual', em: 'ponto_boot_ssd' },
+        },
+      ],
+    };
+
+    let estadoM08 = { ...criarEstadoInicial(missaoM08Fixture, 'guiado'), postExibido: true };
+
+    // Particionar sem backup -> RN-SO-01 / backup_ausente
+    const semBackup = executarAcaoBancada(
+      { tipo: 'particionar_disco', tabela: 'GPT', efiMb: 512, raizGb: 120, formatoRaiz: 'ext4' },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    );
+    expect(semBackup.resultado.permitido).toBe(false);
+    expect(semBackup.resultado.regraId).toBe('RN-SO-01');
+    expect(semBackup.resultado.subcodigo).toBe('backup_ausente');
+
+    // Executa backup
+    estadoM08 = executarAcaoBancada(
+      { tipo: 'executar_backup', destino: 'HD Externo USB (Backup_Escola)' },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    ).novoEstado;
+    expect(estadoM08.backupRealizado).toBe(true);
+
+    // BIOS sem USB em 1º -> RN-SO-02 / boot_usb_ausente
+    const biosSemUsb = executarAcaoBancada(
+      { tipo: 'configurar_bios', ordemBoot: ['UEFI: SSD 480 GB', 'USB Flash Drive'] },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    );
+    expect(biosSemUsb.resultado.permitido).toBe(false);
+    expect(biosSemUsb.resultado.subcodigo).toBe('boot_usb_ausente');
+
+    // BIOS com USB em 1º -> OK
+    estadoM08 = executarAcaoBancada(
+      { tipo: 'configurar_bios', ordemBoot: ['USB Flash Drive (Instalador SO)', 'UEFI: SSD'] },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    ).novoEstado;
+    expect(estadoM08.passosConcluidos).toContain('configurar-boot-usb');
+
+    // Particionar com MBR -> RN-SO-03 / tabela_particao_invalida
+    const mbrRecusado = executarAcaoBancada(
+      { tipo: 'particionar_disco', tabela: 'MBR', efiMb: 512, raizGb: 120, formatoRaiz: 'ext4' },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    );
+    expect(mbrRecusado.resultado.permitido).toBe(false);
+    expect(mbrRecusado.resultado.subcodigo).toBe('tabela_particao_invalida');
+
+    // Particionar em GPT válido -> OK
+    estadoM08 = executarAcaoBancada(
+      { tipo: 'particionar_disco', tabela: 'GPT', efiMb: 512, raizGb: 120, formatoRaiz: 'ext4' },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    ).novoEstado;
+    expect(estadoM08.discoParticionado).toBe(true);
+
+    // Instalar Kubuntu 26.04 LTS -> OK
+    estadoM08 = executarAcaoBancada(
+      {
+        tipo: 'instalar_so',
+        sistema: 'Kubuntu 26.04 LTS',
+        usuario: 'tecnico.lab',
+        fuso: 'America/Fortaleza',
+      },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    ).novoEstado;
+    expect(estadoM08.soInstalado).toBe('Kubuntu 26.04 LTS');
+
+    // Retornar SSD em 1º na BIOS -> conclui todos os 5 passos
+    const bootFinal = executarAcaoBancada(
+      { tipo: 'configurar_bios', ordemBoot: ['UEFI: SSD 2,5" SATA III 480 GB', 'USB Flash Drive'] },
+      estadoM08,
+      catalogoFixture,
+      regrasPadrao,
+      missaoM08Fixture,
+    );
+    expect(bootFinal.resultado.permitido).toBe(true);
+    expect(bootFinal.novoEstado.passosConcluidos).toHaveLength(5);
+  });
 });

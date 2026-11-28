@@ -27,26 +27,57 @@ export function createMonitorScreenTexture(
       ctx.font = '15px monospace';
       ctx.fillText(statusMensagem || 'Sem sinal de vídeo (aguardando POST)', 256, 174);
     } else {
-      ctx.fillStyle = '#071426';
+      const ehKubuntu = statusMensagem.startsWith('SO INSTALADO:');
+      const ehApps = statusMensagem.startsWith('APPS OFICIAIS:');
+      ctx.fillStyle = ehKubuntu || ehApps ? '#06201a' : '#071426';
       ctx.fillRect(0, 0, 512, 320);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = ehKubuntu || ehApps ? '#10b981' : '#38bdf8';
       ctx.fillRect(0, 0, 512, 42);
       ctx.fillStyle = '#06101f';
       ctx.font = 'bold 18px monospace';
-      ctx.fillText('VIRTUHAR3D BIOS POST v1.0', 18, 27);
+      ctx.fillText(
+        ehKubuntu
+          ? 'KUBUNTU 26.04 LTS — UEFI GPT'
+          : ehApps
+            ? 'CENTRAL DE SOFTWARE — VERIFICADO'
+            : 'VIRTUHAR3D BIOS POST v1.0',
+        18,
+        27,
+      );
 
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '14px monospace';
-      const linhas = [
-        'Board : VH3D-LGA1151 (ATX / DDR4)',
-        'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
-        'Fan   : CPU_FAN 1480 RPM [OK]',
-        'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
-        'Power : Fonte 500W Nominal (+20% Margem) [OK]',
-        '',
-        'POST Concluído sem erros.',
-        'Pressione DEL para BIOS ou conclua a missão.',
-      ];
+      const linhas = ehKubuntu
+        ? [
+            'Kernel : Linux 6.x LTS x86_64 [OK]',
+            'Boot   : UEFI GPT /dev/sda1 (EFI 512M) [OK]',
+            'Root   : /dev/sda2 ext4 mounted [OK]',
+            'Backup : Documentos_Escola preservado [OK]',
+            'User   : Conta técnica configurada [OK]',
+            '',
+            statusMensagem,
+            'Sistema pronto para uso no laboratório.',
+          ]
+        : ehApps
+          ? [
+              'System : Kubuntu 26.04 LTS [OK]',
+              'Status : Repositório oficial verificado [OK]',
+              'Policy : Licenças livres / regulares [OK]',
+              'Clean  : Adware removido [OK]',
+              '',
+              statusMensagem,
+              'Estação pronta para entrega à secretaria.',
+            ]
+          : [
+              'Board : VH3D-LGA1151 (ATX / DDR4)',
+              'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
+              'Fan   : CPU_FAN 1480 RPM [OK]',
+              'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
+              'Power : Fonte 500W Nominal (+20% Margem) [OK]',
+              '',
+              'POST Concluído sem erros.',
+              'Pressione DEL para BIOS ou conclua a missão.',
+            ];
       linhas.forEach((linha, idx) => {
         ctx.fillStyle = linha.includes('[OK]') ? '#4ade80' : '#e2e8f0';
         ctx.fillText(linha, 20, 78 + idx * 28);

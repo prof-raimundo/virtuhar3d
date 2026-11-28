@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M07",
+  "titulo": "Instalação segura de softwares e gestão de licenças",
+  "trilha": "instalacao_software",
+  "versao": "V2",
+  "etiqueta": {
+    "modulo": "Módulo VII — Instalação de software, licenciamento e segurança",
+    "aulas": [69, 70]
+  },
+  "ordemServico": {
+    "cliente": "Secretaria Escolar — EEEP",
+    "equipamento": "Estação Desktop ATX Recém-Montada (Kubuntu / Ambiente de Aplicativos)",
+    "relato": "A estação da secretaria foi montada e aprovada no POST, mas ainda possui uma barra de anúncios indesejada (adware) pré-instalada e precisa receber a suíte de escritório livre (LibreOffice) e o navegador oficial (Firefox ESR) com verificação rigorosa de licença e origem confiável."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m07-1",
+      "pergunta": "Ao instalar uma suíte de escritório em computadores de uma escola pública, qual prática atende à segurança da informação e à ética profissional?",
+      "opcoes": [
+        "Baixar um ativador pirata (crack) de um site desconhecido para evitar licenças",
+        "Utilizar instaladores oficiais ou software livre (ex.: LibreOffice, Firefox ESR) obtidos de repositórios confiáveis com licença regular",
+        "Aceitar todas as barras de anúncios (adware) oferecidas em instaladores de terceiros",
+        "Desativar o firewall e executar qualquer arquivo executável enviado por terceiros"
+      ],
+      "correta": 1,
+      "explicacao": "Softwares piratas/crackeados violam direitos autorais e frequentemente embutem malwares; software livre oficial garante legalidade, segurança e atualizações.",
+      "regras": ["RN-SW-01"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Origem confiável, licenças de software e remoção de programas indesejados",
+    "topicos": [
+      "Verifique sempre a origem (repositório oficial / fabricante) e o tipo de licença (Software Livre MPL/GPL ou licença institucional válida) antes de instalar.",
+      "Recuse instaladores piratas (crack/keygen) e empacotadores de terceiros com adware ou barras de navegador.",
+      "Remova programas indesejados (bloatware/adware) pelo Gerenciador de Programas para liberar recursos e reduzir riscos.",
+      "Após ligar o computador e validar o POST, clique em \"Sistema / Instalador\" na barra superior para operar o assistente."
+    ],
+    "glossario": [
+      {
+        "termo": "Software Livre (GPL / MPL)",
+        "definicao": "Programa cuja licença autoriza uso, estudo, modificação e redistribuição legal e gratuita, como LibreOffice e Firefox."
+      },
+      {
+        "termo": "Adware / Bloatware",
+        "definicao": "Software indesejado embutido em instaladores não oficiais que exibe anúncios, coleta dados ou deixa o sistema lento."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["monitor-virtual"],
+  "estadoInicial": {
+    "esdColocada": true,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-750w-bivolt", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX automática para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-750w-bivolt", "em": "ponto_fonte" },
+      "dica": "Esta estação usa fonte automática Full-Range (100–240V). Clique em \"Fonte: Desligada (0)\" na barra superior."
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar inicialização no monitor virtual",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      },
+      "dica": "Clique em \"Ligar PC (Power)\" na barra superior para liberar o botão \"Sistema / Instalador\"."
+    },
+    {
+      "id": "remover-adware",
+      "descricao": "Desinstalar o programa indesejado \"Barra de Anúncios FastSearch\" no Gerenciador de Programas",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "desinstalar_software",
+        "peca": "adware-fastsearch",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra \"Sistema / Instalador\" na barra superior e remova o adware pré-instalado."
+    },
+    {
+      "id": "instalar-libreoffice",
+      "descricao": "Instalar a suíte oficial LibreOffice LTS (Software Livre MPL-2.0) recusando versões piratas",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "instalar_software",
+        "peca": "libreoffice-lts",
+        "em": "ponto_monitor"
+      },
+      "dica": "Confira a origem oficial e a licença MPL-2.0 na Central de Aplicativos; evite pacotes crackeados."
+    },
+    {
+      "id": "instalar-firefox",
+      "descricao": "Instalar o navegador oficial Mozilla Firefox ESR obtido do repositório confiável",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "instalar_software",
+        "peca": "firefox-esr",
+        "em": "ponto_monitor"
+      },
+      "dica": "Selecione o instalador oficial do Mozilla Firefox ESR sem adware embutido."
+    }
+  ],
+  "tempoReferenciaSeg": 360,
+  "cartoes": [
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "instalar-libreoffice",
+      "titulo": "Ética profissional e direitos autorais (RN-SW-01)",
+      "conteudo": "Em escolas e empresas, instalar software pirata/crackeado expõe a rede a ransomwares e gera responsabilidade legal. Prefira repositórios oficiais e software livre."
+    },
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "remover-adware",
+      "titulo": "Higienização de software pós-entrega",
+      "conteudo": "Remover toolbars e bloatwares reduz o uso de RAM em máquinas com 4 GB e evita redirecionamentos maliciosos no navegador."
+    }
+  ],
+  "questoes": ["q-m07-01", "q-m07-02", "q-m07-03"]
+}

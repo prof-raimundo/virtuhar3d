@@ -476,4 +476,72 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await expect(page.getByRole('button', { name: /Dica/i })).toHaveCount(0);
     await assertNoSeriousA11yViolations(page, 'Bancada 3D Modo Avaliação');
   });
+
+  test('V2 (Trilha de Instalação): Professor libera M08, aluno executa Backup -> BIOS USB -> GPT -> Kubuntu -> BIOS SSD com WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera M08 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    const m08Toggle = page.getByRole('button', { name: /M08:/i });
+    await expect(m08Toggle).toBeVisible();
+    await m08Toggle.click();
+    await expect(page.getByRole('button', { name: /M08: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre M08, energiza a estação e executa o fluxo completo de instalação de SO
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.locator('article', { hasText: 'M08' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M08 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    await page.getByRole('button', { name: /Fonte: Desligada \(0\)/i }).click();
+    await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
+    await expect(page.getByRole('button', { name: /Sistema \/ Instalador/i })).toBeEnabled();
+
+    // Abre Sistema / Instalador e valida bloqueio de particionamento sem backup (RN-SO-01)
+    await page.getByRole('button', { name: /Sistema \/ Instalador/i }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal Sistema Virtual M08');
+
+    await page.getByRole('tab', { name: /2\. Particionamento GPT/i }).click();
+    await page.getByRole('button', { name: /Aplicar Particionamento e Formatar SSD/i }).click();
+    await expect(
+      page.getByText(/Formatação bloqueada por segurança de dados/i).first(),
+    ).toBeVisible();
+
+    // Etapa 1: Executa backup prévio
+    await page.getByRole('tab', { name: /1\. Backup Prévio/i }).click();
+    await page.getByRole('button', { name: /Executar Backup Completo/i }).click();
+    await expect(page.getByText(/Backup concluído com segurança/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Sistema Virtual/i }).click();
+
+    // Etapa 2: Setup BIOS -> coloca USB Flash Drive em 1º lugar (RN-SO-02)
+    await page.getByRole('button', { name: /Setup BIOS/i }).click();
+    await page.getByRole('tab', { name: /2\. Ordem de Boot/i }).click();
+    await page.getByRole('button', { name: /Subir USB Flash Drive/i }).click();
+    await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();
+
+    // Etapa 3 e 4: Particionamento GPT e instalação do Kubuntu 26.04 LTS
+    await page.getByRole('button', { name: /Sistema \/ Instalador/i }).click();
+    await page.getByRole('tab', { name: /2\. Particionamento GPT/i }).click();
+    await page.getByRole('button', { name: /Aplicar Particionamento e Formatar SSD/i }).click();
+    await expect(page.getByText(/SSD particionado em GPT/i).first()).toBeVisible();
+
+    await page.getByRole('tab', { name: /3\. Instalar Kubuntu/i }).click();
+    await page.getByRole('button', { name: /Instalar Kubuntu 26\.04 LTS no SSD/i }).click();
+    await expect(page.getByText(/Kubuntu 26\.04 LTS instalado com sucesso/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Sistema Virtual/i }).click();
+
+    // Etapa 5: Setup BIOS -> retorna SSD SATA para 1º lugar
+    await page.getByRole('button', { name: /Setup BIOS/i }).click();
+    await page.getByRole('tab', { name: /2\. Ordem de Boot/i }).click();
+    await page.getByRole('button', { name: /Subir UEFI: SSD/i }).click();
+    await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();
+
+    // Conclui M08 e valida relatório final
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M08/ })).toBeVisible();
+  });
 });

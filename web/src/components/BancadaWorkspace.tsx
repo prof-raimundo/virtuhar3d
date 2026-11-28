@@ -7,6 +7,7 @@ import {
   Gauge,
   HelpCircle,
   Info,
+  Laptop,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -55,6 +56,7 @@ import {
 } from '../api/client.js';
 import { classificarBipeDiagnostico, emitAudioCue } from '../audio/biosAudio.js';
 import { BiosSetupModal, montarDispositivosBootPadrao } from './BiosSetupModal.js';
+import { SistemaVirtualModal } from './SistemaVirtualModal.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
 import {
   BancadaScene,
@@ -135,8 +137,9 @@ export function BancadaWorkspace({
   const [painelPecasAberto, setPainelPecasAberto] = useState(true);
   const [painelPassosAberto, setPainelPassosAberto] = useState(true);
 
-  // Modal de Setup da BIOS/UEFI (US-18 / RF-26)
+  // Modal de Setup da BIOS/UEFI (US-18 / RF-26) e Sistema Virtual V2 (M07/M08)
   const [biosAberta, setBiosAberta] = useState(false);
+  const [sistemaAberto, setSistemaAberto] = useState(false);
   const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
 
   // Modal de finalização, questões de verificação e autoavaliação (Doc 8, Seção 6)
@@ -259,7 +262,12 @@ export function BancadaWorkspace({
         acao.tipo === 'vestir_esd' ||
         acao.tipo === 'aplicar_pasta' ||
         acao.tipo === 'instalar_espacadores' ||
-        acao.tipo === 'inspecionar'
+        acao.tipo === 'inspecionar' ||
+        acao.tipo === 'executar_backup' ||
+        acao.tipo === 'particionar_disco' ||
+        acao.tipo === 'instalar_so' ||
+        acao.tipo === 'instalar_software' ||
+        acao.tipo === 'desinstalar_software'
       ) {
         setLegendaAudio(emitAudioCue('encaixe', audioMuted));
       }
@@ -450,6 +458,7 @@ export function BancadaWorkspace({
       installSpacers: () => aplicarAcao({ tipo: 'instalar_espacadores' }),
       toggleFonte: (ligada) => aplicarAcao({ tipo: 'alternar_fonte', ligada }),
       setFonteTensao: (tensao) => aplicarAcao({ tipo: 'selecionar_tensao_fonte', tensao }),
+      runAction: (acao) => aplicarAcao(acao),
       triggerJumpPower: (pontoId) =>
         aplicarAcao({
           tipo: 'jump_power',
@@ -543,15 +552,28 @@ export function BancadaWorkspace({
     [fonteInstalada, missao.pecasDisponiveis, catalogo],
   );
 
-  const statusMonitorTexto = estado.postExibido
-    ? 'POST OK'
-    : estado.fonteDanificadaSobretensao
-      ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
-      : !estado.instaladas['ponto_fonte']
-        ? 'Sem energia (fonte ausente)'
-        : !estado.fonteLigada
-          ? 'Fonte desligada (chave em 0)'
-          : 'Aguardando jump PWR_SW';
+  const ordemBootPadrao = useMemo(
+    () => montarDispositivosBootPadrao(estado, catalogo),
+    [estado, catalogo],
+  );
+  const ordemBootModal = ordemBootSalva ?? ordemBootPadrao;
+
+  const ehMissaoV2Sistema =
+    missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so';
+
+  const statusMonitorTexto = estado.soInstalado
+    ? `SO INSTALADO: ${estado.soInstalado}`
+    : (estado.softwaresInstalados?.length ?? 0) > 0
+      ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
+      : estado.postExibido
+        ? 'POST OK'
+        : estado.fonteDanificadaSobretensao
+          ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+          : !estado.instaladas['ponto_fonte']
+            ? 'Sem energia (fonte ausente)'
+            : !estado.fonteLigada
+              ? 'Fonte desligada (chave em 0)'
+              : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -814,6 +836,24 @@ export function BancadaWorkspace({
             >
               <Settings className="h-4 w-4 text-sky-400" aria-hidden="true" />
               <span>Setup BIOS</span>
+            </button>
+          )}
+
+          {/* Assistente Virtual de Software e Sistema Operacional (V2: M07 e M08) */}
+          {ehMissaoV2Sistema && (
+            <button
+              type="button"
+              disabled={!estado.postExibido}
+              onClick={() => setSistemaAberto(true)}
+              title={
+                estado.postExibido
+                  ? 'Abrir assistente virtual de instalação de software / sistema operacional'
+                  : 'Ligue o computador e conclua o POST primeiro'
+              }
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-950 px-3 text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Laptop className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <span>Sistema / Instalador</span>
             </button>
           )}
 
@@ -1256,7 +1296,7 @@ export function BancadaWorkspace({
         estado={estado}
         catalogo={catalogo}
         audioMuted={audioMuted}
-        ordemBootAtual={ordemBootSalva ?? montarDispositivosBootPadrao(estado, catalogo)}
+        ordemBootAtual={ordemBootModal}
         onSaveBootOrder={(novaOrdem) => {
           setOrdemBootSalva(novaOrdem);
           aplicarAcao({ tipo: 'configurar_bios', ordemBoot: novaOrdem });
@@ -1270,6 +1310,18 @@ export function BancadaWorkspace({
         onEmitCaption={setLegendaAudio}
         onClose={() => setBiosAberta(false)}
       />
+
+      {/* Modal do Sistema Virtual / Instalador V2 (M07 e M08) */}
+      {ehMissaoV2Sistema && (
+        <SistemaVirtualModal
+          open={sistemaAberto}
+          trilha={missao.trilha}
+          estado={estado}
+          ultimoResultado={ultimoResultado}
+          onExecutarAcao={aplicarAcao}
+          onClose={() => setSistemaAberto(false)}
+        />
+      )}
 
       {/* Modal de Autoavaliação e Conclusão da Missão (Doc 8, Seção 6) */}
       {modalAutoavaliacao && (

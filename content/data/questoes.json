@@ -283,6 +283,102 @@
       "explicacao": "Trabalhar em sequência lógica por subsistemas reduz retrabalho, evita penalidades de ordem e maximiza velocidade com segurança.",
       "regras": ["ORDEM", "RN-11"],
       "tags": ["ORDEM", "RN-11", "agilidade", "sequencia"]
+    },
+    {
+      "id": "q-m07-01",
+      "missao": "M07",
+      "nivel": "compreensao",
+      "enunciado": "Por que instaladores baixados de sites não oficiais ou acompanhados de ativadores piratas (cracks) devem ser recusados em um laboratório escolar?",
+      "opcoes": [
+        "Apenas porque demoram mais segundos para baixar",
+        "Porque violam direitos autorais e frequentemente embutem malwares, trojans ou adwares que comprometem a segurança da estação",
+        "Porque não funcionam em fontes de 750 W",
+        "Porque consomem menos memória RAM do que o software livre"
+      ],
+      "correta": 1,
+      "explicacao": "Pacotes não oficiais e cracks representam risco direto de infecção e infração legal; o técnico deve recorrer a repositórios oficiais e software livre (RN-SW-01).",
+      "regras": ["RN-SW-01"],
+      "tags": ["RN-SW-01", "licenciamento", "seguranca", "software"]
+    },
+    {
+      "id": "q-m07-02",
+      "missao": "M07",
+      "nivel": "aplicacao",
+      "enunciado": "Qual é a principal vantagem de instalar o LibreOffice LTS (MPL-2.0) e o Firefox ESR em estações administrativas de uma escola pública?",
+      "opcoes": [
+        "São softwares livres de repositórios oficiais, sem custo de licença, auditáveis e com atualizações de segurança contínuas",
+        "Dispensam a instalação de sistema operacional no SSD",
+        "Impedem que o computador precise de memória RAM DDR4",
+        "Exigem a compra de chaves de ativação paralelas"
+      ],
+      "correta": 0,
+      "explicacao": "Software livre oficial reduz custos, evita pirataria e mantém suporte regular de correções de segurança.",
+      "regras": ["RN-SW-01"],
+      "tags": ["software_livre", "licenciamento", "instalacao"]
+    },
+    {
+      "id": "q-m07-03",
+      "missao": "M07",
+      "nivel": "analise",
+      "enunciado": "Ao identificar uma barra de anúncios (adware) pré-instalada no navegador de um cliente, qual procedimento técnico é o mais adequado?",
+      "opcoes": [
+        "Ignorar o programa para economizar tempo",
+        "Desinstalar o programa indesejado pelo gerenciador de aplicativos e verificar a origem dos demais pacotes instalados",
+        "Desligar a tomada elétrica com o sistema aberto",
+        "Trocar a placa-mãe do gabinete"
+      ],
+      "correta": 1,
+      "explicacao": "A desinstalação limpa de adware/bloatware devolve desempenho, protege a privacidade do usuário e evita instalação de novas ameaças.",
+      "regras": ["RN-SW-01"],
+      "tags": ["adware", "desinstalacao", "seguranca"]
+    },
+    {
+      "id": "q-m08-01",
+      "missao": "M08",
+      "nivel": "aplicacao",
+      "enunciado": "Antes de criar uma nova tabela de partições GPT no SSD de um laboratório em funcionamento, qual etapa protege contra perda irreversível de arquivos?",
+      "opcoes": [
+        "Alterar a cor do monitor virtual",
+        "Realizar e validar o backup completo dos dados importantes em mídia externa ou servidor de rede",
+        "Aumentar a rotação da ventoinha na BIOS",
+        "Formatar primeiro e tentar recuperar os arquivos depois"
+      ],
+      "correta": 1,
+      "explicacao": "O particionamento sobrescreve a tabela do disco; realizar o backup prévio (RN-SO-01) é etapa obrigatória antes de qualquer formatação.",
+      "regras": ["RN-SO-01"],
+      "tags": ["RN-SO-01", "backup", "formatacao"]
+    },
+    {
+      "id": "q-m08-02",
+      "missao": "M08",
+      "nivel": "compreensao",
+      "enunciado": "Qual é o papel da partição EFI System (ESP, em FAT32) em uma instalação de sistema operacional com tabela GPT?",
+      "opcoes": [
+        "Armazenar exclusivamente os vídeos e fotos pessoais do aluno",
+        "Guardar os arquivos do carregador de inicialização UEFI (como o GRUB) lidos pelo firmware na partida",
+        "Substituir a memória RAM física durante o POST",
+        "Controlar a chave seletora 115V/230V da fonte ATX"
+      ],
+      "correta": 1,
+      "explicacao": "O firmware UEFI lê diretamente os binários .efi armazenados na partição ESP (FAT32) para carregar o sistema operacional (RN-SO-03).",
+      "regras": ["RN-SO-03"],
+      "tags": ["RN-SO-03", "gpt", "uefi", "particionamento"]
+    },
+    {
+      "id": "q-m08-03",
+      "missao": "M08",
+      "nivel": "integracao",
+      "enunciado": "Após concluir a instalação do Kubuntu 26.04 LTS pelo pendrive USB, por que devemos ajustar novamente a ordem de boot no Setup da BIOS?",
+      "opcoes": [
+        "Para colocar o SSD interno (UEFI: SSD SATA) em 1º lugar e garantir que o PC inicie pelo sistema instalado em vez do pendrive",
+        "Para apagar a partição EFI recém-criada",
+        "Para impedir que o sistema operacional reconheça o teclado",
+        "Porque o sistema operacional não funciona com SSD SATA"
+      ],
+      "correta": 0,
+      "explicacao": "Retornar a prioridade de boot para o SSD interno conclui o ciclo de instalação e evita reinicialização recorrente na mídia de instalação (RN-SO-02).",
+      "regras": ["RN-SO-02"],
+      "tags": ["RN-SO-02", "bios", "boot", "instalacao_so"]
     }
   ]
 }

@@ -2,6 +2,25 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.0.0-alpha] - V2 — Trilha de Instalação (Software e Sistema Operacional: M07 e M08)
+
+### Adicionado
+
+- **Novas missões V2 do Documento 1 §14 e Documento 13 §2** com 6 novas questões graduadas (`content/data/questoes.json`, total 24 questões) e nova insígnia `instalador-seguro` (`content/data/insignias.json`):
+  - **M07 (`m07-instalacao-software.json`, trilha `instalacao_software`)**: Central de Aplicativos e Gerenciador de Programas virtuais — verificação de licenças/origens oficiais (bloqueio `RN-SW-01` para instaladores piratas/crackeados e adware), instalação de software livre (`LibreOffice LTS`, `Mozilla Firefox ESR`) e desinstalação limpa de adware pré-instalado.
+  - **M08 (`m08-instalacao-so.json`, trilha `instalacao_so`)**: fluxo completo UEFI de instalação do **Kubuntu 26.04 LTS** — backup obrigatório antes de formatar (`RN-SO-01`), boot via USB no Setup BIOS (`RN-SO-02`), particionamento GPT com EFI FAT32 + raiz ext4 (`RN-SO-03`), configuração do sistema e retorno do SSD SATA para 1º lugar na ordem de boot.
+- **Assistente Virtual acessível `SistemaVirtualModal.tsx`** integrado à `BancadaWorkspace.tsx` e textura dinâmica do monitor 3D (`monitorTexture.ts`) refletindo Kubuntu instalado e aplicativos verificados.
+- **Regras puras V2 em `@virtuhar3d/rules`**: ações `executar_backup`, `particionar_disco`, `instalar_so`, `instalar_software` e `desinstalar_software`, com cobertura unitária e fluxo E2E + WCAG 2.1 AA para `M08`.
+
+## [1.0.0] - V1 Concluída e Validada (Roteamento Dinâmico 3D, 4 Tomadas NBR/NEMA e Fontes 250W/500W/750W)
+
+### Adicionado e Corrigido
+
+- **Bancada com 4 tomadas etiquetadas e 2 padrões de cabo AC** (`mak3d` + `virtuhar3d`): 2 tomadas NBR 14136 (`115V`/`230V`), 2 tomadas NEMA 5-15 (`115V`/`230V`), `cabo-forca-ac.glb` (NBR) e `cabo-forca-nema.glb` (NEMA) com validação estrita `RN-09:padrao_tomada_incompativel`.
+- **3 modelos de fonte ATX e física de tensão (`RN-10`)**: `fonte-250w-chave.glb` (250W manual sem PCIe), `fonte-500w.glb` (500W manual) e `fonte-750w-bivolt.glb` (750W automática Full-Range 100–240V), seletor manual `115V/230V` animado em 3D e detecção de sobretensão (`115V→230V`) e subtensão (`230V→115V`) com bipes/legendas dedicados.
+- **Roteamento 3D dinâmico completo (`cableRouting.ts`)**: correção 1:1 de todos os 8 cabos nas cenas `M01`–`M06` (fonte rotacionada `+90°` dentro do gabinete, HDMI contornando por trás do monitor deslocado/rotacionado e cabo SATA III entrando horizontalmente pela traseira `-Z` do SSD 2,5").
+- **Correção de encaixe da placa-mãe em `M02`/`M04`**: garantia de encaixe exclusivo em `ponto_placa_mae` sem ocupar `ponto_soquete`.
+
 ## [0.7.0-alpha] - V1 Completa (Catálogo M00–M06: Falhas Comuns, Orçamento, BIOS/Bipes e Cronometrada)
 
 ### Adicionado

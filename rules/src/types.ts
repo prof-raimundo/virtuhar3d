@@ -209,7 +209,12 @@ export interface PassoMissaoDefinicao {
       | 'ligar_fonte'
       | 'jump_power'
       | 'inspecionar'
-      | 'configurar_bios';
+      | 'configurar_bios'
+      | 'executar_backup'
+      | 'particionar_disco'
+      | 'instalar_so'
+      | 'instalar_software'
+      | 'desinstalar_software';
     peca: string;
     em: string;
   };
@@ -253,6 +258,12 @@ export interface EstadoBancada {
   dicasUsadas: number;
   modo: ModoMissao;
   postExibido: boolean;
+  ordemBootAtual?: string[];
+  backupRealizado?: boolean;
+  discoParticionado?: boolean;
+  soInstalado?: string | null;
+  softwaresInstalados?: string[];
+  softwaresRemovidos?: string[];
 }
 
 export type TipoErroRegra = 'compatibilidade' | 'ordem' | 'esd' | 'energia' | 'montagem';
@@ -293,7 +304,14 @@ export type SubcodigoRegra =
   | 'fonte_nao_posicionada'
   | 'padrao_tomada_incompativel'
   | 'sobretensao_fonte'
-  | 'subtensao_fonte';
+  | 'subtensao_fonte'
+  | 'backup_ausente'
+  | 'boot_usb_ausente'
+  | 'tabela_particao_invalida'
+  | 'particoes_obrigatorias_ausentes'
+  | 'origem_software_nao_confiavel'
+  | 'software_nao_instalado'
+  | 'so_nao_instalado';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -304,6 +322,9 @@ export interface ResultadoRegra {
   comoCorrigir?: string;
   postExibido?: boolean;
 }
+
+export type OrigemSoftware =
+  'oficial_livre' | 'oficial_proprietario' | 'nao_oficial_adware' | 'pirata_crack';
 
 export type AcaoBancada =
   | { tipo: 'vestir_esd' }
@@ -318,6 +339,17 @@ export type AcaoBancada =
   | { tipo: 'jump_power'; ponto?: string; ferramentaId?: string }
   | { tipo: 'inspecionar'; pecaId: string; ponto: string }
   | { tipo: 'configurar_bios'; ordemBoot: string[] }
+  | { tipo: 'executar_backup'; destino: string }
+  | {
+      tipo: 'particionar_disco';
+      tabela: 'GPT' | 'MBR';
+      efiMb: number;
+      raizGb: number;
+      formatoRaiz: 'ext4' | 'ntfs' | 'fat32';
+    }
+  | { tipo: 'instalar_so'; sistema: string; usuario: string; fuso: string }
+  | { tipo: 'instalar_software'; pacoteId: string; nome: string; origem: OrigemSoftware }
+  | { tipo: 'desinstalar_software'; pacoteId: string; nome: string }
   | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {

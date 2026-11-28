@@ -505,6 +505,12 @@ export function registerMissoesSessoesRoutes(
     if (payload.tempoSeg <= missao.tempoReferenciaSeg && pontuacao.aprovado) {
       candidatas.push('agil');
     }
+    if (
+      (missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so') &&
+      pontuacao.aprovado
+    ) {
+      candidatas.push('instalador-seguro');
+    }
 
     for (const insigniaId of candidatas) {
       const existe = await authCtx.db.query<{ insignia_id: string }>(

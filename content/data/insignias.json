@@ -35,6 +35,13 @@
       "descricao": "Finalizou a primeira ordem de serviço na assistência técnica virtual.",
       "criterio": "primeira_missao_concluida",
       "textoAlternativo": "Estrela bronze comemorando a conclusão da primeira missão."
+    },
+    {
+      "id": "instalador-seguro",
+      "nome": "Instalador Consciente",
+      "descricao": "Concluiu missão da trilha de Instalação (V2) respeitando licenças oficiais, backup prévio e particionamento GPT.",
+      "criterio": "trilha_instalacao_aprovada",
+      "textoAlternativo": "Ícone de disco rígido com selo verde indicando instalação segura de software e sistema operacional."
     }
   ]
 }
