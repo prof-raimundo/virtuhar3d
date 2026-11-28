@@ -1017,6 +1017,7 @@ export function BancadaScene({
             pecaId === 'monitor-virtual' ||
             pecaId === 'gabinete-atx' ||
             pecaId === 'pasta-gota';
+          const canClickIn3D = !isInfra || pecaId === 'monitor-virtual';
 
           return (
             <GlbPartInstance
@@ -1036,11 +1037,11 @@ export function BancadaScene({
               onUnloaded={handleInstanceUnloaded}
               onError={handleInstanceError}
               onSelect={
-                isInfra
-                  ? undefined
-                  : () => {
+                canClickIn3D
+                  ? () => {
                       onSelectInstalled(ponto, pecaId);
                     }
+                  : undefined
               }
               onHover={(hovered) => {
                 if (!isInfra) {

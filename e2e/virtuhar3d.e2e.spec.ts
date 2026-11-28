@@ -497,10 +497,12 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
 
     await page.getByRole('button', { name: /Fonte: Desligada \(0\)/i }).click();
     await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
-    await expect(page.getByRole('button', { name: /Sistema \/ Instalador/i })).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Sistema / Instalador', exact: true }),
+    ).toBeEnabled();
 
-    // Abre Sistema / Instalador e valida bloqueio de particionamento sem backup (RN-SO-01)
-    await page.getByRole('button', { name: /Sistema \/ Instalador/i }).click();
+    // Abre Sistema / Instalador pelo banner contextual V2 e valida bloqueio de particionamento sem backup (RN-SO-01)
+    await page.getByRole('button', { name: 'Abrir Sistema / Instalador', exact: true }).click();
     await assertNoSeriousA11yViolations(page, 'Modal Sistema Virtual M08');
 
     await page.getByRole('tab', { name: /2\. Particionamento GPT/i }).click();
@@ -516,13 +518,13 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: /Fechar Sistema Virtual/i }).click();
 
     // Etapa 2: Setup BIOS -> coloca USB Flash Drive em 1º lugar (RN-SO-02)
-    await page.getByRole('button', { name: /Setup BIOS/i }).click();
+    await page.getByRole('button', { name: 'Abrir Setup BIOS', exact: true }).click();
     await page.getByRole('tab', { name: /2\. Ordem de Boot/i }).click();
     await page.getByRole('button', { name: /Subir USB Flash Drive/i }).click();
     await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();
 
     // Etapa 3 e 4: Particionamento GPT e instalação do Kubuntu 26.04 LTS
-    await page.getByRole('button', { name: /Sistema \/ Instalador/i }).click();
+    await page.getByRole('button', { name: 'Sistema / Instalador', exact: true }).click();
     await page.getByRole('tab', { name: /2\. Particionamento GPT/i }).click();
     await page.getByRole('button', { name: /Aplicar Particionamento e Formatar SSD/i }).click();
     await expect(page.getByText(/SSD particionado em GPT/i).first()).toBeVisible();
@@ -533,7 +535,7 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: /Fechar Sistema Virtual/i }).click();
 
     // Etapa 5: Setup BIOS -> retorna SSD SATA para 1º lugar
-    await page.getByRole('button', { name: /Setup BIOS/i }).click();
+    await page.getByRole('button', { name: 'Setup BIOS', exact: true }).click();
     await page.getByRole('tab', { name: /2\. Ordem de Boot/i }).click();
     await page.getByRole('button', { name: /Subir UEFI: SSD/i }).click();
     await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();

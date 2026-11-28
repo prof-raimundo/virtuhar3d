@@ -338,6 +338,25 @@ export function BancadaWorkspace({
     setSelectedInstalledPonto(null);
     setSelectedOrientacao(0);
 
+    // Em missões V2 (M07/M08), clicar no Monitor na bandeja abre diretamente o Sistema / Instalador
+    if (
+      pecaId === 'monitor-virtual' &&
+      (missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so')
+    ) {
+      if (estadoRef.current.postExibido) {
+        setSistemaAberto(true);
+      } else {
+        setUltimoResultado({
+          permitido: false,
+          mensagem:
+            'O monitor ainda está sem sinal. Ligue a chave da fonte (I) e clique em "Ligar PC (Power)" na barra superior.',
+          comoCorrigir:
+            'Acione primeiro "Fonte: Desligada (0)" e depois "Ligar PC (Power)" para abrir o Sistema / Instalador.',
+        });
+      }
+      return;
+    }
+
     // Em M00, selecionar a placa-mãe já posicionada sobre a bancada permite inspecionar diretamente
     const precisaInspecionar = missao.passos.some(
       (p) =>
@@ -367,6 +386,25 @@ export function BancadaWorkspace({
     (ponto: string, pecaId: string) => {
       setSelectedPecaId(null);
 
+      // Clicar na tela do monitor 3D em V2 (M07/M08) abre o Sistema / Instalador; nas demais missões não seleciona para remoção
+      if (pecaId === 'monitor-virtual') {
+        if (missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so') {
+          if (estadoRef.current.postExibido) {
+            setSistemaAberto(true);
+          } else {
+            setUltimoResultado({
+              permitido: false,
+              mensagem:
+                'Ligue a fonte (I) e pressione "Ligar PC (Power)" antes de acessar a tela do sistema.',
+              comoCorrigir: 'Acione os botões na barra superior para energizar a estação.',
+            });
+          }
+        } else if (estadoRef.current.postExibido && missao.id !== 'M00') {
+          setBiosAberta(true);
+        }
+        return;
+      }
+
       // Se a missão tem passo de inspeção pendente para essa peça (ex.: M00 Passo 2), executa inspeção ao clicar em 3D
       const passoInspecaoPendente = missao.passos.find(
         (p) =>
@@ -388,7 +426,7 @@ export function BancadaWorkspace({
         });
       }
     },
-    [missao.passos, aplicarAcao, catalogo],
+    [missao.id, missao.trilha, missao.passos, aplicarAcao, catalogo],
   );
 
   const handleDeleteSelectedInstalled = useCallback(() => {
@@ -1044,6 +1082,39 @@ export function BancadaWorkspace({
               {hoveredLabel}
             </div>
           )}
+
+          {/* Banner contextual V2 após POST para abrir rapidamente Sistema / Instalador ou Setup BIOS */}
+          {ehMissaoV2Sistema &&
+            estado.postExibido &&
+            !missaoProntaParaConcluir &&
+            !sistemaAberto &&
+            !biosAberta && (
+              <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-700 bg-slate-900/95 px-4 py-3 text-sm text-emerald-100 shadow-lg">
+                <Laptop className="h-5 w-5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>
+                  {proximoPasso?.acaoEsperada.tipo === 'configurar_bios'
+                    ? 'Próxima etapa no Setup da BIOS:'
+                    : 'Sistema inicializado! Execute as etapas no monitor virtual:'}
+                </span>
+                {proximoPasso?.acaoEsperada.tipo === 'configurar_bios' ? (
+                  <button
+                    type="button"
+                    onClick={() => setBiosAberta(true)}
+                    className="min-h-[40px] rounded-lg bg-sky-700 px-3.5 text-sm font-semibold text-white hover:bg-sky-800"
+                  >
+                    Abrir Setup BIOS
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSistemaAberto(true)}
+                    className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                  >
+                    Abrir Sistema / Instalador
+                  </button>
+                )}
+              </div>
+            )}
 
           {/* Banner de conclusão disponível */}
           {missaoProntaParaConcluir && !modalAutoavaliacao && (
