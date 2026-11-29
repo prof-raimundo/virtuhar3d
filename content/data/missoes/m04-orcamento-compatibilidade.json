@@ -10,8 +10,8 @@
   },
   "ordemServico": {
     "cliente": "Coordenação Administrativa — EEEP",
-    "equipamento": "Estação de Escritório ATX (Seleção em estoque misto)",
-    "relato": "O almoxarifado recebeu um lote misto de componentes com peças incompatíveis (CPU AM4, RAM DDR3 e cooler torre de 170 mm). Selecione exclusivamente os componentes compatíveis com a placa-mãe LGA1151 DDR4 e o gabinete Mid-Tower (limite 160 mm) e valide o POST."
+    "equipamento": "Estação de Escritório ATX (Seleção em estoque misto · Teto R$ 2.450)",
+    "relato": "O almoxarifado recebeu um lote misto com peças incompatíveis (CPU AM4, RAM DDR3, cooler 170 mm) e fontes de diferentes faixas de preço. Monte uma estação compatível com Dual-Channel DDR4 dentro do orçamento máximo de R$ 2.450 (RN-ORC-01) e valide o POST."
   },
   "conhecimentosPrevios": [
     {
@@ -242,6 +242,7 @@
     }
   ],
   "tempoReferenciaSeg": 1080,
+  "orcamentoMaxBrl": 2450,
   "cartoes": [
     {
       "tipo": "atencao",

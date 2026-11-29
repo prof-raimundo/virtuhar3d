@@ -25,6 +25,7 @@ const PecaBaseSchema = z.object({
   pontosDeEncaixe: z.array(z.string().min(1)),
   sensivelESD: z.boolean(),
   consumoW: z.number().nonnegative(),
+  precoBrl: z.number().nonnegative().optional(),
   descricao: z.string().min(5),
   textoAlternativo: z.string().min(10, 'textoAlternativo obrigatório para acessibilidade (RNF-09)'),
   licenca: LicencaSchema,
@@ -246,6 +247,7 @@ export const PassoMissaoSchema = z.object({
       'configurar_bios_avancada',
       'instalar_driver',
       'configurar_seguranca_sistema',
+      'executar_teste_estresse',
     ]),
     peca: z.string().min(1),
     em: z.string().min(1),
@@ -331,6 +333,7 @@ export const MissaoSchema = z.object({
   }),
   passos: z.array(PassoMissaoSchema).min(1),
   tempoReferenciaSeg: z.number().int().positive(),
+  orcamentoMaxBrl: z.number().positive().optional(),
   cartoes: z.array(CartaoPedagogicoSchema),
   questoes: z.array(z.string().min(1)),
 });

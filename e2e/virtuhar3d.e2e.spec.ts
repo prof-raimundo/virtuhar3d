@@ -628,4 +628,84 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M10/ })).toBeVisible();
   });
+
+  test('V3.1 (Base Pré-V4): Orçamento R$ em M04 e Oficina de Reparos M11 (EZ Debug LEDs, Assistente Guiado e Teste Térmico) com WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera M04 e M11 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    await page.getByRole('button', { name: /M04:/i }).click();
+    await expect(page.getByRole('button', { name: /M04: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: /M11:/i }).click();
+    await expect(page.getByRole('button', { name: /M11: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre M04 e confirma painel de Orçamento (R$) + Dual-Channel + preços na bandeja
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.locator('article', { hasText: 'M04' }).getByRole('button').click();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+    await expect(page.getByText(/Teto: R\$ 2450/i)).toBeVisible();
+    await expect(page.getByText(/R\$ 520/i).first()).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Bancada 3D M04 com Orçamento');
+
+    // 3. Aluno volta à trilha e executa M11 (Oficina de Reparos)
+    await page.getByRole('button', { name: 'Trilha' }).click();
+    await page.locator('article', { hasText: 'M11' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M11 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    // Abre Assistente de Diagnóstico Guiado e audita WCAG AA
+    await page.getByRole('button', { name: 'Diagnosticar Sintoma' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Assistente de Diagnóstico Guiado' }),
+    ).toBeVisible();
+    await expect(page.getByText(/EZ Debug LED DRAM/i).first()).toBeVisible();
+    await assertNoSeriousA11yViolations(page, 'Bancada 3D M11 com Assistente de Diagnóstico');
+
+    // Corrige RAM Dual-Channel e cabo PCIe 6p com ESD, liga e verifica POST + thermal throttling no Teste Térmico
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.equipEsd();
+      api.snapPart('ram-ddr4-8gb', 'ponto_ram1');
+      api.snapPart('ram-ddr4-8gb', 'ponto_ram2');
+      api.snapPart('cabo-pcie-6p', 'ponto_pcie_energia');
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await expect(page.getByText(/EZ Debug LED: POST OK/i)).toBeVisible();
+    await page.getByRole('button', { name: /Abrir Teste Térmico & Benchmark/i }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal Teste Térmico M11');
+
+    // Sem pasta térmica -> reprova RN-TERM-01 com thermal throttling (96 °C)
+    await page.getByRole('button', { name: /Executar Teste de Estresse Térmico/i }).click();
+    await expect(page.getByText(/Thermal Throttling crítico/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    // Desliga fonte, retira cooler, aplica pasta térmica, reinstala cooler, liga e aprova no Teste Térmico
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.toggleFonte(false);
+      api.removePart('ponto_cooler');
+      api.applyThermalPaste();
+      api.snapPart('cooler-lga1151', 'ponto_soquete');
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await page.getByRole('button', { name: /Abrir Teste Térmico & Benchmark/i }).click();
+    await page.getByRole('button', { name: /Executar Teste de Estresse Térmico/i }).click();
+    await expect(page.getByText(/Teste de estresse aprovado/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    // Conclui M11 e valida relatório final
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M11/ })).toBeVisible();
+  });
 });

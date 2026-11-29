@@ -684,6 +684,20 @@ No gabinete (versão 1), a sequência é: espelho traseiro, espaçadores, placa-
 - **RN-23:** toda missão tem uma etiqueta com o módulo e as aulas do currículo que ela atende.
 - **RN-24:** os relatórios são guardados durante o ano letivo; ao final, o professor pode arquivá-los ou excluí-los (proposta).
 
+## 8. Regras de Software, SO, Configuração, Orçamento e Diagnóstico Térmico (V2–V3.1)
+
+| ID | Regra | Momento da verificação |
+| --- | --- | --- |
+| RN-SW-01 | Apenas pacotes de fontes oficiais/licenças regulares podem ser instalados; instaladores piratas/crackeados ou com adware são recusados | Ao instalar software (`M07`) |
+| RN-SO-01 | É obrigatório executar backup dos dados escolares antes de particionar ou formatar o disco | Ao particionar SSD (`M08`) |
+| RN-SO-02 | A ordem de boot na BIOS/UEFI deve priorizar o USB na instalação e retornar ao SSD interno após instalar o SO | Ao salvar boot (`M08`) |
+| RN-SO-03 | A instalação UEFI exige tabela GPT com partição EFI System (FAT32 ≥ 256 MB) e raiz `/` em ext4 (≥ 30 GB) | Ao particionar SSD (`M08`) |
+| RN-CFG-01 | O firmware UEFI avançado exige controlador SATA em modo AHCI (recusando IDE legado), Intel VT-x, XMP e Secure Boot | Ao aplicar BIOS avançada (`M09`) |
+| RN-CFG-02 | Apenas drivers oficiais 64-bit compatíveis com o hardware podem ser instalados, na ordem Chipset → GPU (recusando "driver boosters" não oficiais e 32-bit) | Ao instalar drivers (`M10`) |
+| RN-CFG-03 | A estação escolar deve aplicar Menor Privilégio (`aluno.lab` como Usuário Padrão), Firewall UFW ativo e Atualizações Automáticas | Ao aplicar segurança (`M09`/`M10`) |
+| RN-ORC-01 | Quando a Ordem de Serviço define teto orçamentário (`orcamentoMaxBrl`), a soma `precoBrl` dos componentes instalados não pode ultrapassar o teto sem comprometer a margem de +20% da fonte e o Dual-Channel | Ao ligar / validar POST (`M04`) |
+| RN-TERM-01 | No Teste de Estresse Térmico pós-POST, a estação deve sustentar carga de 100% abaixo de 90 °C sem *thermal throttling* (pasta térmica aplicada e cooler adequado) | Ao executar Teste Térmico (`M11` / qualquer missão pós-POST) |
+
 ---
 
 # Documento 8 – Design pedagógico e de gamificação
@@ -1108,14 +1122,14 @@ Este guia define o que deve ser produzido ou adaptado em 3D, com que limites e c
 
 | Asset | Versão | Triângulos (máx.) |
 | --- | --- | --- |
-| Bancada de trabalho com tapete antiestático | MVP | 2.000 |
-| Monitor virtual (com tela para o POST) | MVP | 3.000 |
-| Placa-mãe com soquete, slots de memória, conectores e pinos do painel frontal | MVP | 15.000 |
-| Processador | MVP | 1.000 |
-| Cooler com ventoinha | MVP | 8.000 |
-| Pente de memória (2 unidades iguais, mesmo modelo reaproveitado) | MVP | 2.000 |
-| Fonte de alimentação | MVP | 5.000 |
-| Cabos de energia (24 pinos e EPS) | MVP | 3.000 |
+| Bancada de trabalho com tapete antiestático e régua de 4 tomadas etiquetadas (NBR 14136 / NEMA 5-15 em 115V e 230V) | MVP/V1 | 2.000 |
+| Monitor virtual (com tela dinâmica para POST, SO, Configuração e Teste Térmico) | MVP | 3.000 |
+| Placa-mãe com soquete, slots de memória, conectores, pinos do painel frontal e 4 **EZ Debug LEDs** (`led_cpu`, `led_dram`, `led_vga`, `led_boot`) | MVP/V3.1 | 15.000 |
+| Processador (LGA1151 e distrator AM4) | MVP | 1.000 |
+| Cooler com ventoinha (Box PWM e distrator Torre 170 mm) | MVP/V1 | 8.000 |
+| Pente de memória (DDR4 Dual-Channel e distrator DDR3) | MVP | 2.000 |
+| Fontes de alimentação ATX (250W manual, 500W manual e 750W automática Full-Range) | MVP/V1 | 5.000 |
+| Cabos de energia (24 pinos, EPS, PCIe 6p e cabos AC NBR 14136 / NEMA 5-15) | MVP/V1 | 3.000 |
 | Cabo de vídeo | MVP | 1.000 |
 | Pulseira antiestática | MVP | 2.000 |
 | Chave de fenda | MVP | 2.000 |
@@ -1152,7 +1166,7 @@ Os itens do MVP somam cerca de 47 mil triângulos, e os da V1 chegam a cerca de 
 | --- | --- | --- |
 | Arquivo | minúsculas, hífen e sem acentos: tipo-identificador.glb | cpu-a.glb |
 | Identificador da peça | igual ao id em pecas.json | cpu-a |
-| Objetos internos | nomes em minúsculas e sem espaços | ventoinha, dissipador |
+| Objetos internos | nomes em minúsculas e sem espaços (AC-16) | `ventoinha`, `interruptor`, `seletor_tensao`, `botao_power`, `led_cpu`, `led_dram`, `led_vga`, `led_boot` |
 | Materiais | tipo\_material | placa\_mae\_pcb |
 | Pastas | uma pasta por tipo | modelos/cpu, modelos/ram |
 
@@ -1218,8 +1232,9 @@ Este documento substitui os marcos do Documento 1. Como não há data prevista e
 | M3 – Teste interno do MVP | Testes com o professor e correções (ver seção 4) | 40 | 50 | Dezembro de 2027 |
 | V1 – Montagem completa | Missões M02 a M06, gabinete, modos Livre e Avaliação, painel do professor, liberação de missões, gamificação, bipes, BIOS e exercícios | 515 | 644 | Março de 2029 |
 | V2 – Instalação | Instalação de software e de sistema operacional | 160 | 200 | Agosto de 2029 |
-| V3 – Configuração | Configuração de BIOS, drivers e sistema | 140 | 175 | Dezembro de 2029 |
-| V4 – Diagnóstico | Diagnóstico de hardware e software | 160 | 200 | Maio de 2030 |
+| V3 – Configuração | Configuração de BIOS avançada, drivers oficiais 64-bit e segurança (`M09` e `M10`) | 140 | 175 | Concluída (`3.0.0-alpha`) |
+| V3.1 – Base Pré-V4 | EZ Debug LEDs 3D na placa-mãe, orçamento `R$` + Dual-Channel (`M04`), Teste de Estresse Térmico (`RN-TERM-01`), Assistente de Diagnóstico Guiado e Oficina de Reparos (`M11`) | — | — | Em validação (`3.1.0-alpha`) |
+| V4 – Diagnóstico | Diagnóstico avançado de hardware e software (expansão da Estante de Reparos) | 160 | 200 | Maio de 2030 |
 | V5 – Reparo | Bancada de Reparo, cenários de defeito e laudo técnico | 200 | 250 | Outubro de 2030 |
 | **Total** |  | **1.615** | **2.019** | **Outubro de 2030** |
 

@@ -475,6 +475,54 @@
       "explicacao": "Conta padrão para usuários finais, firewall ativo e atualizações de segurança são pilares da configuração segura de estações (RN-CFG-03).",
       "regras": ["RN-CFG-03"],
       "tags": ["RN-CFG-03", "permissoes", "firewall", "seguranca"]
+    },
+    {
+      "id": "q-m11-01",
+      "missao": "M11",
+      "nivel": "analise",
+      "enunciado": "Durante o diagnóstico de um PC na Oficina de Reparos, as ventoinhas giram mas a tela fica preta e o EZ Debug LED VGA permanece aceso (1 bipe longo + 2 curtos). Qual verificação deve ser feita primeiro?",
+      "opcoes": [
+        "Trocar a tabela de partições do SSD de GPT para MBR",
+        "Desligar a fonte (0) e conferir o cabo de alimentação auxiliar PCIe 6 pinos da GPU e o cabo de vídeo HDMI",
+        "Desativar o Firewall UFW no sistema operacional",
+        "Remover os espaçadores metálicos do gabinete"
+      ],
+      "correta": 1,
+      "explicacao": "O EZ Debug LED VGA associado a 1 bipe longo e 2 curtos indica falha de vídeo ou ausência de alimentação auxiliar PCIe na GPU (RN-08).",
+      "regras": ["RN-08"],
+      "tags": ["RN-08", "ez_debug_led", "diagnostico", "vga"]
+    },
+    {
+      "id": "q-m11-02",
+      "missao": "M11",
+      "nivel": "aplicacao",
+      "enunciado": "No Teste de Estresse Térmico pós-POST, a CPU atingiu 96 °C e o desempenho caiu para 54% (thermal throttling). Qual procedimento corretivo resolve definitivamente a falha?",
+      "opcoes": [
+        "Manter a fonte ligada e encostar a seringa sobre as pás da ventoinha",
+        "Desligar a fonte (0), conectar a pulseira ESD, retirar o cooler, aplicar pasta térmica sobre o IHS da CPU, reinstalar o cooler e repetir o teste",
+        "Aumentar a chave seletora da fonte de 115V para 230V em uma tomada 115V",
+        "Retirar um dos módulos de memória RAM DDR4"
+      ],
+      "correta": 1,
+      "explicacao": "Reaplicar a pasta térmica com a máquina desenergizada e proteção ESD restaura a transferência de calor e elimina o thermal throttling (RN-TERM-01).",
+      "regras": ["RN-TERM-01"],
+      "tags": ["RN-TERM-01", "termica", "throttling", "reparo"]
+    },
+    {
+      "id": "q-m11-03",
+      "missao": "M11",
+      "nivel": "integracao",
+      "enunciado": "Ao especificar uma estação de escritório com teto de R$ 2.450 e dois slots DDR4, por que escolher 2×8 GB DDR4 com fonte 500 W é superior a 1×8 GB com fonte 750 W?",
+      "opcoes": [
+        "Porque 2×8 GB habilita Dual-Channel (maior largura de banda) e a fonte 500 W entrega folga acima de +20% respeitando o orçamento (RN-ORC-01)",
+        "Porque fontes de 750 W não funcionam em placas-mãe ATX",
+        "Porque o modo Dual-Channel dispensa o uso de cooler na CPU",
+        "Porque 1 módulo de RAM consome mais energia que uma placa de vídeo dedicada"
+      ],
+      "correta": 0,
+      "explicacao": "Equilibrar Dual-Channel de memória e dimensionamento adequado da fonte otimiza desempenho e custo dentro do orçamento escolar (RN-05 / RN-ORC-01).",
+      "regras": ["RN-05", "RN-ORC-01"],
+      "tags": ["RN-ORC-01", "orcamento", "dual_channel", "especificacao"]
     }
   ]
 }

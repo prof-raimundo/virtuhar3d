@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 export interface TraceabilityEntry {
   storyId: string;
   title: string;
-  version: 'MVP' | 'V1';
+  version: 'MVP' | 'V1' | 'V2' | 'V3' | 'V3.1';
   criterion: string;
   testFile: string;
   testMatch: string;
@@ -167,6 +167,66 @@ export const TRACEABILITY_MATRIX: TraceabilityEntry[] = [
     testFile: 'e2e/virtuhar3d.e2e.spec.ts',
     testMatch:
       'US-13 (V1): Liberação de M02 pelo professor e montagem completa no gabinete com validação WCAG AA',
+  },
+  {
+    storyId: 'US-14',
+    title: 'Modo Avaliação, Meu Progresso e Ranking Opcional',
+    version: 'V1',
+    criterion:
+      'Cronômetro explícito sem dicas em Modo Avaliação, tela Meu Progresso e ranking sem exposição de erros (RN-16/RN-17)',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'US-14 e US-17 (V1): Modo Avaliação sem dicas, ativação do Ranking da Turma e Tela Meu Progresso',
+  },
+  {
+    storyId: 'US-V2',
+    title: 'Trilha de Instalação (Software e SO UEFI/GPT)',
+    version: 'V2',
+    criterion:
+      'Backup obrigatório (RN-SO-01), boot USB (RN-SO-02), particionamento GPT (RN-SO-03) e instalação Kubuntu com WCAG AA',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'V2 (Trilha de Instalação): Professor libera M08, aluno executa Backup -> BIOS USB -> GPT -> Kubuntu -> BIOS SSD com WCAG AA',
+  },
+  {
+    storyId: 'US-V3',
+    title: 'Trilha de Configuração (BIOS Avançada, Drivers e Segurança)',
+    version: 'V3',
+    criterion:
+      'BIOS AHCI/VT-x/XMP/Secure Boot (RN-CFG-01), drivers oficiais 64-bit (RN-CFG-02) e menor privilégio + UFW (RN-CFG-03)',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'V3 (Trilha de Configuração): Professor libera M09/M10, aluno executa BIOS Avançada (M09) e Drivers 64-bit + Segurança (M10) com WCAG AA',
+  },
+  {
+    storyId: 'US-ORC-01',
+    title: 'Orçamento em R$ e Dual-Channel (M04)',
+    version: 'V3.1',
+    criterion:
+      'Cálculo BOM em R$, detecção de Dual-Channel e bloqueio quando teto orçamentário é excedido (RN-ORC-01)',
+    testFile: 'rules/src/engine.test.ts',
+    testMatch:
+      'calcula orçamento BOM em R$, detecta Dual-Channel e bloqueia teto excedido (RN-ORC-01)',
+  },
+  {
+    storyId: 'US-DIAG-01',
+    title: 'EZ Debug LEDs 3D, Assistente de Diagnóstico e Teste Térmico (M11)',
+    version: 'V3.1',
+    criterion:
+      'Nós led_cpu/led_dram/led_vga/led_boot no GLB da placa-mãe, diagnóstico guiado e detecção de thermal throttling (RN-TERM-01)',
+    testFile: 'rules/src/engine.test.ts',
+    testMatch:
+      'diagnostica EZ Debug LEDs (DRAM/VGA/CPU/OK), assistente guiado e teste térmico (RN-TERM-01)',
+  },
+  {
+    storyId: 'US-DIAG-01',
+    title: 'EZ Debug LEDs 3D, Assistente de Diagnóstico e Teste Térmico (M11)',
+    version: 'V3.1',
+    criterion:
+      'Fluxo completo da Oficina de Reparos M11 (LED DRAM, PCIe 6p, thermal throttling, reaplicação de pasta e aprovação) com WCAG AA',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'V3.1 (Base Pré-V4): Orçamento R$ em M04 e Oficina de Reparos M11 (EZ Debug LEDs, Assistente Guiado e Teste Térmico) com WCAG AA',
   },
 ];
 

@@ -511,8 +511,14 @@ export function registerMissoesSessoesRoutes(
     ) {
       candidatas.push('instalador-seguro');
     }
-    if (missao.versao === 'V3' && pontuacao.aprovado) {
+    if (missao.versao === 'V3' && missao.trilha === 'configuracao' && pontuacao.aprovado) {
       candidatas.push('especialista-configuracao');
+    }
+    if (
+      (missao.trilha === 'diagnostico' || missao.trilha === 'reparo_hardware') &&
+      pontuacao.aprovado
+    ) {
+      candidatas.push('cacador-de-defeitos');
     }
 
     for (const insigniaId of candidatas) {

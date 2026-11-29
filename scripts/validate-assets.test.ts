@@ -16,7 +16,7 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     expect(report.errors).toEqual([]);
     expect(report.pecasChecked).toBe(28);
     expect(report.glbFilesChecked).toBeGreaterThanOrEqual(29);
-    expect(report.missionBudgets.length).toBe(11);
+    expect(report.missionBudgets.length).toBe(12);
     for (const budget of report.missionBudgets) {
       expect(budget.estimatedTriangles).toBeLessThanOrEqual(100_000);
     }
@@ -128,6 +128,10 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     expect(mobo.snapPoints).toContain('ponto_f_panel_reset');
     expect(mobo.snapPoints).toContain('ponto_sata1');
     expect(mobo.snapPoints).toContain('ponto_m2');
+    expect(mobo.nodes).toContain('led_cpu');
+    expect(mobo.nodes).toContain('led_dram');
+    expect(mobo.nodes).toContain('led_vga');
+    expect(mobo.nodes).toContain('led_boot');
     expect(mobo.extensionsUsed).toContain('EXT_meshopt_compression');
     expect(mobo.extensionsUsed).toContain('EXT_texture_webp');
 

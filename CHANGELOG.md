@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [3.1.0-alpha] - Integração de Base Pré-V4 (EZ Debug LEDs 3D, Orçamento R$, Teste Térmico & Oficina de Reparos M11)
+
+### Adicionado
+
+- **EZ Debug LEDs 3D na placa-mãe (`mak3d` + `virtuhar3d`)**: 4 sub-malhas emissivas (`led_cpu`, `led_dram`, `led_vga`, `led_boot`) adicionadas à `placa-mae-lga1151.glb` (AC-16 validado, 30,8 KiB Meshopt+WebP) com acendimento dinâmico em `BancadaScene.tsx` e indicador textual acessível no rodapé da bancada.
+- **Orçamento Real em Reais (`RN-ORC-01`) e Detecção de Dual-Channel**: campo `precoBrl` em todas as 28 peças (`content/data/pecas.json`), teto orçamentário `orcamentoMaxBrl: 2450` na `M04`, resumo ao vivo de orçamento/consumo/Dual-Channel na bancada e bloqueio educativo ao exceder o orçamento.
+- **Teste de Estresse Térmico & Benchmark (`RN-TERM-01`)**: ação pura `executar_teste_estresse` e aba **5. Teste Térmico & Benchmark** no `BiosSetupModal.tsx`, evidenciando _thermal throttling_ (96 °C) sem pasta térmica e validando estabilidade térmica pós-reparo.
+- **Assistente de Diagnóstico Guiado e Missão `M11` (`m11-oficina-reparos-diagnostico.json`)**: botão **Diagnosticar Sintoma** (`M03`, `M05` e `M11`) com perguntas investigativas de técnico, 3 novas questões graduadas (`q-m11-01..03`, total 33 questões) e concessão automática da insígnia `cacador-de-defeitos`.
+- **Documentação e Rastreabilidade atualizadas**: `docs/especificacao-completa.md` (Docs 7, 12 e 13), `scripts/traceability-report.ts` + `docs/rastreabilidade-mvp.md` (cobrindo MVP + V1 + V2 + V3 + V3.1) e `docs/validacao-m3.md` com roteiro atualizado de reteste manual.
+
 ## [3.0.0-alpha] - V3 — Trilha de Configuração (BIOS Avançada, Drivers Oficiais 64-bit e Segurança: M09 e M10)
 
 ### Adicionado

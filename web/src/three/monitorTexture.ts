@@ -32,7 +32,9 @@ export function createMonitorScreenTexture(
       const ehV3Seguranca = statusMensagem.startsWith('SISTEMA PROTEGIDO:');
       const ehV3Drivers = statusMensagem.startsWith('DRIVERS OFICIAIS:');
       const ehV3Bios = statusMensagem.startsWith('BIOS AVANÇADA:');
-      const ehVerde = ehKubuntu || ehApps || ehV3Seguranca || ehV3Drivers || ehV3Bios;
+      const ehEstresseOk = statusMensagem.startsWith('ESTRESSE OK:');
+      const ehVerde =
+        ehKubuntu || ehApps || ehV3Seguranca || ehV3Drivers || ehV3Bios || ehEstresseOk;
       ctx.fillStyle = ehVerde ? '#06201a' : '#071426';
       ctx.fillRect(0, 0, 512, 320);
       ctx.fillStyle = ehVerde ? '#10b981' : '#38bdf8';
@@ -44,13 +46,15 @@ export function createMonitorScreenTexture(
           ? 'KUBUNTU 26.04 LTS — UEFI GPT'
           : ehApps
             ? 'CENTRAL DE SOFTWARE — VERIFICADO'
-            : ehV3Seguranca
-              ? 'SEGURANÇA E HARDENING — OK'
-              : ehV3Drivers
-                ? 'GERENCIADOR DE DRIVERS 64-BIT'
-                : ehV3Bios
-                  ? 'UEFI AVANÇADO — OTIMIZADO'
-                  : 'VIRTUHAR3D BIOS POST v1.0',
+            : ehEstresseOk
+              ? 'TESTE TÉRMICO & BENCHMARK — OK'
+              : ehV3Seguranca
+                ? 'SEGURANÇA E HARDENING — OK'
+                : ehV3Drivers
+                  ? 'GERENCIADOR DE DRIVERS 64-BIT'
+                  : ehV3Bios
+                    ? 'UEFI AVANÇADO — OTIMIZADO'
+                    : 'VIRTUHAR3D BIOS POST v1.0',
         18,
         27,
       );
@@ -78,45 +82,55 @@ export function createMonitorScreenTexture(
               statusMensagem,
               'Estação pronta para entrega à secretaria.',
             ]
-          : ehV3Seguranca
+          : ehEstresseOk
             ? [
-                'Conta  : aluno.lab -> Usuário Padrão [OK]',
-                'Net    : Firewall UFW Ativo [OK]',
-                'Patch  : Atualizações Automáticas ON [OK]',
-                'Policy : Menor Privilégio aplicado [OK]',
+                'CPU Load : 100% Estabilizada (< 85 C) [OK]',
+                'Thermal  : Sem Thermal Throttling [OK]',
+                'Cooling  : Pasta térmica + PWM OK [OK]',
+                'DebugLED : CPU/DRAM/VGA/BOOT OK [OK]',
                 '',
                 statusMensagem,
-                'Estação configurada e protegida.',
+                'Estação aprovada na Oficina de Reparos.',
               ]
-            : ehV3Drivers
+            : ehV3Seguranca
               ? [
-                  'Arch   : Linux x86_64 (64-bit) [OK]',
-                  'Origin : Repositório Oficial Assinado [OK]',
-                  'Bus    : Chipset + PCIe configurados [OK]',
+                  'Conta  : aluno.lab -> Usuário Padrão [OK]',
+                  'Net    : Firewall UFW Ativo [OK]',
+                  'Patch  : Atualizações Automáticas ON [OK]',
+                  'Policy : Menor Privilégio aplicado [OK]',
                   '',
                   statusMensagem,
-                  'Prossiga para Permissões e Segurança.',
+                  'Estação configurada e protegida.',
                 ]
-              : ehV3Bios
+              : ehV3Drivers
                 ? [
-                    'SATA   : Modo AHCI (NCQ + TRIM) [OK]',
-                    'CPU    : Intel VT-x Virtualização [OK]',
-                    'Memory : Perfil XMP DDR4-2666 MHz [OK]',
-                    'Boot   : UEFI Secure Boot Ativo [OK]',
+                    'Arch   : Linux x86_64 (64-bit) [OK]',
+                    'Origin : Repositório Oficial Assinado [OK]',
+                    'Bus    : Chipset + PCIe configurados [OK]',
                     '',
                     statusMensagem,
-                    'Firmware UEFI pronto para o laboratório.',
+                    'Prossiga para Permissões e Segurança.',
                   ]
-                : [
-                    'Board : VH3D-LGA1151 (ATX / DDR4)',
-                    'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
-                    'Fan   : CPU_FAN 1480 RPM [OK]',
-                    'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
-                    'Power : Fonte 500W Nominal (+20% Margem) [OK]',
-                    '',
-                    'POST Concluído sem erros.',
-                    'Pressione DEL para BIOS ou conclua a missão.',
-                  ];
+                : ehV3Bios
+                  ? [
+                      'SATA   : Modo AHCI (NCQ + TRIM) [OK]',
+                      'CPU    : Intel VT-x Virtualização [OK]',
+                      'Memory : Perfil XMP DDR4-2666 MHz [OK]',
+                      'Boot   : UEFI Secure Boot Ativo [OK]',
+                      '',
+                      statusMensagem,
+                      'Firmware UEFI pronto para o laboratório.',
+                    ]
+                  : [
+                      'Board : VH3D-LGA1151 (ATX / DDR4)',
+                      'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
+                      'Fan   : CPU_FAN 1480 RPM [OK]',
+                      'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
+                      'Power : Fonte 500W Nominal (+20% Margem) [OK]',
+                      '',
+                      'POST Concluído sem erros.',
+                      'Pressione DEL para BIOS ou conclua a missão.',
+                    ];
       linhas.forEach((linha, idx) => {
         ctx.fillStyle = linha.includes('[OK]') ? '#4ade80' : '#e2e8f0';
         ctx.fillText(linha, 20, 78 + idx * 28);

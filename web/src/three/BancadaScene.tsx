@@ -3,7 +3,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { EstadoBancada, OrientacaoEncaixe, PecaCatalogo } from '@virtuhar3d/rules';
+import type {
+  EstadoBancada,
+  LedDebugEstado,
+  OrientacaoEncaixe,
+  PecaCatalogo,
+} from '@virtuhar3d/rules';
 import {
   TRIANGLE_BUDGET_MAX,
   disposeGlbInstance,
@@ -166,6 +171,7 @@ interface GlbPartInstanceProps {
   tensaoSeletorFonte: 115 | 230;
   fonteDanificadaSobretensao: boolean;
   postExibido: boolean;
+  ledDebugAtivo: LedDebugEstado;
   statusMonitor: string;
   onLoaded: (
     instanceKey: string,
@@ -190,6 +196,7 @@ function GlbPartInstance({
   tensaoSeletorFonte,
   fonteDanificadaSobretensao,
   postExibido,
+  ledDebugAtivo,
   statusMonitor,
   onLoaded,
   onUnloaded,
@@ -269,7 +276,12 @@ function GlbPartInstance({
     }
     asset.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-        if (obj.name === 'tela' || obj.name === 'interruptor' || obj.name === 'botao_power') {
+        if (
+          obj.name === 'tela' ||
+          obj.name === 'interruptor' ||
+          obj.name === 'botao_power' ||
+          obj.name.startsWith('led_')
+        ) {
           return;
         }
         if (highlighted) {
@@ -346,8 +358,36 @@ function GlbPartInstance({
         botao.material.emissive.set(postExibido ? '#22d3ee' : '#0f172a');
         botao.material.emissiveIntensity = postExibido ? 0.8 : 0.1;
       }
+    } else if (pecaId === 'placa-mae-lga1151') {
+      const ledsConfig: Array<{ nome: string; ativo: boolean; cor: string; intensidade: number }> =
+        [
+          { nome: 'led_cpu', ativo: ledDebugAtivo === 'cpu', cor: '#ef4444', intensidade: 1.5 },
+          { nome: 'led_dram', ativo: ledDebugAtivo === 'dram', cor: '#f59e0b', intensidade: 1.5 },
+          { nome: 'led_vga', ativo: ledDebugAtivo === 'vga', cor: '#f97316', intensidade: 1.5 },
+          {
+            nome: 'led_boot',
+            ativo: ledDebugAtivo === 'boot' || ledDebugAtivo === 'ok',
+            cor: ledDebugAtivo === 'ok' ? '#22c55e' : '#eab308',
+            intensidade: ledDebugAtivo === 'ok' ? 0.9 : 1.5,
+          },
+        ];
+      for (const cfg of ledsConfig) {
+        const ledObj = asset.scene.getObjectByName(cfg.nome);
+        if (ledObj instanceof THREE.Mesh && ledObj.material instanceof THREE.MeshStandardMaterial) {
+          ledObj.material.emissive.set(cfg.ativo ? cfg.cor : '#0f172a');
+          ledObj.material.emissiveIntensity = cfg.ativo ? cfg.intensidade : 0.05;
+        }
+      }
     }
-  }, [asset, pecaId, fonteLigada, tensaoSeletorFonte, fonteDanificadaSobretensao, postExibido]);
+  }, [
+    asset,
+    pecaId,
+    fonteLigada,
+    tensaoSeletorFonte,
+    fonteDanificadaSobretensao,
+    postExibido,
+    ledDebugAtivo,
+  ]);
 
   // Rotação contínua das ventoinhas (cooler, fonte e GPU) quando energizadas
   useFrame((_, delta) => {
@@ -616,6 +656,7 @@ export interface BancadaSceneProps {
   activeSnapPoint: string | null;
   hoveredLabel: string | null;
   statusMonitor: string;
+  ledDebugAtivo?: LedDebugEstado;
   onHoverChange: (label: string | null) => void;
   onSelectInstalled: (ponto: string, pecaId: string) => void;
   onSnapAttempt: (pecaId: string, ponto: string) => void;
@@ -631,6 +672,7 @@ export function BancadaScene({
   selectedOrientacao = 0,
   activeSnapPoint,
   statusMonitor,
+  ledDebugAtivo = 'off',
   onHoverChange,
   onSelectInstalled,
   onSnapAttempt,
@@ -1032,6 +1074,7 @@ export function BancadaScene({
               tensaoSeletorFonte={estado.tensaoSeletorFonte ?? 115}
               fonteDanificadaSobretensao={Boolean(estado.fonteDanificadaSobretensao)}
               postExibido={estado.postExibido}
+              ledDebugAtivo={ledDebugAtivo}
               statusMonitor={statusMonitor}
               onLoaded={handleInstanceLoaded}
               onUnloaded={handleInstanceUnloaded}

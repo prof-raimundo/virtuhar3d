@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   Power,
   RotateCcw,
   RotateCw,
+  Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -28,13 +30,16 @@ import {
 import {
   MOTOR_REGRAS_VERSAO,
   TOMADAS_ELETRICAS,
+  calcularOrcamentoBancada,
   calcularPontuacao,
   criarEstadoInicial,
   criarEventoQuestaoRespondida,
   criarEventoSessaoConcluida,
   criarEventoSessaoIniciada,
   derivarEventos,
+  diagnosticarLedDebug,
   executarAcaoBancada,
+  gerarDiagnosticoAssistido,
   serializarEventoParaApi,
   type AcaoBancada,
   type EstadoBancada,
@@ -144,11 +149,14 @@ export function BancadaWorkspace({
   const [biosAbaInicial, setBiosAbaInicial] = useState<BiosTab>('hardware');
   const [sistemaAberto, setSistemaAberto] = useState(false);
   const [configAberta, setConfigAberta] = useState(false);
+  const [assistenteDiagnosticoAberto, setAssistenteDiagnosticoAberto] = useState(false);
   const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
 
   const ehMissaoV2Sistema =
     missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so';
-  const ehMissaoV3Config = missao.versao === 'V3';
+  const ehMissaoV3Config = missao.versao === 'V3' && missao.trilha === 'configuracao';
+  const ehMissaoDiagnostico =
+    missao.trilha === 'diagnostico' || missao.id === 'M03' || missao.id === 'M05';
 
   const abrirBios = useCallback((aba: BiosTab = 'hardware') => {
     setBiosAbaInicial(aba);
@@ -283,7 +291,8 @@ export function BancadaWorkspace({
         acao.tipo === 'desinstalar_software' ||
         acao.tipo === 'configurar_bios_avancada' ||
         acao.tipo === 'instalar_driver' ||
-        acao.tipo === 'configurar_seguranca_sistema'
+        acao.tipo === 'configurar_seguranca_sistema' ||
+        acao.tipo === 'executar_teste_estresse'
       ) {
         setLegendaAudio(emitAudioCue('encaixe', audioMuted));
       }
@@ -436,7 +445,10 @@ export function BancadaWorkspace({
             });
           }
         } else if (estadoRef.current.postExibido && missao.id !== 'M00') {
-          abrirBios('hardware');
+          const prox = missao.passos.find(
+            (p) => !estadoRef.current.passosConcluidos.includes(p.id),
+          );
+          abrirBios(prox?.acaoEsperada.tipo === 'executar_teste_estresse' ? 'termica' : 'hardware');
         }
         return;
       }
@@ -640,30 +652,45 @@ export function BancadaWorkspace({
   );
   const ordemBootModal = ordemBootSalva ?? ordemBootPadrao;
 
+  const ledDebugAtivo = useMemo(
+    () => diagnosticarLedDebug(estado, ultimoResultado, catalogo),
+    [estado, ultimoResultado, catalogo],
+  );
+  const resumoOrcamento = useMemo(
+    () => calcularOrcamentoBancada(estado, catalogo, regras),
+    [estado, catalogo, regras],
+  );
+  const guiaDiagnostico = useMemo(
+    () => gerarDiagnosticoAssistido(estado, ultimoResultado, catalogo, missao),
+    [estado, ultimoResultado, catalogo, missao],
+  );
+
   const statusMonitorTexto = estado.soInstalado
     ? `SO INSTALADO: ${estado.soInstalado}`
-    : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
-        estado.segurancaSistema.firewallAtivo &&
-        estado.segurancaSistema.atualizacoesAutomaticas
-      ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
-      : (estado.driversInstalados?.length ?? 0) > 0
-        ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
-        : estado.biosAvancada?.modoSata === 'AHCI' &&
-            estado.biosAvancada.virtualizacaoVtx &&
-            estado.biosAvancada.perfilXmp &&
-            estado.biosAvancada.secureBoot
-          ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
-          : (estado.softwaresInstalados?.length ?? 0) > 0
-            ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
-            : estado.postExibido
-              ? 'POST OK'
-              : estado.fonteDanificadaSobretensao
-                ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
-                : !estado.instaladas['ponto_fonte']
-                  ? 'Sem energia (fonte ausente)'
-                  : !estado.fonteLigada
-                    ? 'Fonte desligada (chave em 0)'
-                    : 'Aguardando jump PWR_SW';
+    : estado.testeEstresseAprovado
+      ? 'ESTRESSE OK: CPU ESTÁVEL (< 85 °C)'
+      : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
+          estado.segurancaSistema.firewallAtivo &&
+          estado.segurancaSistema.atualizacoesAutomaticas
+        ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
+        : (estado.driversInstalados?.length ?? 0) > 0
+          ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
+          : estado.biosAvancada?.modoSata === 'AHCI' &&
+              estado.biosAvancada.virtualizacaoVtx &&
+              estado.biosAvancada.perfilXmp &&
+              estado.biosAvancada.secureBoot
+            ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
+            : (estado.softwaresInstalados?.length ?? 0) > 0
+              ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
+              : estado.postExibido
+                ? 'POST OK'
+                : estado.fonteDanificadaSobretensao
+                  ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+                  : !estado.instaladas['ponto_fonte']
+                    ? 'Sem energia (fonte ausente)'
+                    : !estado.fonteLigada
+                      ? 'Fonte desligada (chave em 0)'
+                      : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -918,9 +945,11 @@ export function BancadaWorkspace({
               disabled={!estado.postExibido}
               onClick={() =>
                 abrirBios(
-                  ehMissaoV3Config && proximoPasso?.acaoEsperada.tipo === 'configurar_bios_avancada'
+                  proximoPasso?.acaoEsperada.tipo === 'configurar_bios_avancada'
                     ? 'avancado'
-                    : 'hardware',
+                    : proximoPasso?.acaoEsperada.tipo === 'executar_teste_estresse'
+                      ? 'termica'
+                      : 'hardware',
                 )
               }
               title={
@@ -968,6 +997,23 @@ export function BancadaWorkspace({
             >
               <Sliders className="h-4 w-4 text-indigo-300" aria-hidden="true" />
               <span>Configuração do Sistema</span>
+            </button>
+          )}
+
+          {/* Assistente de Diagnóstico Guiado (Oficina de Reparos: M03, M05 e M11) */}
+          {ehMissaoDiagnostico && (
+            <button
+              type="button"
+              onClick={() => setAssistenteDiagnosticoAberto((v) => !v)}
+              aria-pressed={assistenteDiagnosticoAberto}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                assistenteDiagnosticoAberto
+                  ? 'border-amber-500 bg-amber-950 text-amber-100'
+                  : 'border-amber-700 bg-slate-900 text-amber-200 hover:bg-slate-800'
+              }`}
+            >
+              <Search className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <span>Diagnosticar Sintoma</span>
             </button>
           )}
 
@@ -1118,6 +1164,12 @@ export function BancadaWorkspace({
                             <span className="text-amber-300">ESD</span>
                           </>
                         )}
+                        {missao.orcamentoMaxBrl !== undefined && (peca.precoBrl ?? 0) > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-emerald-300">R$ {peca.precoBrl}</span>
+                          </>
+                        )}
                       </div>
                     </button>
                   </li>
@@ -1137,6 +1189,7 @@ export function BancadaWorkspace({
             activeSnapPoint={activeSnapPoint}
             hoveredLabel={hoveredLabel}
             statusMonitor={statusMonitorTexto}
+            ledDebugAtivo={ledDebugAtivo}
             onHoverChange={setHoveredLabel}
             onSelectInstalled={handleSelectInstalled}
             onSnapAttempt={handleSnapAttempt}
@@ -1222,6 +1275,24 @@ export function BancadaWorkspace({
                     Abrir Configuração do Sistema
                   </button>
                 )}
+              </div>
+            )}
+
+          {/* Banner contextual Oficina de Reparos após POST para executar Teste Térmico & Benchmark */}
+          {missao.trilha === 'diagnostico' &&
+            estado.postExibido &&
+            !missaoProntaParaConcluir &&
+            !biosAberta && (
+              <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-amber-700 bg-slate-900/95 px-4 py-3 text-sm text-amber-100 shadow-lg">
+                <Activity className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
+                <span>POST confirmado! Valide a temperatura sob carga de 100%:</span>
+                <button
+                  type="button"
+                  onClick={() => abrirBios('termica')}
+                  className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                >
+                  Abrir Teste Térmico &amp; Benchmark
+                </button>
               </div>
             )}
 
@@ -1342,7 +1413,62 @@ export function BancadaWorkspace({
                 <span>Prévia: {pontuacao.notaTotal}/100</span>
                 <span>Tempo: {elapsedSeg}s</span>
               </div>
+              {missao.orcamentoMaxBrl !== undefined && (
+                <div
+                  role="status"
+                  aria-label="Resumo de orçamento e memória"
+                  className={`mt-2 rounded-lg border px-2.5 py-2 text-xs ${
+                    resumoOrcamento.totalBrl > missao.orcamentoMaxBrl
+                      ? 'border-red-700 bg-red-950/60 text-red-100'
+                      : 'border-emerald-800 bg-emerald-950/40 text-emerald-100'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono font-semibold tabular-nums">
+                    <span>Orçamento: R$ {resumoOrcamento.totalBrl}</span>
+                    <span>Teto: R$ {missao.orcamentoMaxBrl}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] opacity-90">
+                    Consumo: {resumoOrcamento.consumoTotalW}W ·{' '}
+                    {resumoOrcamento.dualChannelAtivo ? 'Dual-Channel ✓' : 'Single-Channel'}
+                  </p>
+                </div>
+              )}
             </div>
+
+            {assistenteDiagnosticoAberto && (
+              <section
+                aria-label="Assistente de Diagnóstico Guiado"
+                className="mx-2 mt-2 rounded-lg border border-amber-700 bg-amber-950/35 p-2.5 text-xs text-amber-100"
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold text-amber-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Assistente de Diagnóstico</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAssistenteDiagnosticoAberto(false)}
+                    className="text-xs text-slate-300 hover:text-white"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <p className="mt-1 font-medium text-white">{guiaDiagnostico.sintoma}</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-200">
+                  {guiaDiagnostico.perguntasTecnicas.map((pergunta) => (
+                    <li key={pergunta}>{pergunta}</li>
+                  ))}
+                </ul>
+                <p className="mt-1.5 border-t border-amber-800/60 pt-1.5 text-amber-200">
+                  <strong>Próximo teste:</strong> {guiaDiagnostico.proximoTesteSugerido}
+                </p>
+                {guiaDiagnostico.causaRaizResumo && (
+                  <p className="mt-1 text-emerald-200">
+                    <strong>Causa-raiz provável:</strong> {guiaDiagnostico.causaRaizResumo}
+                  </p>
+                )}
+              </section>
+            )}
 
             {dicaAtual && (
               <div
@@ -1464,10 +1590,27 @@ export function BancadaWorkspace({
           </div>
         </div>
 
-        <span className="font-mono text-sm tabular-nums text-slate-300">
-          ESD: {estado.violacoesEsd} · Ordem: {estado.errosOrdem} · Compat:{' '}
-          {estado.pecasRecusadasCompatibilidade.length}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {estado.fonteLigada && ledDebugAtivo !== 'off' && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs font-bold uppercase ${
+                ledDebugAtivo === 'ok'
+                  ? 'border-emerald-700 bg-emerald-950 text-emerald-200'
+                  : 'border-amber-600 bg-amber-950 text-amber-100'
+              }`}
+            >
+              <span>
+                {ledDebugAtivo === 'ok'
+                  ? 'EZ Debug LED: POST OK'
+                  : `EZ Debug LED: ${ledDebugAtivo.toUpperCase()}`}
+              </span>
+            </span>
+          )}
+          <span className="font-mono text-sm tabular-nums text-slate-300">
+            ESD: {estado.violacoesEsd} · Ordem: {estado.errosOrdem} · Compat:{' '}
+            {estado.pecasRecusadasCompatibilidade.length}
+          </span>
+        </div>
       </footer>
 
       {/* Modal de Setup da BIOS / UEFI (US-18 / RF-26 / V3 Avançado) */}
@@ -1494,6 +1637,7 @@ export function BancadaWorkspace({
             ...config,
           })
         }
+        onRunStressTest={() => aplicarAcao({ tipo: 'executar_teste_estresse' })}
         onEmitCaption={setLegendaAudio}
         onClose={() => setBiosAberta(false)}
       />

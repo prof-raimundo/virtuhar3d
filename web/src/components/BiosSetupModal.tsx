@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowDown,
   ArrowUp,
@@ -11,10 +12,16 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { EstadoBancada, PecaCatalogo, ResultadoRegra } from '@virtuhar3d/rules';
+import {
+  calcularOrcamentoBancada,
+  simularTesteEstresseTermico,
+  type EstadoBancada,
+  type PecaCatalogo,
+  type ResultadoRegra,
+} from '@virtuhar3d/rules';
 import { emitAudioCue, type AudioCueType } from '../audio/biosAudio.js';
 
-export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado';
+export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado' | 'termica';
 
 interface BiosSetupModalProps {
   open: boolean;
@@ -30,6 +37,7 @@ interface BiosSetupModalProps {
     perfilXmp: boolean;
     secureBoot: boolean;
   }) => ResultadoRegra;
+  onRunStressTest?: () => ResultadoRegra;
   onEmitCaption: (caption: string) => void;
   onClose: () => void;
 }
@@ -90,6 +98,7 @@ export function BiosSetupModal({
   ordemBootAtual,
   onSaveBootOrder,
   onSaveAdvancedBios,
+  onRunStressTest,
   onEmitCaption,
   onClose,
 }: BiosSetupModalProps) {
@@ -103,6 +112,7 @@ export function BiosSetupModal({
   const [perfilXmp, setPerfilXmp] = useState<boolean>(estado.biosAvancada?.perfilXmp ?? false);
   const [secureBoot, setSecureBoot] = useState<boolean>(estado.biosAvancada?.secureBoot ?? false);
   const [feedbackAvancado, setFeedbackAvancado] = useState<ResultadoRegra | null>(null);
+  const [feedbackEstresse, setFeedbackEstresse] = useState<ResultadoRegra | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -115,9 +125,19 @@ export function BiosSetupModal({
       setPerfilXmp(estado.biosAvancada?.perfilXmp ?? false);
       setSecureBoot(estado.biosAvancada?.secureBoot ?? false);
       setFeedbackAvancado(null);
+      setFeedbackEstresse(null);
     }
     wasOpenRef.current = open;
   }, [open, abaInicial, ordemBootAtual, estado.biosAvancada]);
+
+  const simulacaoTermica = useMemo(
+    () => simularTesteEstresseTermico(estado, catalogo),
+    [estado, catalogo],
+  );
+  const resumoHardwareOrcamento = useMemo(
+    () => calcularOrcamentoBancada(estado, catalogo),
+    [estado, catalogo],
+  );
 
   const hardwareDetectado = useMemo(() => {
     const instaladas = Object.values(estado.instaladas)
@@ -273,6 +293,22 @@ export function BiosSetupModal({
             >
               <Sliders className="h-4 w-4" aria-hidden="true" />
               <span>4. Configuração Avançada</span>
+            </button>
+          )}
+          {onRunStressTest && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={aba === 'termica'}
+              onClick={() => setAba('termica')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                aba === 'termica'
+                  ? 'bg-sky-700 text-white'
+                  : 'border border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              <span>5. Teste Térmico &amp; Benchmark</span>
             </button>
           )}
         </div>
@@ -522,6 +558,114 @@ export function BiosSetupModal({
               >
                 <Sliders className="h-4 w-4" aria-hidden="true" />
                 <span>Aplicar Configuração Avançada</span>
+              </button>
+            </section>
+          )}
+
+          {aba === 'termica' && onRunStressTest && (
+            <section
+              aria-label="Teste de estresse térmico e benchmark pós-POST"
+              className="space-y-4"
+            >
+              <p className="text-sm text-slate-300">
+                Submeta o processador, a memória RAM e o sistema de refrigeração a carga simulada de
+                100% para detectar <em>thermal throttling</em>, validar a pasta térmica e conferir o
+                desempenho em Dual-Channel:
+              </p>
+
+              {feedbackEstresse && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+                    feedbackEstresse.permitido
+                      ? 'border-emerald-700 bg-emerald-950/70 text-emerald-100'
+                      : 'border-red-700 bg-red-950/80 text-red-100'
+                  }`}
+                >
+                  {feedbackEstresse.permitido ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="font-semibold">{feedbackEstresse.mensagem}</p>
+                    {feedbackEstresse.comoCorrigir && (
+                      <p className="mt-0.5 text-xs opacity-90">
+                        Como corrigir: {feedbackEstresse.comoCorrigir}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3.5">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                    Temp. Repouso / Carga
+                  </dt>
+                  <dd
+                    className={`mt-1 font-mono text-base font-bold ${
+                      simulacaoTermica.throttling ? 'text-red-400' : 'text-emerald-300'
+                    }`}
+                  >
+                    {simulacaoTermica.temperaturaIdleC} °C / {simulacaoTermica.temperaturaLoadC} °C
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3.5">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                    Clock / CPU_FAN
+                  </dt>
+                  <dd className="mt-1 font-mono text-base font-bold text-slate-50">
+                    {simulacaoTermica.fatorDesempenhoPct}% · {simulacaoTermica.rpmCooler} RPM
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3.5">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                    Memória / Benchmark
+                  </dt>
+                  <dd className="mt-1 font-mono text-base font-bold text-sky-300">
+                    {resumoHardwareOrcamento.dualChannelAtivo ? 'Dual-Channel' : 'Single-Channel'} ·{' '}
+                    {simulacaoTermica.scoreBenchmark} pts
+                  </dd>
+                </div>
+              </dl>
+
+              <div
+                className={`rounded-lg border p-3.5 text-xs ${
+                  simulacaoTermica.throttling
+                    ? 'border-amber-700 bg-amber-950/40 text-amber-100'
+                    : 'border-emerald-800 bg-emerald-950/30 text-emerald-100'
+                }`}
+              >
+                <p className="font-semibold">
+                  {simulacaoTermica.throttling
+                    ? 'Alerta de Estabilidade (RN-TERM-01): Thermal Throttling previsto sob carga!'
+                    : 'Previsão térmica segura: pasta térmica aplicada e dissipação dentro do limite.'}
+                </p>
+                <p className="mt-1 opacity-90">{simulacaoTermica.diagnostico}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const res = onRunStressTest();
+                  setFeedbackEstresse(res);
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <Activity className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {estado.testeEstresseAprovado
+                    ? 'Reexecutar Teste de Estresse Térmico (Aprovado ✓)'
+                    : 'Executar Teste de Estresse Térmico'}
+                </span>
               </button>
             </section>
           )}

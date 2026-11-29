@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M11",
+  "titulo": "Oficina de Reparos: EZ Debug LEDs, diagnóstico assistido e teste térmico",
+  "trilha": "diagnostico",
+  "versao": "V3",
+  "etiqueta": {
+    "modulo": "Módulo V — Manutenção corretiva, diagnóstico por LEDs e estabilidade térmica",
+    "aulas": [47, 48, 49]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Multimídia — EEEP (Estante de Reparos #01)",
+    "equipamento": "Estação Desktop Mid-Tower ATX com GPU Dedicada",
+    "relato": "O equipamento veio para a bancada de reparo com três problemas combinados: ao tentar ligar, não dá vídeo (observe os EZ Debug LEDs da placa-mãe e os bipes POST) e, mesmo após inicializar, o aluno relatou travamentos e superaquecimento sob carga. Use o Assistente de Diagnóstico, corrija RAM, energia PCIe e pasta térmica com segurança ESD e aprove a estação no Teste de Estresse Térmico."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m11-1",
+      "pergunta": "Em uma placa-mãe com EZ Debug LEDs (CPU, DRAM, VGA, BOOT), o que indica o LED DRAM aceso acompanhado de 3 bipes curtos?",
+      "opcoes": [
+        "Que o monitor HDMI está sem energia elétrica",
+        "Falha ou ausência de memória RAM compatível nos slots DIMM, impedindo o avanço do POST",
+        "Que o SSD precisa ser formatado em MBR",
+        "Que a pasta térmica está perfeitamente aplicada"
+      ],
+      "correta": 1,
+      "explicacao": "O EZ Debug LED DRAM isola visualmente falhas de detecção ou encaixe da memória RAM durante o autoteste POST (RN-02 / RN-10).",
+      "regras": ["RN-02", "RN-10"]
+    },
+    {
+      "id": "cp-m11-2",
+      "pergunta": "Um computador liga normalmente e exibe POST, mas atinge 96 °C e sofre queda brusca de desempenho (thermal throttling) no Teste de Estresse. Qual é a causa mais provável na bancada?",
+      "opcoes": [
+        "Cabo de força NBR em tomada 115V",
+        "Ausência ou ressecamento da pasta térmica entre o processador e a base do cooler",
+        "Modo SATA configurado em AHCI",
+        "Uso de dois módulos de memória em Dual-Channel"
+      ],
+      "correta": 1,
+      "explicacao": "Sem pasta térmica, microbolhas de ar reduzem a condução de calor para o dissipador, disparando thermal throttling sob carga (RN-TERM-01).",
+      "regras": ["RN-TERM-01"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Fluxo técnico de diagnóstico: EZ Debug LEDs, bipes POST e estabilidade térmica",
+    "topicos": [
+      "Leia os 4 EZ Debug LEDs na borda direita da placa-mãe: CPU (vermelho), DRAM (âmbar), VGA (laranja) e BOOT (amarelo) — todos apagam quando o POST passa.",
+      "Em manutenção corretiva, desligue sempre a fonte (0) e conecte a pulseira ESD antes de instalar RAM, cabos PCIe ou retirar o cooler para reaplicar pasta térmica.",
+      "Após o POST, rode o Teste de Estresse Térmico (no Setup BIOS / Monitor) para confirmar estabilidade abaixo de 85 °C sem thermal throttling (RN-TERM-01)."
+    ],
+    "glossario": [
+      {
+        "termo": "EZ Debug LED",
+        "definicao": "Conjunto de 4 LEDs SMD na placa-mãe (CPU, DRAM, VGA, BOOT) que aponta visualmente em qual etapa o POST travou."
+      },
+      {
+        "termo": "Thermal Throttling",
+        "definicao": "Mecanismo de autoproteção do processador que reduz drasticamente o clock e o desempenho quando a temperatura excede o limite seguro."
+      }
+    ]
+  },
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "ram-ddr4-8gb",
+    "cabo-pcie-6p",
+    "pasta-termica",
+    "cooler-lga1151"
+  ],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": false,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de intervir na máquina da oficina",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "instalar-ram-1",
+      "descricao": "Instalar o 1º módulo DDR4 8 GB no slot 1 (corrigindo falha do LED DRAM)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram1" },
+      "dica": "Use o Assistente de Diagnóstico: o EZ Debug LED DRAM indica ausência de memória RAM DDR4."
+    },
+    {
+      "id": "instalar-ram-2",
+      "descricao": "Instalar o 2º módulo DDR4 8 GB no slot 2 para habilitar Dual-Channel",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "ram-ddr4-8gb", "em": "ponto_ram2" }
+    },
+    {
+      "id": "conectar-pcie-gpu",
+      "descricao": "Conectar o cabo auxiliar PCIe 6 pinos na GPU dedicada (corrigindo falha do LED VGA)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": {
+        "tipo": "conectar_cabo",
+        "peca": "cabo-pcie-6p",
+        "em": "ponto_pcie_energia"
+      },
+      "dica": "Com a fonte desligada (0), ligue o cabo PCIe 6 pinos no conector superior da placa de vídeo."
+    },
+    {
+      "id": "aplicar-pasta-reparo",
+      "descricao": "Retirar o cooler (clique no cooler em 3D → Retirar peça) e aplicar pasta térmica sobre a CPU",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "aplicar_pasta", "peca": "pasta-termica", "em": "ponto_soquete" },
+      "dica": "Clique sobre o cooler da CPU na cena 3D, clique em 'Retirar peça (Delete)' e aplique a seringa de pasta térmica."
+    },
+    {
+      "id": "reinstalar-cooler",
+      "descricao": "Reinstalar o Cooler Box PWM sobre o processador após aplicar a pasta térmica",
+      "preRequisitos": ["aplicar-pasta-reparo"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "cooler-lga1151", "em": "ponto_soquete" }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar POST com todos os EZ Debug LEDs apagados",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "aprovar-teste-estresse",
+      "descricao": "Abrir Setup BIOS → aba 5 (Teste Térmico & Benchmark) e aprovar a estabilidade térmica (< 85 °C)",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "executar_teste_estresse",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Após o POST, abra 'Setup BIOS' → aba 5 (Teste Térmico) e clique em 'Executar Teste de Estresse Térmico'."
+    }
+  ],
+  "tempoReferenciaSeg": 600,
+  "cartoes": [
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "instalar-ram-1",
+      "titulo": "Diagnóstico visual com EZ Debug LEDs",
+      "conteudo": "Observe os 4 LEDs próximos ao conector ATX 24P da placa-mãe: DRAM âmbar acusa falta de memória; VGA laranja acusa GPU sem cabo PCIe 6p ou monitor desconectado."
+    },
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "aplicar-pasta-reparo",
+      "titulo": "Por que retirar o cooler antes da pasta térmica? (RN-TERM-01)",
+      "conteudo": "Uma estação sem pasta térmica pode até dar POST, mas superaquece acima de 95 °C em carga total e falha no Teste de Estresse Térmico."
+    }
+  ],
+  "questoes": ["q-m11-01", "q-m11-02", "q-m11-03"]
+}

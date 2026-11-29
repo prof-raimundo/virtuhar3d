@@ -25,6 +25,7 @@ export interface PecaBase {
   pontosDeEncaixe: string[];
   sensivelESD: boolean;
   consumoW: number;
+  precoBrl?: number;
   descricao: string;
   textoAlternativo: string;
 }
@@ -217,7 +218,8 @@ export interface PassoMissaoDefinicao {
       | 'desinstalar_software'
       | 'configurar_bios_avancada'
       | 'instalar_driver'
-      | 'configurar_seguranca_sistema';
+      | 'configurar_seguranca_sistema'
+      | 'executar_teste_estresse';
     peca: string;
     em: string;
   };
@@ -228,6 +230,7 @@ export interface MissaoDefinicao {
   id: string;
   titulo: string;
   tempoReferenciaSeg: number;
+  orcamentoMaxBrl?: number;
   ordemServico?: {
     cliente: string;
     equipamento: string;
@@ -279,6 +282,41 @@ export interface EstadoBancada {
     firewallAtivo: boolean;
     atualizacoesAutomaticas: boolean;
   };
+  testeEstresseAprovado?: boolean;
+}
+
+export type LedDebugEstado = 'off' | 'cpu' | 'dram' | 'vga' | 'boot' | 'ok';
+
+export interface ResumoOrcamentoBancada {
+  totalBrl: number;
+  consumoTotalW: number;
+  fontePotenciaW: number;
+  margemFonteRecomendadaW: number;
+  margemFonteOk: boolean;
+  dualChannelAtivo: boolean;
+  ramTotalGb: number;
+  itens: Array<{ ponto: string; pecaId: string; nome: string; precoBrl: number; consumoW: number }>;
+}
+
+export interface ResultadoTesteEstresse {
+  aprovado: boolean;
+  temperaturaIdleC: number;
+  temperaturaLoadC: number;
+  rpmCooler: number;
+  throttling: boolean;
+  fatorDesempenhoPct: number;
+  scoreBenchmark: number;
+  status: 'otimo' | 'alerta' | 'throttling';
+  diagnostico: string;
+  comoCorrigir?: string;
+}
+
+export interface DicaDiagnosticoGuiado {
+  sintoma: string;
+  ledDebug: LedDebugEstado;
+  perguntasTecnicas: string[];
+  proximoTesteSugerido: string;
+  causaRaizResumo?: string;
 }
 
 export type TipoErroRegra = 'compatibilidade' | 'ordem' | 'esd' | 'energia' | 'montagem';
@@ -332,7 +370,9 @@ export type SubcodigoRegra =
   | 'driver_incompativel'
   | 'driver_origem_insegura'
   | 'privilegio_excessivo'
-  | 'firewall_desativado';
+  | 'firewall_desativado'
+  | 'superaquecimento_throttling'
+  | 'orcamento_excedido';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -393,6 +433,7 @@ export type AcaoBancada =
       firewallAtivo: boolean;
       atualizacoesAutomaticas: boolean;
     }
+  | { tipo: 'executar_teste_estresse' }
   | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {

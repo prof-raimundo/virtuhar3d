@@ -23,6 +23,7 @@
       ],
       "sensivelESD": true,
       "consumoW": 35,
+      "precoBrl": 520,
       "atributos": {
         "soquete": "LGA1151",
         "formato": "ATX",
@@ -50,6 +51,7 @@
       "pontosDeEncaixe": ["ponto_ram1", "ponto_ram2"],
       "sensivelESD": true,
       "consumoW": 4,
+      "precoBrl": 170,
       "atributos": {
         "tipo": "DDR4",
         "capacidadeGB": 8,
@@ -72,6 +74,7 @@
       "pontosDeEncaixe": ["ponto_ram1", "ponto_ram2"],
       "sensivelESD": true,
       "consumoW": 5,
+      "precoBrl": 95,
       "atributos": {
         "tipo": "DDR3",
         "capacidadeGB": 4,
@@ -94,6 +97,7 @@
       "pontosDeEncaixe": ["ponto_soquete"],
       "sensivelESD": true,
       "consumoW": 65,
+      "precoBrl": 480,
       "atributos": {
         "soquete": "LGA1151",
         "frequenciaGhz": 3.6,
@@ -116,6 +120,7 @@
       "pontosDeEncaixe": ["ponto_soquete"],
       "sensivelESD": true,
       "consumoW": 65,
+      "precoBrl": 620,
       "atributos": {
         "soquete": "AM4",
         "frequenciaGhz": 3.6,
@@ -138,6 +143,7 @@
       "pontosDeEncaixe": ["ponto_soquete", "ponto_cpu_fan"],
       "sensivelESD": false,
       "consumoW": 5,
+      "precoBrl": 90,
       "atributos": {
         "soquetesCompativeis": ["LGA1151", "LGA1200"],
         "alturaMm": 65,
@@ -161,6 +167,7 @@
       "pontosDeEncaixe": ["ponto_soquete"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "funcao": "pasta_termica"
       },
@@ -181,6 +188,7 @@
       "pontosDeEncaixe": ["ponto_fonte", "ponto_energia_ac"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 290,
       "atributos": {
         "potenciaW": 500,
         "conectores": ["ATX_24P", "EPS_8P", "PCIE_6P", "SATA"],
@@ -204,6 +212,7 @@
       "pontosDeEncaixe": ["ponto_fonte", "ponto_energia_ac"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 140,
       "atributos": {
         "potenciaW": 250,
         "conectores": ["ATX_24P", "EPS_8P", "SATA"],
@@ -227,6 +236,7 @@
       "pontosDeEncaixe": ["ponto_fonte", "ponto_energia_ac"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 640,
       "atributos": {
         "potenciaW": 750,
         "conectores": ["ATX_24P", "EPS_8P", "PCIE_6P", "PCIE_8P", "SATA"],
@@ -249,6 +259,7 @@
       "pontosDeEncaixe": ["ponto_24pinos"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "energia_atx24",
         "interface": "ATX_24P"
@@ -270,6 +281,7 @@
       "pontosDeEncaixe": ["ponto_eps"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "energia_eps",
         "interface": "EPS_8P"
@@ -291,6 +303,7 @@
       "pontosDeEncaixe": ["ponto_hdmi_placa", "ponto_hdmi_monitor"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "video",
         "interface": "HDMI"
@@ -312,6 +325,7 @@
       "pontosDeEncaixe": ["ponto_tomada_nbr_115", "ponto_tomada_nbr_230"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "energia_ac",
         "interface": "IEC_C13_NBR14136",
@@ -334,6 +348,7 @@
       "pontosDeEncaixe": ["ponto_tomada_nema_115", "ponto_tomada_nema_230"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "energia_ac",
         "interface": "IEC_C13_NEMA",
@@ -366,6 +381,7 @@
       ],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "papel": "superficie_trabalho"
       },
@@ -386,6 +402,7 @@
       "pontosDeEncaixe": ["ponto_hdmi_monitor"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "papel": "exibicao_post",
         "entradasVideo": ["HDMI", "VGA"]
@@ -407,6 +424,7 @@
       "pontosDeEncaixe": ["ponto_aterramento"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "funcao": "esd_protecao"
       },
@@ -427,6 +445,7 @@
       "pontosDeEncaixe": ["ponto_f_panel_power"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "funcao": "jump_power"
       },
@@ -454,6 +473,7 @@
       ],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 260,
       "atributos": {
         "formatosAceitos": ["ATX", "Micro-ATX", "Mini-ITX"],
         "alturaMaxCoolerMm": 160
@@ -475,6 +495,7 @@
       "pontosDeEncaixe": ["ponto_espelho_traseiro"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "funcao": "espelho_traseiro"
       },
@@ -495,6 +516,7 @@
       "pontosDeEncaixe": ["ponto_espacadores"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "funcao": "espacadores"
       },
@@ -515,6 +537,7 @@
       "pontosDeEncaixe": ["ponto_soquete", "ponto_cpu_fan"],
       "sensivelESD": false,
       "consumoW": 8,
+      "precoBrl": 240,
       "atributos": {
         "soquetesCompativeis": ["LGA1151", "LGA1200"],
         "alturaMm": 170,
@@ -538,6 +561,7 @@
       "pontosDeEncaixe": ["ponto_armazenamento"],
       "sensivelESD": true,
       "consumoW": 4,
+      "precoBrl": 230,
       "atributos": {
         "interface": "SATA",
         "capacidadeGB": 480
@@ -559,6 +583,7 @@
       "pontosDeEncaixe": ["ponto_pcie1", "ponto_pcie_energia"],
       "sensivelESD": true,
       "consumoW": 120,
+      "precoBrl": 1150,
       "atributos": {
         "exigeEnergiaPcie": true,
         "conectorEnergiaPcie": "PCIE_6P",
@@ -581,6 +606,7 @@
       "pontosDeEncaixe": ["ponto_pcie_energia"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "energia_pcie",
         "interface": "PCIE_6P"
@@ -602,6 +628,7 @@
       "pontosDeEncaixe": ["ponto_sata1"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "sata",
         "interface": "SATA"
@@ -623,6 +650,7 @@
       "pontosDeEncaixe": ["ponto_f_panel_power"],
       "sensivelESD": false,
       "consumoW": 0,
+      "precoBrl": 0,
       "atributos": {
         "categoria": "painel_frontal",
         "interface": "F_PANEL"

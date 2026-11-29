@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   calcularNivel,
+  calcularOrcamentoBancada,
   calcularPontuacao,
   criarEstadoInicial,
+  diagnosticarLedDebug,
   executarAcaoBancada,
+  gerarDiagnosticoAssistido,
+  simularTesteEstresseTermico,
 } from './engine.js';
 import type { EstadoBancada, MissaoDefinicao, PecaCatalogo, RegrasParametros } from './types.js';
 
@@ -2386,5 +2390,202 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     );
     expect(segOk.resultado.permitido).toBe(true);
     expect(segOk.novoEstado.passosConcluidos).toHaveLength(4);
+  });
+});
+
+describe('Motor de Regras — Diagnóstico EZ Debug LEDs, Orçamento R$, Teste Térmico e Assistente (V3.1)', () => {
+  const precosFixture: Record<string, number> = {
+    'placa-mae-lga1151': 520,
+    'cpu-lga1151': 480,
+    'cooler-1151': 90,
+    'ram-ddr4': 170,
+    'fonte-500w': 290,
+  };
+  const catalogoComPrecos: Record<string, PecaCatalogo> = {
+    ...Object.fromEntries(
+      Object.entries(catalogoFixture).map(([id, peca]) => [
+        id,
+        precosFixture[id] !== undefined ? { ...peca, precoBrl: precosFixture[id] } : peca,
+      ]),
+    ),
+    'fonte-cara-750w': {
+      ...(catalogoFixture['fonte-500w'] as Extract<PecaCatalogo, { tipo: 'fonte' }>),
+      id: 'fonte-cara-750w',
+      nome: 'Fonte 750W Gold',
+      precoBrl: 640,
+      atributos: {
+        potenciaW: 750,
+        conectores: ['ATX_24P', 'EPS_8P', 'PCIE_6P', 'SATA'],
+        tipoTensao: 'automatica',
+      },
+    },
+  };
+
+  it('calcula orçamento BOM em R$, detecta Dual-Channel e bloqueia teto excedido (RN-ORC-01)', () => {
+    const estadoBase: EstadoBancada = {
+      esdColocada: true,
+      fonteLigada: true,
+      pastaTermicaAplicada: true,
+      espacadoresInstalados: true,
+      instaladas: {
+        ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_soquete: 'cpu-lga1151',
+        ponto_cooler: 'cooler-1151',
+        ponto_ram1: 'ram-ddr4',
+        ponto_ram2: 'ram-ddr4',
+        ponto_fonte: 'fonte-cara-750w',
+        ponto_24pinos: 'cabo-24p',
+        ponto_eps: 'cabo-eps',
+        ponto_hdmi_placa: 'cabo-hdmi',
+      },
+      passosConcluidos: [],
+      violacoesEsd: 0,
+      errosOrdem: 0,
+      pecasRecusadasCompatibilidade: [],
+      dicasUsadas: 0,
+      modo: 'guiado',
+      postExibido: false,
+    };
+
+    const resumo = calcularOrcamentoBancada(estadoBase, catalogoComPrecos, regrasPadrao);
+    expect(resumo.dualChannelAtivo).toBe(true);
+    expect(resumo.ramTotalGb).toBe(16);
+    expect(resumo.totalBrl).toBe(520 + 480 + 90 + 170 + 170 + 640);
+    expect(resumo.margemFonteOk).toBe(true);
+
+    // Missão com teto R$ 1.800 bloqueia POST quando fonte cara estoura orçamento (RN-ORC-01)
+    const missaoOrcamento: MissaoDefinicao = {
+      id: 'M04',
+      titulo: 'Orçamento',
+      tempoReferenciaSeg: 600,
+      orcamentoMaxBrl: 1800,
+      estadoInicial: { esdColocada: true, fonteLigada: true, pecasInstaladas: [] },
+      passos: [],
+    };
+    const estoura = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      estadoBase,
+      catalogoComPrecos,
+      regrasPadrao,
+      missaoOrcamento,
+    );
+    expect(estoura.resultado.permitido).toBe(false);
+    expect(estoura.resultado.regraId).toBe('RN-ORC-01');
+    expect(estoura.resultado.subcodigo).toBe('orcamento_excedido');
+
+    // Trocando para fonte-500w (total R$ 1.720 <= R$ 1.800) passa no POST
+    const dentro = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      { ...estadoBase, instaladas: { ...estadoBase.instaladas, ponto_fonte: 'fonte-500w' } },
+      catalogoComPrecos,
+      regrasPadrao,
+      missaoOrcamento,
+    );
+    expect(dentro.resultado.permitido).toBe(true);
+    expect(dentro.novoEstado.postExibido).toBe(true);
+  });
+
+  it('diagnostica EZ Debug LEDs (DRAM/VGA/CPU/OK), assistente guiado e teste térmico (RN-TERM-01)', () => {
+    const estadoSemRam: EstadoBancada = {
+      esdColocada: true,
+      fonteLigada: true,
+      pastaTermicaAplicada: false,
+      espacadoresInstalados: true,
+      instaladas: {
+        ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_soquete: 'cpu-lga1151',
+        ponto_cooler: 'cooler-1151',
+        ponto_fonte: 'fonte-500w',
+        ponto_24pinos: 'cabo-24p',
+        ponto_eps: 'cabo-eps',
+        ponto_hdmi_placa: 'cabo-hdmi',
+      },
+      passosConcluidos: [],
+      violacoesEsd: 0,
+      errosOrdem: 0,
+      pecasRecusadasCompatibilidade: [],
+      dicasUsadas: 0,
+      modo: 'guiado',
+      postExibido: false,
+    };
+
+    const tentativaSemRam = executarAcaoBancada(
+      { tipo: 'jump_power', ponto: 'ponto_f_panel_power' },
+      estadoSemRam,
+      catalogoComPrecos,
+      regrasPadrao,
+    );
+    expect(tentativaSemRam.resultado.permitido).toBe(false);
+    expect(diagnosticarLedDebug(estadoSemRam, tentativaSemRam.resultado, catalogoComPrecos)).toBe(
+      'dram',
+    );
+    const guiaSemRam = gerarDiagnosticoAssistido(
+      estadoSemRam,
+      tentativaSemRam.resultado,
+      catalogoComPrecos,
+    );
+    expect(guiaSemRam.ledDebug).toBe('dram');
+    expect(guiaSemRam.perguntasTecnicas.length).toBeGreaterThanOrEqual(2);
+
+    // Com RAM instalada, mas sem pasta térmica: POST passa (LED ok), mas Teste Térmico reprova RN-TERM-01
+    const estadoSemPasta: EstadoBancada = {
+      ...estadoSemRam,
+      instaladas: { ...estadoSemRam.instaladas, ponto_ram1: 'ram-ddr4', ponto_ram2: 'ram-ddr4' },
+      postExibido: true,
+    };
+    expect(diagnosticarLedDebug(estadoSemPasta, null, catalogoComPrecos)).toBe('ok');
+
+    const simThrottling = simularTesteEstresseTermico(estadoSemPasta, catalogoComPrecos);
+    expect(simThrottling.aprovado).toBe(false);
+    expect(simThrottling.throttling).toBe(true);
+    expect(simThrottling.temperaturaLoadC).toBeGreaterThanOrEqual(90);
+
+    const estresseFalho = executarAcaoBancada(
+      { tipo: 'executar_teste_estresse' },
+      estadoSemPasta,
+      catalogoComPrecos,
+      regrasPadrao,
+    );
+    expect(estresseFalho.resultado.permitido).toBe(false);
+    expect(estresseFalho.resultado.regraId).toBe('RN-TERM-01');
+    expect(estresseFalho.resultado.subcodigo).toBe('superaquecimento_throttling');
+
+    // Tentar aplicar pasta com cooler ainda montado é recusado orientando a retirar o cooler
+    const pastaComCooler = executarAcaoBancada(
+      { tipo: 'aplicar_pasta' },
+      estadoSemPasta,
+      catalogoComPrecos,
+      regrasPadrao,
+    );
+    expect(pastaComCooler.resultado.permitido).toBe(false);
+    expect(pastaComCooler.resultado.subcodigo).toBe('ponto_ocupado');
+
+    // Retira cooler -> aplica pasta -> reinstala cooler -> POST -> Teste Térmico aprovado!
+    const semCooler = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_cooler' },
+      { ...estadoSemPasta, fonteLigada: false },
+      catalogoComPrecos,
+      regrasPadrao,
+    ).novoEstado;
+    const comPasta = executarAcaoBancada(
+      { tipo: 'aplicar_pasta' },
+      semCooler,
+      catalogoComPrecos,
+      regrasPadrao,
+    ).novoEstado;
+    const comCoolerOk = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'cooler-1151', ponto: 'ponto_soquete' },
+      comPasta,
+      catalogoComPrecos,
+      regrasPadrao,
+    ).novoEstado;
+    const estresseOk = executarAcaoBancada(
+      { tipo: 'executar_teste_estresse' },
+      { ...comCoolerOk, fonteLigada: true, postExibido: true },
+      catalogoComPrecos,
+      regrasPadrao,
+    );
+    expect(estresseOk.resultado.permitido).toBe(true);
+    expect(estresseOk.novoEstado.testeEstresseAprovado).toBe(true);
   });
 });

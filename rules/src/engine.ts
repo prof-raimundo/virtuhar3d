@@ -1,6 +1,8 @@
 import type {
   AcaoBancada,
+  DicaDiagnosticoGuiado,
   EstadoBancada,
+  LedDebugEstado,
   MissaoDefinicao,
   ModoMissao,
   OrientacaoEncaixe,
@@ -13,6 +15,8 @@ import type {
   RelatorioPontuacao,
   RegrasParametros,
   ResultadoRegra,
+  ResultadoTesteEstresse,
+  ResumoOrcamentoBancada,
 } from './types.js';
 
 export interface InfoTomadaEletrica {
@@ -117,6 +121,7 @@ export function criarEstadoInicial(
       firewallAtivo: false,
       atualizacoesAutomaticas: false,
     },
+    testeEstresseAprovado: false,
   };
 }
 
@@ -917,6 +922,21 @@ export function executarAcaoBancada(
           },
         };
       }
+      if (estado.instaladas['ponto_cooler']) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'ponto_ocupado',
+            tipoErro: 'ordem',
+            mensagem:
+              'O cooler está montado sobre o processador: retire o cooler antes de reaplicar a pasta térmica.',
+            comoCorrigir:
+              'Desligue a fonte (0), clique no cooler em 3D e acione "Retirar peça (Delete)" antes de aplicar a pasta térmica.',
+          },
+        };
+      }
       const novoEstado = registrarPassoSeAplicavel(
         { ...estado, pastaTermicaAplicada: true },
         missao,
@@ -1003,6 +1023,7 @@ export function executarAcaoBancada(
           ...estado,
           fonteLigada: false,
           postExibido: false,
+          testeEstresseAprovado: false,
           passosConcluidos: passosAtualizados,
         },
         missao,
@@ -1161,6 +1182,7 @@ export function executarAcaoBancada(
           espacadoresInstalados: retirouEspacadores ? false : estado.espacadoresInstalados,
           passosConcluidos: passosFinais,
           postExibido: false,
+          testeEstresseAprovado: false,
         },
         resultado: {
           permitido: true,
@@ -1482,6 +1504,24 @@ export function executarAcaoBancada(
           novoEstado: novoEstadoErro,
           resultado: post,
         };
+      }
+
+      if (missao?.orcamentoMaxBrl !== undefined) {
+        const resumoOrcamento = calcularOrcamentoBancada(estado, catalogo, regras);
+        if (resumoOrcamento.totalBrl > missao.orcamentoMaxBrl) {
+          return {
+            novoEstado: registrarErroCompatibilidade(estado, 'orcamento:teto'),
+            resultado: {
+              permitido: false,
+              regraId: 'RN-ORC-01',
+              subcodigo: 'orcamento_excedido',
+              tipoErro: 'compatibilidade',
+              mensagem: `Orçamento excedido: o conjunto montado soma R$ ${resumoOrcamento.totalBrl}, ultrapassando o teto de R$ ${missao.orcamentoMaxBrl} desta Ordem de Serviço.`,
+              comoCorrigir:
+                'Substitua componentes superdimensionados (por exemplo, troque a fonte 750W pela fonte 500W) para atender ao teto orçamentário sem perder a margem de +20%.',
+            },
+          };
+        }
       }
 
       const comPost = registrarPassoSeAplicavel(
@@ -2121,7 +2161,355 @@ export function executarAcaoBancada(
         },
       };
     }
+
+    case 'executar_teste_estresse': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de executar o teste de estresse térmico e benchmark.',
+            comoCorrigir: 'Ligue a fonte (I) e acione o botão Power para inicializar a estação.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'executar_teste_estresse');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const sim = simularTesteEstresseTermico(estado, catalogo);
+      if (!sim.aprovado) {
+        return {
+          novoEstado: registrarErroOrdem({ ...estado, testeEstresseAprovado: false }),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-TERM-01',
+            subcodigo: 'superaquecimento_throttling',
+            tipoErro: 'ordem',
+            mensagem: sim.diagnostico,
+            ...(sim.comoCorrigir ? { comoCorrigir: sim.comoCorrigir } : {}),
+          },
+        };
+      }
+
+      const comEstresse: EstadoBancada = {
+        ...estado,
+        testeEstresseAprovado: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comEstresse, missao, 'executar_teste_estresse');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Teste de estresse aprovado: CPU estabilizada em ${sim.temperaturaLoadC} °C (sem throttling) · Benchmark ${sim.scoreBenchmark} pts.`,
+        },
+      };
+    }
   }
+}
+
+export function calcularOrcamentoBancada(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+  regras?: RegrasParametros,
+): ResumoOrcamentoBancada {
+  let totalBrl = 0;
+  let consumoTotalW = 0;
+  const itens: ResumoOrcamentoBancada['itens'] = [];
+
+  for (const [ponto, pecaId] of Object.entries(estado.instaladas)) {
+    const peca = catalogo[pecaId];
+    if (!peca) {
+      continue;
+    }
+    const preco = peca.precoBrl ?? 0;
+    totalBrl += preco;
+    consumoTotalW += peca.consumoW;
+    if (preco > 0 || peca.consumoW > 0) {
+      itens.push({
+        ponto,
+        pecaId: peca.id,
+        nome: peca.nome,
+        precoBrl: preco,
+        consumoW: peca.consumoW,
+      });
+    }
+  }
+
+  const fonte = obterFonteInstalada(estado, catalogo);
+  const fontePotenciaW = fonte?.atributos.potenciaW ?? 0;
+  const margemPct = regras?.fonte.margemSegurancaPercentual ?? 20;
+  const margemFonteRecomendadaW = Math.ceil(consumoTotalW * (1 + margemPct / 100));
+  const margemFonteOk = fontePotenciaW > 0 && fontePotenciaW >= margemFonteRecomendadaW;
+
+  const rams = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram');
+  const ramTotalGb = rams.reduce((acc, r) => acc + r.peca.atributos.capacidadeGB, 0);
+  const temSlot1 = Boolean(estado.instaladas['ponto_ram1']);
+  const temSlot2 = Boolean(estado.instaladas['ponto_ram2']);
+  const ram1 = estado.instaladas['ponto_ram1'] ? catalogo[estado.instaladas['ponto_ram1']] : null;
+  const ram2 = estado.instaladas['ponto_ram2'] ? catalogo[estado.instaladas['ponto_ram2']] : null;
+  const dualChannelAtivo =
+    temSlot1 &&
+    temSlot2 &&
+    ram1?.tipo === 'ram' &&
+    ram2?.tipo === 'ram' &&
+    ram1.atributos.tipo === ram2.atributos.tipo &&
+    ram1.atributos.capacidadeGB === ram2.atributos.capacidadeGB;
+
+  return {
+    totalBrl,
+    consumoTotalW,
+    fontePotenciaW,
+    margemFonteRecomendadaW,
+    margemFonteOk,
+    dualChannelAtivo,
+    ramTotalGb,
+    itens,
+  };
+}
+
+export function diagnosticarLedDebug(
+  estado: EstadoBancada,
+  ultimoResultado: ResultadoRegra | null,
+  catalogo: Record<string, PecaCatalogo>,
+): LedDebugEstado {
+  if (!estado.fonteLigada || estado.fonteDanificadaSobretensao) {
+    return 'off';
+  }
+  if (estado.postExibido) {
+    return 'ok';
+  }
+  if (!ultimoResultado || ultimoResultado.permitido) {
+    return 'off';
+  }
+
+  const temCpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu').length > 0;
+  const temCooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler').length > 0;
+  const temRam = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram').length > 0;
+  const cabos = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cabo');
+  const temEps = cabos.some((c) => c.peca.atributos.categoria === 'energia_eps');
+  const temVideo = cabos.some((c) => c.peca.atributos.categoria === 'video');
+
+  if (
+    !temCpu ||
+    !temCooler ||
+    !temEps ||
+    ultimoResultado.subcodigo === 'cooler_ausente' ||
+    ultimoResultado.subcodigo === 'soquete_incompativel'
+  ) {
+    return 'cpu';
+  }
+  if (
+    !temRam ||
+    ultimoResultado.subcodigo === 'tipo_incompativel' ||
+    ultimoResultado.regraId === 'RN-02'
+  ) {
+    return 'dram';
+  }
+  if (
+    !temVideo ||
+    ultimoResultado.subcodigo === 'sem_video' ||
+    ultimoResultado.subcodigo === 'energia_pcie_ausente' ||
+    ultimoResultado.regraId === 'RN-08'
+  ) {
+    return 'vga';
+  }
+  if (
+    ultimoResultado.subcodigo === 'boot_usb_ausente' ||
+    ultimoResultado.subcodigo === 'so_nao_instalado'
+  ) {
+    return 'boot';
+  }
+  return 'cpu';
+}
+
+export function simularTesteEstresseTermico(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+): ResultadoTesteEstresse {
+  const cpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu')[0]?.peca;
+  const cooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler')[0]?.peca;
+  const gpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'gpu')[0]?.peca;
+  const orc = calcularOrcamentoBancada(estado, catalogo);
+
+  const semPasta = !estado.pastaTermicaAplicada;
+  const tdpCpu = cpu?.consumoW ?? 65;
+  const capacidadeCooler = cooler?.atributos.potenciaTermicaW ?? 95;
+  const margemTermica = Math.max(0, capacidadeCooler - tdpCpu);
+
+  const temperaturaIdleC = semPasta ? 68 : Math.max(33, 41 - Math.round(margemTermica / 15));
+  const temperaturaLoadC = semPasta ? 96 : Math.max(58, 72 - Math.round(margemTermica / 10));
+  const rpmCooler = semPasta ? 2950 : 1850;
+  const throttling = semPasta || temperaturaLoadC >= 90;
+  const fatorDesempenhoPct = throttling ? 54 : orc.dualChannelAtivo ? 100 : 88;
+
+  const baseCpuScore = (cpu?.atributos.nucleos ?? 4) * 450;
+  const bonusGpu = gpu ? 1650 : 350;
+  const bonusRam = orc.dualChannelAtivo ? 420 : 210;
+  const bonusXmp = estado.biosAvancada?.perfilXmp ? 180 : 0;
+  const scoreBruto = baseCpuScore + bonusGpu + bonusRam + bonusXmp;
+  const scoreBenchmark = Math.round((scoreBruto * fatorDesempenhoPct) / 100);
+
+  if (throttling) {
+    return {
+      aprovado: false,
+      temperaturaIdleC,
+      temperaturaLoadC,
+      rpmCooler,
+      throttling: true,
+      fatorDesempenhoPct,
+      scoreBenchmark,
+      status: 'throttling',
+      diagnostico: `Thermal Throttling crítico (${temperaturaLoadC} °C sob carga · desempenho reduzido a ${fatorDesempenhoPct}%): pasta térmica ausente ou ressecada entre CPU e dissipador.`,
+      comoCorrigir:
+        'Desligue a fonte (0), retire o cooler da CPU, aplique a pasta térmica sobre o processador, reinstale o cooler e repita o teste de estresse.',
+    };
+  }
+
+  return {
+    aprovado: true,
+    temperaturaIdleC,
+    temperaturaLoadC,
+    rpmCooler,
+    throttling: false,
+    fatorDesempenhoPct,
+    scoreBenchmark,
+    status: orc.dualChannelAtivo ? 'otimo' : 'alerta',
+    diagnostico: orc.dualChannelAtivo
+      ? `Estabilidade térmica validada (${temperaturaLoadC} °C em carga máxima, Dual-Channel ativo, 100% do clock nominal).`
+      : `Estabilidade térmica validada (${temperaturaLoadC} °C em carga máxima), operando em Single-Channel (${fatorDesempenhoPct}% de largura de banda de memória).`,
+  };
+}
+
+export function gerarDiagnosticoAssistido(
+  estado: EstadoBancada,
+  ultimoResultado: ResultadoRegra | null,
+  catalogo: Record<string, PecaCatalogo>,
+  missao?: MissaoDefinicao,
+): DicaDiagnosticoGuiado {
+  const ledDebug = diagnosticarLedDebug(estado, ultimoResultado, catalogo);
+  const rams = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram');
+  const gpus = encontrarPecaInstaladaPorTipo(estado, catalogo, 'gpu');
+  const cabos = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cabo');
+  const catalogoTemCaboAc = Object.values(catalogo).some(
+    (p) => p.tipo === 'cabo' && p.atributos.categoria === 'energia_ac',
+  );
+  const temCaboAc = cabos.some((c) => c.peca.atributos.categoria === 'energia_ac');
+  const temEps = cabos.some((c) => c.peca.atributos.categoria === 'energia_eps');
+  const temPcie = cabos.some((c) => c.peca.atributos.categoria === 'energia_pcie');
+  const temVideo = cabos.some((c) => c.peca.atributos.categoria === 'video');
+
+  if (estado.fonteDanificadaSobretensao) {
+    return {
+      sintoma: 'Fonte em proteção / dano por sobretensão (115V ligada em tomada 230V)',
+      ledDebug: 'off',
+      perguntasTecnicas: [
+        'Qual a tensão indicada na etiqueta da tomada utilizada?',
+        'A fonte possui chave seletora manual (115V/230V) ou é Full-Range automática?',
+      ],
+      proximoTesteSugerido:
+        'Reinicie ou substitua a fonte e ajuste a chave seletora para coincidir exatamente com a tomada antes de ligar (I).',
+      causaRaizResumo: 'Sobretensão de entrada AC na fonte chaveada (RN-10).',
+    };
+  }
+
+  if ((catalogoTemCaboAc && !temCaboAc) || !temEps) {
+    return {
+      sintoma: 'Estação não energiza ou não completa alimentação primária',
+      ledDebug: 'cpu',
+      perguntasTecnicas: [
+        'O cabo de força AC está conectado entre a fonte ATX e uma tomada compatível (NBR/NEMA)?',
+        'Os cabos internos ATX 24 pinos e EPS 8 pinos da CPU estão firmemente conectados?',
+      ],
+      proximoTesteSugerido:
+        'Com a chave da fonte em (0), inspecione os conectores de alimentação da placa-mãe (ATX 24p e EPS 8p) e o cabo AC.',
+    };
+  }
+
+  if (rams.length === 0) {
+    return {
+      sintoma:
+        'Ventoinhas acionam, tela permanece preta e EZ Debug LED DRAM acende (3 bipes curtos)',
+      ledDebug: 'dram',
+      perguntasTecnicas: [
+        'Qual padrão de bipe foi emitido ao pressionar Power?',
+        'Há módulos de memória DDR4 compatíveis encaixados nos slots DIMM da placa-mãe?',
+      ],
+      proximoTesteSugerido:
+        'Desligue a fonte (0), conecte a pulseira ESD e instale módulos DDR4 compatíveis nos slots DIMM.',
+      causaRaizResumo: 'Ausência de memória RAM impede a inicialização do POST (RN-02 / RN-10).',
+    };
+  }
+
+  if ((gpus.length > 0 && !temPcie) || !temVideo) {
+    return {
+      sintoma:
+        'POST interrompido na etapa de vídeo — EZ Debug LED VGA aceso (1 bipe longo + 2 curtos)',
+      ledDebug: 'vga',
+      perguntasTecnicas: [
+        'A placa de vídeo dedicada exige conector auxiliar PCIe 6 pinos vindo da fonte?',
+        'O cabo de vídeo HDMI está ligado entre o computador e o monitor virtual?',
+      ],
+      proximoTesteSugerido:
+        'Desligue a fonte (0) e verifique a conexão do cabo PCIe 6 pinos no topo da GPU e o cabo HDMI.',
+      causaRaizResumo:
+        'Falha de alimentação auxiliar PCIe na GPU dedicada ou ausência de cabo de vídeo (RN-08).',
+    };
+  }
+
+  if (estado.postExibido && !estado.pastaTermicaAplicada) {
+    return {
+      sintoma:
+        'Computador liga e exibe POST, mas apresenta superaquecimento (96 °C) e thermal throttling sob carga',
+      ledDebug: 'ok',
+      perguntasTecnicas: [
+        'Qual temperatura da CPU aparece no Setup BIOS ou no Teste de Estresse Térmico?',
+        'O contato térmico entre o IHS da CPU e a base de cobre do cooler está preenchido por pasta térmica?',
+      ],
+      proximoTesteSugerido:
+        'Desligue a fonte (0), clique no cooler para retirá-lo, aplique a pasta térmica sobre a CPU, recoloque o cooler e rode o Teste de Estresse.',
+      causaRaizResumo: 'Pasta térmica ausente/ressecada causando thermal throttling (RN-TERM-01).',
+    };
+  }
+
+  if (!estado.fonteLigada) {
+    return {
+      sintoma: 'Equipamento desligado na chave traseira da fonte ATX',
+      ledDebug: 'off',
+      perguntasTecnicas: [
+        'A chave I/O traseira da fonte está na posição (I)?',
+        'A tensão da chave seletora coincide com a etiqueta da tomada?',
+      ],
+      proximoTesteSugerido:
+        'Ligue a chave da fonte para (I) e pressione "Ligar PC (Power)" para observar os EZ Debug LEDs e os bipes POST.',
+    };
+  }
+
+  return {
+    sintoma: estado.postExibido
+      ? 'POST concluído com sucesso e todos os EZ Debug LEDs apagados (sistema estável)'
+      : 'Aguardando acionamento do botão Power para leitura dos indicadores de POST',
+    ledDebug,
+    perguntasTecnicas: [
+      estado.postExibido
+        ? 'O sistema mantém temperatura segura (< 85 °C) durante o Teste de Estresse Térmico?'
+        : 'Ao pressionar Power, qual LED de diagnóstico (CPU, DRAM, VGA ou BOOT) permanece aceso?',
+      missao?.orcamentoMaxBrl
+        ? `O orçamento atual está dentro do teto de R$ ${missao.orcamentoMaxBrl}?`
+        : 'Todos os passos obrigatórios da Ordem de Serviço foram verificados?',
+    ],
+    proximoTesteSugerido: estado.postExibido
+      ? 'Execute o Teste de Estresse Térmico (no Setup BIOS / Monitor) ou conclua as etapas restantes da Ordem de Serviço.'
+      : 'Acione "Ligar PC (Power)" para iniciar a sequência de autoteste POST.',
+  };
 }
 
 export function calcularPontuacao(

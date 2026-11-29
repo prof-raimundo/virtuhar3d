@@ -97,3 +97,17 @@ Itens já mapeados durante o M3 para entrar no planejamento da **V1 (Montagem Co
 - **US-14 e US-17:** Modo **Avaliação** oficial, tela **Meu Progresso** e ranking opcional por turma (sem expor erros individuais).
 - **US-18 (M05):** Tela de setup da BIOS (ordem de boot e hardware detectado) e padrões de bipes por tipo de falha.
 - **US-15 / US-16 / M03 / M04 / M06:** Sinais automáticos de alerta no painel (aluno parado > 5 min, 3 erros repetidos), detalhe completo do aluno e demais missões da V1.
+
+---
+
+## 6. Consolidação de Validação — V1, V2, V3 e Integração de Base Pré-V4 (`3.1.0-alpha`)
+
+Todos os marcos abaixo foram validados em CI automatizado (`npm run ci`, `npm run build`, `npm run test:e2e` com `@axe-core/playwright` WCAG 2.1 AA e `./scripts/ops/smoke-test.sh https://localhost`):
+
+- **Catálogo e Conteúdo (`validate:content` / `validate:assets`):** 28 peças com `precoBrl` (`R$`), **12 missões (`M00`–`M11`)**, **33 questões graduadas**, **7 insígnias** (`primeira-missao`, `montador-preciso`, `agil`, `tecnico-esd-safe`, `cacador-de-defeitos`, `instalador-seguro`, `especialista-configuracao`) e **30 GLBs** (Meshopt + WebP, 0 erros no `gltf-validator`), incluindo os 4 nós **EZ Debug LEDs** (`led_cpu`, `led_dram`, `led_vga`, `led_boot`) na `placa-mae-lga1151.glb`.
+- **Validação Manual Concluída:** V1 (`M00`–`M06` em todos os modos) e V2 (`M07` e `M08`) aprovadas manualmente.
+- **Roteiro de Reteste Manual Pendente (antes de abrir a V4):**
+  - [ ] **M04 (Orçamento `R$` + Dual-Channel):** verificar preços na bandeja, painel de orçamento/Dual-Channel e bloqueio `RN-ORC-01` ao tentar ligar com `fonte-750w-bivolt` (`R$ 2.560 > R$ 2.450`) vs aprovação com `fonte-500w` (`R$ 2.210`).
+  - [ ] **M09 e M10 (V3 — Configuração):** verificar aba `4. Configuração Avançada` da BIOS (`AHCI`, `VT-x`, `XMP`, `Secure Boot`) e modal `Configuração do Sistema` (Drivers 64-bit + conta `aluno.lab` Padrão + UFW + Atualizações).
+  - [ ] **M11 (Oficina de Reparos — Base Pré-V4):** verificar visualmente os **EZ Debug LEDs 3D** na borda direita da placa-mãe (`DRAM` âmbar sem RAM, `VGA` laranja sem PCIe 6p, `BOOT` verde no POST OK), o botão **Diagnosticar Sintoma**, a falha `RN-TERM-01` (96 °C / _thermal throttling_) na aba `5. Teste Térmico & Benchmark` antes de reaplicar pasta térmica, a retirada do cooler + reaplicação de pasta + aprovação final no Teste Térmico e a conquista da insígnia `cacador-de-defeitos`.
+  - [ ] **Regressão visual rápida (`M01` / `M02`):** confirmar que a nova `placa-mae-lga1151.glb` com os 4 EZ Debug LEDs preserva todos os encaixes e roteamentos de cabos sem colisão.
