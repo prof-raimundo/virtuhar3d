@@ -123,15 +123,10 @@ Todos os marcos da **V4** foram validados em CI automatizado (`pytest` no `mak3d
   - `armazenamento/pendrive-usb.glb` (`4,3 KiB`, 24 tris, `ponto_usb_traseiro`).
   - `gabinete/gabinete-atx.glb` atualizado com `ponto_fan_traseiro` e `placa_mae/placa-mae-lga1151.glb` atualizada com `ponto_usb_traseiro`.
 - **Catálogo, Conteúdo e Regras (`@virtuhar3d/rules` + `@virtuhar3d/content`):** **30 peças** (`pecas.json`), **14 missões (`M00`–`M13`)**, **39 questões graduadas** (`q-m12-01..03`, `q-m13-01..03`), **8 insígnias** (incluindo `diagnostico-avancado`) e regras puras `RN-AIR-01`, `RN-DIAG-01`, `RN-DIAG-02` e `RN-DIAG-03`.
-- **Roteiro de Validação Manual Pendente (V4 — testar em `https://localhost` antes do `git push`):**
-  - [ ] **Painel do Professor:** entrar como `prof.raimundo`, liberar **M12** e **M13** na turma desejada e confirmar atualização dos controles de liberação.
-  - [ ] **M12 (Estante de Reparos #02 — LED CPU, Airflow 120 mm e BIOS Flash USB):**
-    - Ligar a fonte e acionar Power inicialmente para observar o **EZ Debug LED CPU (vermelho)** e o Assistente de Diagnóstico Guiado indicando falta do EPS 8 pinos.
-    - Desligar a fonte, vestir pulseira ESD, conectar `cabo-eps-8p` em `ponto_eps`, testar a rotação da `fan-120mm` (`R` / `180°` bloqueada por `RN-AIR-01` → `0° Exaustão` aceita em `ponto_fan_traseiro`) e encaixar o `pendrive-usb` em `ponto_usb_traseiro`.
-    - Ligar o PC, ativar o botão **Fluxo de Ar** na barra superior (verificando setas 3D azuis na frente e laranja na exaustão traseira), abrir **Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI)**, testar recusa da imagem não oficial (`RN-DIAG-01`) e gravar `VH3D-LGA1151-v2.4-OFICIAL.bin`.
-    - Validar temperatura reduzida na **aba 5 (Teste Térmico & Benchmark)** e concluir `M12` (insígnia `diagnostico-avancado` no relatório / Meu Progresso).
-  - [ ] **M13 (Estante de Reparos #03 — EZ Debug LED BOOT, Reparo UEFI e Monitor de Processos):**
-    - Ligar a fonte e acionar Power para observar o **EZ Debug LED BOOT (amarelo)** aceso na placa-mãe 3D e na legenda acessível.
-    - Abrir **Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI)**, restaurar o carregador GRUB UEFI em `/dev/sda1` (`RN-DIAG-02`) e confirmar o LED normalizando para **POST OK (verde)**.
-    - Abrir **Diagnóstico de Software**, testar o bloqueio `RN-DIAG-03` ao tentar encerrar `systemd-journald` e encerrar `cripto-miner-oculto` (96% CPU → 4% CPU).
-    - Executar o **Teste Térmico & Benchmark**, concluir `M13` e conferir o relatório final e o painel do professor.
+- **Roteiro de Validação Manual Concluído (V4 — aprovado em `https://localhost`):**
+  - [x] **Painel do Professor:** liberação de **M12** e **M13** na turma validada manualmente como `prof.raimundo`.
+  - [x] **M12 (Estante de Reparos #02 — LED CPU, Airflow 120 mm e BIOS Flash USB):**
+    - EZ Debug LED CPU (vermelho) e Assistente de Diagnóstico Guiado validados ao ligar inicialmente sem EPS 8 pinos.
+    - Bloqueio `RN-AIR-01` na `fan-120mm` (`180°`) e encaixe em `0° Exaustão` (`ponto_fan_traseiro`), `pendrive-usb` em `ponto_usb_traseiro`, setas 3D de **Fluxo de Ar**, recusa `RN-DIAG-01` + gravação oficial `VH3D-LGA1151-v2.4-OFICIAL.bin`, Teste Térmico e insígnia `diagnostico-avancado` validados manualmente.
+  - [x] **M13 (Estante de Reparos #03 — EZ Debug LED BOOT, Reparo UEFI e Monitor de Processos):**
+    - EZ Debug LED BOOT (amarelo), reparo GRUB UEFI em `/dev/sda1` (`RN-DIAG-02`) normalizando para **POST OK**, bloqueio `RN-DIAG-03` em `systemd-journald` + encerramento de `cripto-miner-oculto` (99% → 4% CPU), Teste Térmico final e relatório no painel do professor validados manualmente.
