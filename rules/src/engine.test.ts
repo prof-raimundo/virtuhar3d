@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aplicarDefeitoSorteado,
+  calcularDetalhamentoEnergia,
   calcularNivel,
   calcularOrcamentoBancada,
   calcularPontuacao,
@@ -7,6 +9,7 @@ import {
   diagnosticarLedDebug,
   executarAcaoBancada,
   gerarDiagnosticoAssistido,
+  obterCodigoPostHex,
   simularTesteEstresseTermico,
 } from './engine.js';
 import type { EstadoBancada, MissaoDefinicao, PecaCatalogo, RegrasParametros } from './types.js';
@@ -2822,5 +2825,408 @@ describe('Motor de Regras — Diagnóstico EZ Debug LEDs, Orçamento R$, Teste T
     );
     expect(mataMiner.resultado.permitido).toBe(true);
     expect(mataMiner.novoEstado.passosConcluidos).toHaveLength(4);
+  });
+
+  it('V5 (Bancada de Reparo): valida Clear CMOS/CR2032 (RN-REP-01), POST Hex (RN-REP-02), MemTest/SMART (RN-REP-03), Laudo (RN-REP-04), Power Breakdown e Sorteio', () => {
+    const catalogoV5: Record<string, PecaCatalogo> = {
+      ...catalogoComPrecos,
+      'bateria-cr2032': {
+        id: 'bateria-cr2032',
+        tipo: 'ferramenta',
+        nome: 'Bateria CR2032 3V Nova',
+        modelo3d: 'modelos/placa_mae/bateria-cr2032.glb',
+        pontosDeEncaixe: ['ponto_bateria_cmos'],
+        sensivelESD: false,
+        consumoW: 0,
+        precoBrl: 12,
+        descricao: 'Bateria CR2032',
+        textoAlternativo: 'Bateria CR2032',
+        atributos: { funcao: 'bateria_cmos' },
+      },
+      'ram-ddr4-defeituosa': {
+        id: 'ram-ddr4-defeituosa',
+        tipo: 'ram',
+        nome: 'Memória DDR4 8 GB (Com Falha)',
+        modelo3d: 'modelos/ram/ram-ddr4-8gb.glb',
+        pontosDeEncaixe: ['ponto_ram1', 'ponto_ram2'],
+        sensivelESD: true,
+        consumoW: 5,
+        precoBrl: 0,
+        descricao: 'RAM defeituosa',
+        textoAlternativo: 'RAM DDR4 defeituosa',
+        atributos: { tipo: 'DDR4', capacidadeGB: 8, frequenciaMhz: 2666 },
+      },
+      'ssd-sata-defeituoso': {
+        id: 'ssd-sata-defeituoso',
+        tipo: 'armazenamento',
+        nome: 'SSD SATA 480 GB (S.M.A.R.T. Crítico)',
+        modelo3d: 'modelos/armazenamento/ssd-sata-480gb.glb',
+        pontosDeEncaixe: ['ponto_armazenamento'],
+        sensivelESD: true,
+        consumoW: 4,
+        precoBrl: 0,
+        descricao: 'SSD degradado',
+        textoAlternativo: 'SSD degradado',
+        atributos: { interface: 'SATA', capacidadeGB: 480 },
+      },
+      'ssd-sata-480gb': {
+        id: 'ssd-sata-480gb',
+        tipo: 'armazenamento',
+        nome: 'SSD SATA 480 GB Saudável',
+        modelo3d: 'modelos/armazenamento/ssd-sata-480gb.glb',
+        pontosDeEncaixe: ['ponto_armazenamento'],
+        sensivelESD: true,
+        consumoW: 4,
+        precoBrl: 210,
+        descricao: 'SSD novo',
+        textoAlternativo: 'SSD novo',
+        atributos: { interface: 'SATA', capacidadeGB: 480 },
+      },
+    };
+
+    const missaoBaseV5: MissaoDefinicao = {
+      id: 'M14',
+      titulo: 'Bancada de Reparo V5',
+      tempoReferenciaSeg: 540,
+      estadoInicial: {
+        esdColocada: true,
+        fonteLigada: true,
+        pastaTermicaAplicada: true,
+        espacadoresInstalados: true,
+        cmosCorrompido: true,
+        tensaoCmosV: 1.8,
+        pecasInstaladas: [
+          { pecaId: 'placa-mae-lga1151', ponto: 'ponto_placa_mae' },
+          { pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
+          { pecaId: 'cooler-1151', ponto: 'ponto_cooler' },
+          { pecaId: 'ram-ddr4', ponto: 'ponto_ram1' },
+          { pecaId: 'ram-ddr4-defeituosa', ponto: 'ponto_ram2' },
+          { pecaId: 'ssd-sata-defeituoso', ponto: 'ponto_armazenamento' },
+          { pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+          { pecaId: 'cabo-24p', ponto: 'ponto_24pinos' },
+          { pecaId: 'cabo-eps', ponto: 'ponto_eps' },
+          { pecaId: 'cabo-hdmi', ponto: 'ponto_hdmi_placa' },
+        ],
+      },
+      passos: [],
+    };
+
+    let estado = criarEstadoInicial(missaoBaseV5, 'livre');
+    // Código POST Hex deve acusar D0 com CMOS corrompido / bateria 1.8V
+    expect(obterCodigoPostHex(estado, null, catalogoV5, missaoBaseV5).codigo).toBe('D0');
+
+    // Multímetro mede 1.80 V crítica
+    const medicao = executarAcaoBancada(
+      { tipo: 'medir_multimetro', alvo: 'bateria_cmos' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(medicao.resultado.permitido).toBe(true);
+    expect(medicao.resultado.mensagem).toContain('1.80 V');
+    estado = medicao.novoEstado;
+
+    // Clear CMOS bloqueado com fonte ligada
+    const cmosLigada = executarAcaoBancada(
+      { tipo: 'executar_clear_cmos' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(cmosLigada.resultado.permitido).toBe(false);
+    expect(cmosLigada.resultado.subcodigo).toBe('clear_cmos_fonte_ligada');
+
+    // Desliga fonte, executa Clear CMOS, troca bateria CR2032 -> liga e conclui POST AA
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    const cmosOk = executarAcaoBancada(
+      { tipo: 'executar_clear_cmos' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(cmosOk.resultado.permitido).toBe(true);
+    estado = cmosOk.novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'bateria-cr2032', ponto: 'ponto_bateria_cmos' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    const post = executarAcaoBancada({ tipo: 'jump_power' }, estado, catalogoV5, regrasPadrao);
+    expect(post.resultado.permitido).toBe(true);
+    estado = post.novoEstado;
+
+    // MemTest reprova pente defeituoso em ponto_ram2; após troca aprova
+    const memFail = executarAcaoBancada(
+      { tipo: 'executar_memtest' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(memFail.resultado.permitido).toBe(false);
+    expect(memFail.resultado.subcodigo).toBe('ram_defeituosa_memtest');
+
+    // S.M.A.R.T. reprova SSD defeituoso; após troca aprova
+    const smartFail = executarAcaoBancada(
+      { tipo: 'executar_smart' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(smartFail.resultado.permitido).toBe(false);
+    expect(smartFail.resultado.subcodigo).toBe('ssd_falha_smart');
+
+    // Laudo bloqueado enquanto reparo pendente ou texto curto
+    const laudoCurto = executarAcaoBancada(
+      {
+        tipo: 'emitir_laudo_tecnico',
+        causaRaiz: 'curto',
+        solucaoAplicada: 'ok',
+        parecerFinal: 'aprovado_entrega',
+      },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(laudoCurto.resultado.subcodigo).toBe('laudo_incompleto');
+
+    const laudoPendente = executarAcaoBancada(
+      {
+        tipo: 'emitir_laudo_tecnico',
+        causaRaiz: 'RAM e SSD defeituosos detectados na bancada',
+        solucaoAplicada: 'Aguardando troca física na bancada',
+        parecerFinal: 'aprovado_entrega',
+      },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(laudoPendente.resultado.subcodigo).toBe('reparo_pendente_laudo');
+
+    // Troca RAM defeituosa e SSD degradado -> aprova MemTest, S.M.A.R.T., POST AA e Laudo Técnico
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: false },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_ram2' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'ram-ddr4', ponto: 'ponto_ram2' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'retirar', ponto: 'ponto_armazenamento' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'ssd-sata-480gb', ponto: 'ponto_armazenamento' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'alternar_fonte', ligada: true },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      { tipo: 'jump_power' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    ).novoEstado;
+
+    expect(obterCodigoPostHex(estado, null, catalogoV5, missaoBaseV5).codigo).toBe('AA');
+    expect(
+      executarAcaoBancada({ tipo: 'executar_memtest' }, estado, catalogoV5, regrasPadrao).resultado
+        .permitido,
+    ).toBe(true);
+    expect(
+      executarAcaoBancada({ tipo: 'executar_smart' }, estado, catalogoV5, regrasPadrao).resultado
+        .permitido,
+    ).toBe(true);
+    const laudoOk = executarAcaoBancada(
+      {
+        tipo: 'emitir_laudo_tecnico',
+        causaRaiz:
+          'Bateria CMOS descarregada (1,8V), módulo RAM slot 2 com falhas e SSD S.M.A.R.T. 14%.',
+        solucaoAplicada:
+          'Executado Clear CMOS, trocada bateria CR2032, substituídos pente DDR4 e SSD 480 GB.',
+        parecerFinal: 'aprovado_entrega',
+      },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(laudoOk.resultado.permitido).toBe(true);
+    expect(laudoOk.novoEstado.laudoEmitido).toBe(true);
+
+    // Power Breakdown e Sorteio de defeitos (todos os 4 cenários)
+    const breakdown = calcularDetalhamentoEnergia(estado, catalogoV5);
+    expect(breakdown.length).toBeGreaterThanOrEqual(4);
+    expect(breakdown[0]?.consumoW).toBeGreaterThanOrEqual(breakdown[1]?.consumoW ?? 0);
+
+    const med12v = executarAcaoBancada(
+      { tipo: 'medir_multimetro', alvo: 'fonte_12v' },
+      estado,
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(med12v.resultado.permitido).toBe(true);
+    expect(med12v.resultado.mensagem).toContain('12.04 V');
+
+    // Clear CMOS sem ESD bloqueado por RN-11
+    const cmosSemEsd = executarAcaoBancada(
+      { tipo: 'executar_clear_cmos' },
+      { ...estado, fonteLigada: false, esdColocada: false },
+      catalogoV5,
+      regrasPadrao,
+    );
+    expect(cmosSemEsd.resultado.subcodigo).toBe('sem_pulseira_esd');
+
+    // Diagnóstico assistido e códigos POST Hex para falhas de bancada
+    expect(
+      gerarDiagnosticoAssistido(
+        criarEstadoInicial(missaoBaseV5, 'livre'),
+        null,
+        catalogoV5,
+        missaoBaseV5,
+      ).causaRaizResumo,
+    ).toContain('RN-REP-01');
+    expect(
+      gerarDiagnosticoAssistido(
+        { ...estado, cmosCorrompido: false, tensaoCmosV: 1.8 },
+        null,
+        catalogoV5,
+        missaoBaseV5,
+      ).causaRaizResumo,
+    ).toContain('RN-REP-01');
+    expect(
+      gerarDiagnosticoAssistido(
+        {
+          ...estado,
+          instaladas: { ...estado.instaladas, ponto_ram2: 'ram-ddr4-defeituosa' },
+        },
+        null,
+        catalogoV5,
+      ).causaRaizResumo,
+    ).toContain('RN-REP-03');
+    expect(
+      gerarDiagnosticoAssistido(
+        {
+          ...estado,
+          instaladas: { ...estado.instaladas, ponto_armazenamento: 'ssd-sata-defeituoso' },
+        },
+        null,
+        catalogoV5,
+      ).causaRaizResumo,
+    ).toContain('RN-REP-03');
+
+    expect(obterCodigoPostHex({ ...estado, fonteLigada: false }, null, catalogoV5).codigo).toBe(
+      '--',
+    );
+    expect(
+      obterCodigoPostHex(
+        { ...estado, instaladas: { ...estado.instaladas, ponto_ram2: 'ram-ddr4-defeituosa' } },
+        null,
+        catalogoV5,
+      ).codigo,
+    ).toBe('C1');
+    expect(
+      obterCodigoPostHex(
+        {
+          ...estado,
+          instaladas: { ...estado.instaladas, ponto_armazenamento: 'ssd-sata-defeituoso' },
+        },
+        null,
+        catalogoV5,
+      ).codigo,
+    ).toBe('B4');
+
+    // Folga física de comprimento de GPU no gabinete (RN-04)
+    const catalogoGpuLonga: Record<string, PecaCatalogo> = {
+      ...catalogoV5,
+      'gab-mini': {
+        id: 'gab-mini',
+        tipo: 'gabinete',
+        nome: 'Gabinete Compacto',
+        modelo3d: 'modelos/gabinete/gabinete-atx.glb',
+        pontosDeEncaixe: ['ponto_gabinete'],
+        sensivelESD: false,
+        consumoW: 0,
+        descricao: 'Gabinete compacto',
+        textoAlternativo: 'Gabinete compacto',
+        atributos: {
+          formatosAceitos: ['ATX'],
+          alturaMaxCoolerMm: 160,
+          comprimentoMaxGpuMm: 220,
+        },
+      },
+      'gpu-300mm': {
+        id: 'gpu-300mm',
+        tipo: 'gpu',
+        nome: 'GPU Triple-Fan 300mm',
+        modelo3d: 'modelos/gpu/gpu-gtx-pcie.glb',
+        pontosDeEncaixe: ['ponto_pcie1'],
+        sensivelESD: true,
+        consumoW: 180,
+        descricao: 'GPU longa',
+        textoAlternativo: 'GPU longa',
+        atributos: { exigeEnergiaPcie: true, slot: 'PCIe_x16', comprimentoMm: 300 },
+      },
+    };
+    const gpuLongaRes = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'gpu-300mm', ponto: 'ponto_pcie1' },
+      {
+        ...estado,
+        fonteLigada: false,
+        instaladas: { ...estado.instaladas, ponto_gabinete: 'gab-mini' },
+      },
+      catalogoGpuLonga,
+      regrasPadrao,
+    );
+    expect(gpuLongaRes.resultado.permitido).toBe(false);
+    expect(gpuLongaRes.resultado.subcodigo).toBe('comprimento_gpu_excedido');
+
+    // Todos os 4 defeitos sorteáveis
+    const sortEps = aplicarDefeitoSorteado(missaoBaseV5, 'sem_eps');
+    expect(sortEps.passos.some((p) => p.id === 'corrigir-eps')).toBe(true);
+
+    const sortCmos = aplicarDefeitoSorteado(missaoBaseV5, 'cmos_fraca');
+    expect(sortCmos.estadoInicial.cmosCorrompido).toBe(true);
+    expect(sortCmos.estadoInicial.tensaoCmosV).toBe(1.8);
+    expect(sortCmos.passos.some((p) => p.acaoEsperada.tipo === 'emitir_laudo_tecnico')).toBe(true);
+
+    const sortRam = aplicarDefeitoSorteado(missaoBaseV5, 'ram_defeituosa');
+    expect(
+      sortRam.estadoInicial.pecasInstaladas.some((p) => p.pecaId === 'ram-ddr4-defeituosa'),
+    ).toBe(true);
+
+    const sortSsd = aplicarDefeitoSorteado(missaoBaseV5, 'ssd_smart');
+    expect(
+      sortSsd.estadoInicial.pecasInstaladas.some((p) => p.pecaId === 'ssd-sata-defeituoso'),
+    ).toBe(true);
   });
 });

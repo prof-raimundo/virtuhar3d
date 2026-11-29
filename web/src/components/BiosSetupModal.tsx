@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   calcularOrcamentoBancada,
+  simularMemTest,
+  simularSmartDisco,
   simularTesteEstresseTermico,
   type EstadoBancada,
   type PecaCatalogo,
@@ -22,7 +24,8 @@ import {
 } from '@virtuhar3d/rules';
 import { emitAudioCue, type AudioCueType } from '../audio/biosAudio.js';
 
-export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado' | 'termica' | 'diagnostico_uefi';
+export type BiosTab =
+  'hardware' | 'boot' | 'bipes' | 'avancado' | 'termica' | 'diagnostico_uefi' | 'bancada_testes';
 
 interface BiosSetupModalProps {
   open: boolean;
@@ -48,6 +51,8 @@ interface BiosSetupModalProps {
     particaoEfiSelecionada: string;
     reinstalarGrub: boolean;
   }) => ResultadoRegra;
+  onRunMemTest?: () => ResultadoRegra;
+  onRunSmart?: () => ResultadoRegra;
   onEmitCaption: (caption: string) => void;
   onClose: () => void;
 }
@@ -111,6 +116,8 @@ export function BiosSetupModal({
   onRunStressTest,
   onFlashBiosUsb,
   onRepairBootUefi,
+  onRunMemTest,
+  onRunSmart,
   onEmitCaption,
   onClose,
 }: BiosSetupModalProps) {
@@ -129,6 +136,7 @@ export function BiosSetupModal({
   const [particaoEfi, setParticaoEfi] = useState<string>('/dev/sda1');
   const [reinstalarGrub, setReinstalarGrub] = useState<boolean>(true);
   const [feedbackUefiDiag, setFeedbackUefiDiag] = useState<ResultadoRegra | null>(null);
+  const [feedbackBancada, setFeedbackBancada] = useState<ResultadoRegra | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -143,6 +151,7 @@ export function BiosSetupModal({
       setFeedbackAvancado(null);
       setFeedbackEstresse(null);
       setFeedbackUefiDiag(null);
+      setFeedbackBancada(null);
     }
     wasOpenRef.current = open;
   }, [open, abaInicial, ordemBootAtual, estado.biosAvancada]);
@@ -151,6 +160,8 @@ export function BiosSetupModal({
     () => simularTesteEstresseTermico(estado, catalogo),
     [estado, catalogo],
   );
+  const resumoMemTest = useMemo(() => simularMemTest(estado, catalogo), [estado, catalogo]);
+  const resumoSmart = useMemo(() => simularSmartDisco(estado, catalogo), [estado, catalogo]);
   const resumoHardwareOrcamento = useMemo(
     () => calcularOrcamentoBancada(estado, catalogo),
     [estado, catalogo],
@@ -344,6 +355,22 @@ export function BiosSetupModal({
               <span>6. BIOS Flash &amp; Reparo UEFI</span>
             </button>
           )}
+          {(onRunMemTest || onRunSmart) && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={aba === 'bancada_testes'}
+              onClick={() => setAba('bancada_testes')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                aba === 'bancada_testes'
+                  ? 'bg-sky-700 text-white'
+                  : 'border border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Cpu className="h-4 w-4" aria-hidden="true" />
+              <span>7. MemTest &amp; S.M.A.R.T.</span>
+            </button>
+          )}
         </div>
 
         {/* Conteúdo da aba ativa */}
@@ -460,6 +487,51 @@ export function BiosSetupModal({
                   {legendaBipeLocal}
                 </p>
               )}
+
+              {/* Tabela comparativa AMI / Award / Phoenix / Intel (Aula 62 — V5) */}
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+                <h3 className="text-sm font-bold text-sky-300">
+                  Tabela Comparativa por Fabricante de Firmware (AMI · Award · Phoenix · Intel)
+                </h3>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-700 text-slate-300">
+                        <th className="py-2 pr-3">Fabricante</th>
+                        <th className="py-2 pr-3">Falha de Memória RAM</th>
+                        <th className="py-2 pr-3">Falha de Vídeo / GPU</th>
+                        <th className="py-2">Falha de CPU / Placa-mãe</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 text-slate-200">
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-white">AMI BIOS</td>
+                        <td className="py-2 pr-3 font-mono">3 curtos (Base 64K)</td>
+                        <td className="py-2 pr-3 font-mono">1 longo + 3 curtos / 8 curtos</td>
+                        <td className="py-2 font-mono">5 curtos (Erro CPU)</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-white">Award BIOS</td>
+                        <td className="py-2 pr-3 font-mono">Bipes longos contínuos</td>
+                        <td className="py-2 pr-3 font-mono">1 longo + 2 curtos</td>
+                        <td className="py-2 font-mono">Bipe contínuo agudo (Superaquecimento)</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-white">Phoenix BIOS</td>
+                        <td className="py-2 pr-3 font-mono">1-3-1 / 1-3-3 (Sequência 3 grupos)</td>
+                        <td className="py-2 pr-3 font-mono">1-2-2-3 / 3-3-4</td>
+                        <td className="py-2 font-mono">1-1-4 (Erro BIOS ROM / CMOS)</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-semibold text-white">Intel UEFI</td>
+                        <td className="py-2 pr-3 font-mono">3 bipes (pausa 1,5 s)</td>
+                        <td className="py-2 pr-3 font-mono">2 bipes curtos</td>
+                        <td className="py-2 font-mono">Alternância grave/agudo (Térmico CPU)</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </section>
           )}
 
@@ -861,6 +933,127 @@ export function BiosSetupModal({
                       {estado.bootUefiReparado
                         ? 'Bootloader UEFI Restaurado ✓'
                         : 'Reparar Bootloader UEFI (GRUB)'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {aba === 'bancada_testes' && (onRunMemTest || onRunSmart) && (
+            <section
+              aria-label="Testes de Bancada de Reparo: MemTest de RAM e S.M.A.R.T. de armazenamento"
+              className="space-y-5"
+            >
+              {feedbackBancada && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+                    feedbackBancada.permitido
+                      ? 'border-emerald-700 bg-emerald-950/70 text-emerald-100'
+                      : 'border-red-700 bg-red-950/80 text-red-100'
+                  }`}
+                >
+                  {feedbackBancada.permitido ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="font-semibold">{feedbackBancada.mensagem}</p>
+                    {feedbackBancada.comoCorrigir && (
+                      <p className="mt-0.5 text-xs opacity-90">
+                        Como corrigir: {feedbackBancada.comoCorrigir}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {onRunMemTest && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-sky-300">
+                      MemTest86 Virtual — Integridade por Slot DIMM (RN-REP-03 · Aula 55)
+                    </h3>
+                    <span
+                      className={`font-mono text-xs font-semibold ${
+                        resumoMemTest.aprovado ? 'text-emerald-300' : 'text-red-300'
+                      }`}
+                    >
+                      {resumoMemTest.aprovado ? '0 erros detectados' : 'Falha detectada na RAM'}
+                    </span>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {resumoMemTest.slots.map((slot) => (
+                      <div
+                        key={slot.ponto}
+                        className={`rounded-lg border p-3 text-xs ${
+                          slot.status === 'falha'
+                            ? 'border-red-700 bg-red-950/40 text-red-100'
+                            : 'border-slate-800 bg-slate-950 text-slate-200'
+                        }`}
+                      >
+                        <p className="font-mono font-bold text-white">{slot.ponto}</p>
+                        <p className="mt-0.5">{slot.nome}</p>
+                        <p className="mt-1 font-mono font-semibold">
+                          Erros: {slot.erros} · Status: {slot.status === 'ok' ? 'OK' : 'FALHA'}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackBancada(onRunMemTest())}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                  >
+                    <Cpu className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {estado.memtestAprovado
+                        ? 'MemTest Aprovado (0 Erros) ✓'
+                        : 'Executar MemTest (RAM)'}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {onRunSmart && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-amber-300">
+                      Telemetria S.M.A.R.T. — Saúde do Armazenamento (RN-REP-03 · Aula 56)
+                    </h3>
+                    <span
+                      className={`font-mono text-xs font-semibold ${
+                        resumoSmart.aprovado ? 'text-emerald-300' : 'text-red-300'
+                      }`}
+                    >
+                      Saúde: {resumoSmart.saudePct}% · Setores Realocados:{' '}
+                      {resumoSmart.setoresRealocados}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    Unidade detectada:{' '}
+                    <strong className="text-white">{resumoSmart.discoNome}</strong> · Temperatura:{' '}
+                    <span className="font-mono">{resumoSmart.temperaturaC} °C</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackBancada(onRunSmart())}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <HardDrive className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {estado.smartAprovado
+                        ? 'S.M.A.R.T. Saudável (99%) ✓'
+                        : 'Executar Diagnóstico S.M.A.R.T.'}
                     </span>
                   </button>
                 </div>

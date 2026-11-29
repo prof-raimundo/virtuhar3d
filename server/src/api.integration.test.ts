@@ -911,4 +911,103 @@ describe('API VIRTUHAR3D — Integração, Autenticação, Persistência e RBAC'
     expect(primeiraPos['erros']).toBeUndefined();
     expect(primeiraPos['violacoesEsd']).toBeUndefined();
   });
+
+  it('V5 (Bancada de Reparo): libera M14, persiste Laudo Técnico oficial e retorna no relatório + insígnia mestre-reparo', async () => {
+    const { app } = await setupApp();
+
+    const profLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'prof.raimundo', senha: 'Prof@Virtuhar2026' },
+    });
+    const profCookie = extractCookieValue(profLogin.headers['set-cookie'], 'vh3d_sessao');
+    const turmasRes = await app.inject({
+      method: 'GET',
+      url: '/api/professor/turmas',
+      cookies: { vh3d_sessao: profCookie },
+    });
+    const turmaId = turmasRes.json<{ turmas: Array<{ id: string }> }>().turmas[0]?.id ?? '';
+
+    const libM14 = await app.inject({
+      method: 'PATCH',
+      url: `/api/professor/turmas/${turmaId}/missoes/M14`,
+      cookies: { vh3d_sessao: profCookie },
+      payload: { liberada: true },
+    });
+    expect(libM14.statusCode).toBe(200);
+
+    const alunoLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { usuario: 'aluno.teste', senha: 'Aluno@Virtuhar2026' },
+    });
+    const alunoCookie = extractCookieValue(alunoLogin.headers['set-cookie'], 'vh3d_sessao');
+
+    const sessaoRes = await app.inject({
+      method: 'POST',
+      url: '/api/sessoes',
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { missaoId: 'M14', modo: 'guiado' },
+    });
+    expect(sessaoRes.statusCode).toBe(201);
+    const sessaoId = sessaoRes.json<{ sessao: { id: string } }>().sessao.id;
+
+    // Salva e atualiza Laudo Técnico oficial
+    const laudoPayload = {
+      equipamento: 'Estação Desktop ATX LGA1151',
+      defeitoRelatado: 'Não inicializa com código POST D0 e bateria CR2032 1,80V.',
+      evidencias: ['POST HEX: AA', 'CR2032: 3,00 V'],
+      causaRaiz: 'Bateria CMOS CR2032 descarregada e parâmetros CMOS corrompidos.',
+      solucaoAplicada: 'Executado Clear CMOS com fonte desligada e substituída bateria CR2032.',
+      pecasSubstituidas: [{ nome: 'Bateria CR2032 3,0V', precoBrl: 12 }],
+      orcamentoTotalBrl: 92,
+      parecerFinal: 'aprovado_entrega',
+    };
+    const postLaudo = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${sessaoId}/laudo`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: laudoPayload,
+    });
+    expect(postLaudo.statusCode).toBe(201);
+
+    const updateLaudo = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${sessaoId}/laudo`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: { ...laudoPayload, orcamentoTotalBrl: 95 },
+    });
+    expect(updateLaudo.statusCode).toBe(201);
+
+    const concluir = await app.inject({
+      method: 'POST',
+      url: `/api/sessoes/${sessaoId}/concluir`,
+      cookies: { vh3d_sessao: alunoCookie },
+      payload: {
+        tempoSeg: 220,
+        dicasUsadas: 0,
+        violacoesEsd: 0,
+        errosOrdem: 0,
+        pecasRecusadasCompatibilidade: [],
+        postExibido: true,
+      },
+    });
+    expect(concluir.statusCode).toBe(200);
+    expect(
+      concluir.json<{ relatorio: { insigniasConcedidas: string[] } }>().relatorio
+        .insigniasConcedidas,
+    ).toContain('mestre-reparo');
+
+    const detalhe = await app.inject({
+      method: 'GET',
+      url: `/api/relatorios/${sessaoId}`,
+      cookies: { vh3d_sessao: alunoCookie },
+    });
+    expect(detalhe.statusCode).toBe(200);
+    const laudoSalvo = detalhe.json<{
+      relatorio: { laudoTecnico: { orcamentoTotalBrl: number; parecerFinal: string } | null };
+    }>().relatorio.laudoTecnico;
+    expect(laudoSalvo?.orcamentoTotalBrl).toBe(95);
+    expect(laudoSalvo?.parecerFinal).toBe('aprovado_entrega');
+  });
 });

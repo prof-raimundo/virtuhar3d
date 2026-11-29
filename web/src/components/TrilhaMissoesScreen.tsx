@@ -57,8 +57,8 @@ export function TrilhaMissoesScreen({ onSelectMission }: TrilhaMissoesScreenProp
       <div className="flex flex-col justify-between gap-6 border-b border-slate-800 pb-6 md:flex-row md:items-end">
         <div>
           <p className="text-sm font-medium text-sky-400">
-            Trilhas de Formação · Montagem (V1), Instalação (V2), Configuração (V3) e Diagnóstico
-            Avançado (V4)
+            Trilhas de Formação · Montagem (V1), Instalação (V2), Configuração (V3), Diagnóstico
+            Avançado (V4) e Bancada de Reparo (V5)
           </p>
           <h1 className="mt-1.5 text-balance text-3xl font-bold tracking-tight text-slate-50">
             Ordens de Serviço do Laboratório

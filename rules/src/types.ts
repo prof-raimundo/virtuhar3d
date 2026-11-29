@@ -90,6 +90,7 @@ export interface PecaGabinete extends PecaBase {
   atributos: {
     formatosAceitos: FormatoPlacaMae[];
     alturaMaxCoolerMm: number;
+    comprimentoMaxGpuMm?: number;
   };
 }
 
@@ -107,6 +108,7 @@ export interface PecaGpu extends PecaBase {
     exigeEnergiaPcie: boolean;
     conectorEnergiaPcie?: 'PCIE_6P' | 'PCIE_8P';
     slot: 'PCIe_x16';
+    comprimentoMm?: number;
   };
 }
 
@@ -136,7 +138,10 @@ export interface PecaFerramenta extends PecaBase {
       | 'jump_power'
       | 'parafusar'
       | 'espelho_traseiro'
-      | 'espacadores';
+      | 'espacadores'
+      | 'bateria_cmos'
+      | 'placa_diagnostico_post'
+      | 'multimetro';
   };
 }
 
@@ -222,7 +227,12 @@ export interface PassoMissaoDefinicao {
       | 'executar_teste_estresse'
       | 'atualizar_bios_usb'
       | 'reparar_boot_uefi'
-      | 'diagnosticar_servico_sistema';
+      | 'diagnosticar_servico_sistema'
+      | 'medir_multimetro'
+      | 'executar_clear_cmos'
+      | 'executar_memtest'
+      | 'executar_smart'
+      | 'emitir_laudo_tecnico';
     peca: string;
     em: string;
   };
@@ -245,6 +255,9 @@ export interface MissaoDefinicao {
     tensaoSeletorFonte?: 115 | 230;
     pastaTermicaAplicada?: boolean;
     espacadoresInstalados?: boolean;
+    cmosCorrompido?: boolean;
+    tensaoCmosV?: number;
+    sorteioDefeitoHabilitado?: boolean;
     pecasInstaladas: Array<{ pecaId: string; ponto: string }>;
   };
   passos: PassoMissaoDefinicao[];
@@ -289,6 +302,54 @@ export interface EstadoBancada {
   biosAtualizada?: boolean;
   bootUefiReparado?: boolean;
   processosEncerrados?: string[];
+  cmosCorrompido?: boolean;
+  cmosResetado?: boolean;
+  tensaoCmosV?: number;
+  bateriaCmosMedida?: boolean;
+  memtestAprovado?: boolean;
+  smartAprovado?: boolean;
+  laudoEmitido?: boolean;
+  defeitoSorteado?: DefeitoSorteavelId | null;
+}
+
+export type DefeitoSorteavelId = 'sem_eps' | 'ram_defeituosa' | 'cmos_fraca' | 'ssd_smart';
+
+export interface CodigoPostHexInfo {
+  codigo: string;
+  titulo: string;
+  descricao: string;
+  critico: boolean;
+}
+
+export interface ResultadoMemTest {
+  aprovado: boolean;
+  slots: Array<{
+    ponto: string;
+    pecaId: string;
+    nome: string;
+    erros: number;
+    status: 'ok' | 'falha';
+  }>;
+  resumo: string;
+}
+
+export interface ResultadoSmart {
+  aprovado: boolean;
+  discoNome: string;
+  saudePct: number;
+  setoresRealocados: number;
+  temperaturaC: number;
+  status: 'saudavel' | 'critico';
+  resumo: string;
+}
+
+export interface DetalhamentoEnergiaItem {
+  ponto: string;
+  pecaId: string;
+  nome: string;
+  tipo: TipoPeca;
+  consumoW: number;
+  percentualFonte: number;
 }
 
 export type LedDebugEstado = 'off' | 'cpu' | 'dram' | 'vga' | 'boot' | 'ok';
@@ -382,7 +443,15 @@ export type SubcodigoRegra =
   | 'fluxo_ar_invertido'
   | 'usb_ausente'
   | 'bios_arquivo_invalido'
-  | 'servico_critico_sistema';
+  | 'servico_critico_sistema'
+  | 'comprimento_gpu_excedido'
+  | 'cmos_corrompido'
+  | 'bateria_cmos_fraca'
+  | 'clear_cmos_fonte_ligada'
+  | 'ram_defeituosa_memtest'
+  | 'ssd_falha_smart'
+  | 'laudo_incompleto'
+  | 'reparo_pendente_laudo';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -461,6 +530,16 @@ export type AcaoBancada =
       nome: string;
       criticoSistema: boolean;
       anomalo: boolean;
+    }
+  | { tipo: 'medir_multimetro'; alvo: 'bateria_cmos' | 'fonte_12v' }
+  | { tipo: 'executar_clear_cmos' }
+  | { tipo: 'executar_memtest' }
+  | { tipo: 'executar_smart' }
+  | {
+      tipo: 'emitir_laudo_tecnico';
+      causaRaiz: string;
+      solucaoAplicada: string;
+      parecerFinal: 'aprovado_entrega' | 'aguardando_peca';
     }
   | { tipo: 'usar_dica'; passoId?: string };
 

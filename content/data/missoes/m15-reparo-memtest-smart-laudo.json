@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M15",
+  "titulo": "Bancada de Reparo #02: MemTest (RAM), S.M.A.R.T. (SSD) e Laudo Técnico",
+  "trilha": "reparo_hardware",
+  "versao": "V5",
+  "etiqueta": {
+    "modulo": "Módulo V & VIII — Testes de memória (MemTest), S.M.A.R.T., reparo e Laudo Técnico",
+    "aulas": [55, 56, 78, 79]
+  },
+  "ordemServico": {
+    "cliente": "Biblioteca Escolar — EEEP (Bancada de Reparo #02)",
+    "equipamento": "Estação Desktop Mid-Tower ATX (2×8 GB DDR4 · SSD SATA 480 GB)",
+    "relato": "A estação liga normalmente, mas trava com erros aleatórios de aplicativos e demora vários minutos para salvar documentos. Ligue o equipamento, execute o MemTest e o diagnóstico S.M.A.R.T. (Setup BIOS → aba 7), identifique os componentes comprometidos, substitua apenas as peças defeituosas, revalide ambos os testes e emita o Laudo Técnico com o orçamento discriminado."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m15-1",
+      "pergunta": "Quando uma estação possui dois módulos de memória RAM e apresenta travamentos aleatórios, qual ferramenta identifica exatamente qual slot está com erro?",
+      "opcoes": [
+        "MemTest, testando padrões de escrita e leitura endereço por endereço em cada slot DIMM",
+        "Alterar a imagem de fundo do monitor",
+        "Trocar o cabo de força NBR por NEMA",
+        "Desabilitar a ventoinha traseira de 120 mm"
+      ],
+      "correta": 0,
+      "explicacao": "O MemTest isola falhas intermitentes de células de memória por slot, evitando trocar pentes saudáveis (RN-REP-03).",
+      "regras": ["RN-REP-03"]
+    },
+    {
+      "id": "cp-m15-2",
+      "pergunta": "O que significa encontrar alta contagem de setores realocados e saúde de 14% na telemetria S.M.A.R.T. de um SSD?",
+      "opcoes": [
+        "O disco está recém-saído de fábrica",
+        "A unidade sofreu desgaste crítico e precisa ser substituída antes de perder definitivamente os arquivos",
+        "Apenas que o disco tem 86% de espaço livre",
+        "Que o cabo HDMI precisa ser trocado"
+      ],
+      "correta": 1,
+      "explicacao": "Setores realocados elevados no S.M.A.R.T. indicam falha física iminente na unidade de armazenamento (RN-REP-03).",
+      "regras": ["RN-REP-03"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Isolamento de falhas intermitentes (MemTest + S.M.A.R.T.) e Laudo Técnico ético",
+    "topicos": [
+      "MemTest (Aula 55 — RN-REP-03): identifica erros de bit-flip por slot DIMM; remova e substitua apenas o pente reprovado.",
+      "S.M.A.R.T. (Aula 56 — RN-REP-03): monitora saúde (%) e setores realocados do SSD/HD para prevenir perda de dados.",
+      "Laudo Técnico com Orçamento (Aulas 78–79 — RN-REP-04): documente os testes realizados, as peças efetivamente trocadas (R$ 170 RAM + R$ 210 SSD) e o parecer final."
+    ],
+    "glossario": [
+      {
+        "termo": "MemTest",
+        "definicao": "Teste exaustivo de padrões binários na memória RAM para detectar falhas intermitentes não percebidas no POST rápido."
+      },
+      {
+        "termo": "S.M.A.R.T.",
+        "definicao": "Self-Monitoring, Analysis and Reporting Technology — sistema interno de autodiagnóstico de integridade de SSDs e HDs."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["pulseira-esd", "ram-ddr4-8gb", "ssd-sata-480gb"],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "fan-120mm", "ponto": "ponto_fan_traseiro" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-defeituosa", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-defeituoso", "ponto": "ponto_armazenamento" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de retirar ou substituir componentes",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Acionar Ligar PC (Power) para abrir os testes de bancada",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "aprovar-memtest",
+      "descricao": "Diagnosticar erro no MemTest (aba 7), trocar a RAM de ponto_ram2 e obter 0 erros",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "executar_memtest",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Rode MemTest na aba 7 do Setup BIOS; com fonte em (0) e ESD, retire o módulo de ponto_ram2, encaixe a DDR4 saudável, ligue e repita o MemTest."
+    },
+    {
+      "id": "aprovar-smart",
+      "descricao": "Diagnosticar alerta S.M.A.R.T. (aba 7), trocar o SSD em ponto_armazenamento e aprovar",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "executar_smart",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Rode S.M.A.R.T. na aba 7; com fonte em (0) e ESD, retire o SSD degradado em ponto_armazenamento, encaixe o SSD 480 GB novo, ligue e revalide."
+    },
+    {
+      "id": "emitir-laudo-tecnico",
+      "descricao": "Emitir o Laudo Técnico completo com causa raiz, solução e orçamento discriminado",
+      "preRequisitos": ["aprovar-memtest", "aprovar-smart"],
+      "acaoEsperada": {
+        "tipo": "emitir_laudo_tecnico",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 600,
+  "cartoes": [
+    {
+      "tipo": "erros_frequentes",
+      "gatilhoPassoId": "aprovar-memtest",
+      "titulo": "Substitua apenas o módulo reprovado (Ética e Economia)",
+      "conteudo": "O MemTest mostra os resultados por slot. O módulo em ponto_ram1 está saudável (0 erros) e deve ser mantido; troque apenas o de ponto_ram2."
+    },
+    {
+      "tipo": "conexao_fgb",
+      "gatilhoPassoId": "emitir-laudo-tecnico",
+      "titulo": "Redação Técnica — Integração com Língua Portuguesa",
+      "conteudo": "Escreva a Causa Raiz e a Solução Aplicada com clareza, precisão técnica e linguagem compreensível para o cliente da escola.",
+      "areaFgb": "Lingua Portuguesa"
+    }
+  ],
+  "questoes": ["q-m15-01", "q-m15-02", "q-m15-03"]
+}

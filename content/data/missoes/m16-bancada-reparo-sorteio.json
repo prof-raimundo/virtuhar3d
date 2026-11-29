@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M16",
+  "titulo": "Bancada de Reparo Livre: Defeito Sorteado & Atendimento Completo (Aula 80)",
+  "trilha": "reparo_hardware",
+  "versao": "V5",
+  "etiqueta": {
+    "modulo": "Módulo VIII — Simulação de atendimento técnico de ponta a ponta",
+    "aulas": [80]
+  },
+  "ordemServico": {
+    "cliente": "Atendimento Balcão — Assistência Técnica EEEP (Defeito Sorteado)",
+    "equipamento": "Estação Desktop Mid-Tower ATX (LGA1151 · Triagem Clínica Livre)",
+    "relato": "Simulação da aula 80: o equipamento chega ao balcão com um defeito sorteado (alimentação EPS, CMOS/CR2032, RAM defeituosa ou SSD S.M.A.R.T.). Use a Árvore de Triagem Clínica, a Vista Explodida, a Placa POST, o Multímetro e os testes de bancada para diagnosticar, reparar e entregar o equipamento com Laudo Técnico oficial."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m16-1",
+      "pergunta": "Na simulação de atendimento real (Aula 80), qual o papel da Árvore de Triagem Clínica antes de desmontar o computador?",
+      "opcoes": [
+        "Organizar hipóteses por evidências observáveis (energia, LEDs, bipes, código POST) para ir direto à causa raiz com segurança",
+        "Substituir o uso da pulseira antiestática",
+        "Evitar emitir qualquer laudo ao cliente",
+        "Trocar todas as peças por peças mais caras"
+      ],
+      "correta": 0,
+      "explicacao": "A triagem estruturada reduz retrabalho, garante ética no orçamento e embasa o Laudo Técnico final.",
+      "regras": ["RN-REP-01", "RN-REP-04"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Ciclo completo de atendimento técnico: Triagem → Bancada → Validação → Laudo",
+    "topicos": [
+      "Sorteio de Cenário: você pode sortear ou selecionar qual tipo de defeito deseja treinar na Bancada de Reparo Livre.",
+      "Instrumentação completa: utilize Placa POST Hexadecimal, Multímetro DCV, MemTest, S.M.A.R.T., Guia de Bipes (AMI/Award/Phoenix) e Vista Explodida 3D.",
+      "Encerramento profissional: valide POST AA e emita o Laudo Técnico oficial imprimível."
+    ],
+    "glossario": [
+      {
+        "termo": "Triagem Clínica de Hardware",
+        "definicao": "Sequência lógica de perguntas e testes eliminatórios que correlaciona sintomas observados à falha exata de componente."
+      }
+    ]
+  },
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "cabo-eps-8p",
+    "placa-diagnostico-post",
+    "bateria-cr2032",
+    "multimetro-digital",
+    "ram-ddr4-8gb",
+    "ssd-sata-480gb"
+  ],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "sorteioDefeitoHabilitado": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "fan-120mm", "ponto": "ponto_fan_traseiro" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de intervir no hardware",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte para (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Acionar Ligar PC (Power) e confirmar POST AA (OK)",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "emitir-laudo",
+      "descricao": "Emitir o Laudo Técnico oficial com causa raiz, solução e orçamento",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "emitir_laudo_tecnico",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 600,
+  "cartoes": [
+    {
+      "tipo": "desafio",
+      "gatilhoPassoId": "vestir-esd",
+      "titulo": "Defeito Sorteado Ativo — Use a Triagem Clínica",
+      "conteudo": "Você pode sortear um novo cenário a qualquer momento ou escolher um defeito específico na barra superior da Bancada de Reparo."
+    }
+  ],
+  "questoes": ["q-m16-01", "q-m16-02", "q-m16-03"]
+}

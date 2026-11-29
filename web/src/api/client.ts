@@ -145,6 +145,20 @@ export interface RelatorioListaItem {
   notaTempo: number | null;
 }
 
+export interface LaudoTecnicoData {
+  sessaoId?: string;
+  missaoId?: string;
+  equipamento: string;
+  defeitoRelatado: string;
+  evidencias: string[];
+  causaRaiz: string;
+  solucaoAplicada: string;
+  pecasSubstituidas: Array<{ nome: string; precoBrl: number }>;
+  orcamentoTotalBrl: number;
+  parecerFinal: 'aprovado_entrega' | 'aguardando_peca';
+  emitidoEm?: string;
+}
+
 export interface RelatorioDetalhado extends RelatorioListaItem {
   erros: Array<{ tipo: string; regra: string; quantidade: number }>;
   eventos: Array<{
@@ -156,6 +170,7 @@ export interface RelatorioDetalhado extends RelatorioListaItem {
   }>;
   respostas?: RespostaQuestaoPayload[];
   autoavaliacao: AutoavaliacaoPayload | null;
+  laudoTecnico?: LaudoTecnicoData | null;
 }
 
 export interface TurmaItem {
@@ -400,6 +415,20 @@ export async function fetchRelatorioDetalhe(sessaoId: string): Promise<Relatorio
     `/relatorios/${encodeURIComponent(sessaoId)}`,
   );
   return data.relatorio;
+}
+
+export async function salvarLaudoTecnico(
+  sessaoId: string,
+  payload: LaudoTecnicoData,
+): Promise<LaudoTecnicoData> {
+  const data = await apiFetch<{ laudoTecnico: LaudoTecnicoData }>(
+    `/sessoes/${encodeURIComponent(sessaoId)}/laudo`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+  return data.laudoTecnico;
 }
 
 export async function criarProfessor(

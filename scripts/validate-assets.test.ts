@@ -14,9 +14,9 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     const report = validateProjectAssets(process.cwd());
     expect(report.ok).toBe(true);
     expect(report.errors).toEqual([]);
-    expect(report.pecasChecked).toBe(30);
-    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(31);
-    expect(report.missionBudgets.length).toBe(14);
+    expect(report.pecasChecked).toBe(35);
+    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(34);
+    expect(report.missionBudgets.length).toBe(17);
     for (const budget of report.missionBudgets) {
       expect(budget.estimatedTriangles).toBeLessThanOrEqual(100_000);
     }
@@ -207,5 +207,33 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     expect(pendrive.snapPoints).toContain('ponto_usb_traseiro');
     expect(pendrive.extensionsUsed).toContain('EXT_meshopt_compression');
     expect(pendrive.extensionsUsed).toContain('EXT_texture_webp');
+
+    // Ativos V5: placa-diagnostico-post.glb, bateria-cr2032.glb, multimetro-digital.glb e pontos CMOS
+    expect(mobo.snapPoints).toContain('ponto_bateria_cmos');
+    expect(mobo.snapPoints).toContain('ponto_clear_cmos');
+
+    const placaPost = parseGlbBuffer(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'public/modelos/ferramentas/placa-diagnostico-post.glb'),
+      ),
+    );
+    expect(placaPost.nodes).toContain('display_hex');
+    expect(placaPost.snapPoints).toContain('ponto_pcie1');
+    expect(placaPost.extensionsUsed).toContain('EXT_meshopt_compression');
+    expect(placaPost.extensionsUsed).toContain('EXT_texture_webp');
+
+    const bateria = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/placa_mae/bateria-cr2032.glb')),
+    );
+    expect(bateria.snapPoints).toContain('ponto_bateria_cmos');
+    expect(bateria.extensionsUsed).toContain('EXT_meshopt_compression');
+
+    const multimetro = parseGlbBuffer(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'public/modelos/ferramentas/multimetro-digital.glb'),
+      ),
+    );
+    expect(multimetro.snapPoints).toContain('ponto_multimetro');
+    expect(multimetro.extensionsUsed).toContain('EXT_meshopt_compression');
   });
 });

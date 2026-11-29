@@ -658,6 +658,7 @@ export interface BancadaSceneProps {
   statusMonitor: string;
   ledDebugAtivo?: LedDebugEstado;
   mostrarFluxoAr?: boolean;
+  vistaExplodida?: boolean;
   onHoverChange: (label: string | null) => void;
   onSelectInstalled: (ponto: string, pecaId: string) => void;
   onSnapAttempt: (pecaId: string, ponto: string) => void;
@@ -665,6 +666,18 @@ export interface BancadaSceneProps {
   onMetrics: (metrics: BenchmarkMetrics) => void;
   onGlbStatus: (status: GlbPrototypeStatus) => void;
 }
+
+const EXPLODED_OFFSETS: Record<string, Vec3Tuple> = {
+  ponto_cooler: [0, 0.16, 0],
+  ponto_ram1: [0, 0.09, -0.02],
+  ponto_ram2: [0.025, 0.11, 0.02],
+  ponto_pcie1: [0, 0.14, 0.08],
+  ponto_armazenamento: [0.09, 0.08, 0.05],
+  ponto_fonte: [0, 0.12, 0.09],
+  ponto_fan_traseiro: [-0.1, 0.05, 0],
+  ponto_bateria_cmos: [0, 0.06, 0],
+  ponto_usb_traseiro: [-0.07, 0.03, 0],
+};
 
 export function BancadaScene({
   estado,
@@ -675,6 +688,7 @@ export function BancadaScene({
   statusMonitor,
   ledDebugAtivo = 'off',
   mostrarFluxoAr = false,
+  vistaExplodida = false,
   onHoverChange,
   onSelectInstalled,
   onSnapAttempt,
@@ -1056,6 +1070,14 @@ export function BancadaScene({
             dynamicAnchors,
             temGabinete,
           );
+          const explodeOffset = vistaExplodida ? EXPLODED_OFFSETS[ponto] : undefined;
+          const finalPosition: Vec3Tuple = explodeOffset
+            ? [
+                transform.position[0] + explodeOffset[0],
+                transform.position[1] + explodeOffset[1],
+                transform.position[2] + explodeOffset[2],
+              ]
+            : transform.position;
           const isInfra =
             pecaId === 'bancada-esd' ||
             pecaId === 'monitor-virtual' ||
@@ -1069,7 +1091,7 @@ export function BancadaScene({
               instanceKey={key}
               pecaId={pecaId}
               url={url}
-              position={transform.position}
+              position={finalPosition}
               rotationY={transform.rotationY}
               highlighted={!isInfra && hoveredInstalledPonto === ponto}
               fonteLigada={estado.fonteLigada}

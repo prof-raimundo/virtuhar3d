@@ -83,6 +83,8 @@ export const DEFAULT_LOCAL_ANCHORS: AnchorOffsetsMap = {
     ponto_sata2: [0.145, 0.0056, 0.076],
     ponto_m2: [0.035, 0.0046, 0.038],
     ponto_usb_traseiro: [-0.1525, 0.024, -0.022],
+    ponto_bateria_cmos: [0.045, 0.0056, 0.088],
+    ponto_clear_cmos: [0.072, 0.0056, 0.095],
   },
   'gpu-gtx-pcie': {
     ponto_pcie1: [0, 0, 0],
@@ -166,6 +168,9 @@ export const SNAP_POINTS_WORLD: Record<string, Vec3Tuple> = {
   ponto_hdmi_placa: [-0.2725, 0.81, -0.005],
   ponto_usb_traseiro: [-0.3325, 0.8365, 0.018],
   ponto_fan_traseiro: [-0.326, 0.872, 0.035],
+  ponto_bateria_cmos: [-0.135, 0.8181, 0.128],
+  ponto_clear_cmos: [-0.108, 0.8181, 0.135],
+  ponto_multimetro: [0.34, 0.8, 0.18],
   ponto_botao_power: [0.085, 0.965, 0.19],
 };
 

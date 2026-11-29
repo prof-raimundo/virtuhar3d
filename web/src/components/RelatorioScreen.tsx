@@ -124,6 +124,7 @@ export function RelatorioScreen({
         erros: detalhe.erros,
         respostas: detalhe.respostas ?? [],
         autoavaliacao: detalhe.autoavaliacao ?? relatorioRecemConcluido?.autoavaliacao ?? null,
+        laudoTecnico: detalhe.laudoTecnico ?? null,
         insignias: relatorioRecemConcluido?.insigniasConcedidas ?? [],
         nivelAluno: relatorioRecemConcluido?.nivelAluno ?? null,
         pontosTotalAluno: relatorioRecemConcluido?.pontosTotalAluno ?? null,
@@ -147,6 +148,7 @@ export function RelatorioScreen({
         erros: [] as Array<{ tipo: string; regra: string; quantidade: number }>,
         respostas: [] as Array<{ questaoId: string; resposta: number; correta: boolean }>,
         autoavaliacao: relatorioRecemConcluido.autoavaliacao ?? null,
+        laudoTecnico: null,
         insignias: relatorioRecemConcluido.insigniasConcedidas,
         nivelAluno: relatorioRecemConcluido.nivelAluno,
         pontosTotalAluno: relatorioRecemConcluido.pontosTotalAluno,
@@ -496,6 +498,64 @@ export function RelatorioScreen({
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {/* Laudo Técnico Oficial emitido na Bancada de Reparo (V5) */}
+          {dadosExibidos.laudoTecnico && (
+            <section
+              aria-label="Laudo Técnico Oficial"
+              className="rounded-xl border border-emerald-700 bg-slate-900 p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-wider text-emerald-300">
+                    Laudo Técnico Oficial · Módulo VIII (V5)
+                  </p>
+                  <h2 className="mt-0.5 text-lg font-bold text-white">
+                    {dadosExibidos.laudoTecnico.equipamento}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[40px] rounded-lg border border-emerald-700 bg-emerald-950 px-3.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-900"
+                >
+                  Imprimir / Salvar PDF
+                </button>
+              </div>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <dt className="font-medium text-slate-400">Defeito Relatado</dt>
+                  <dd className="mt-1 text-slate-200">
+                    {dadosExibidos.laudoTecnico.defeitoRelatado}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-400">Causa Raiz Identificada</dt>
+                  <dd className="mt-1 text-slate-100">{dadosExibidos.laudoTecnico.causaRaiz}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-400">Solução Aplicada</dt>
+                  <dd className="mt-1 text-slate-100">
+                    {dadosExibidos.laudoTecnico.solucaoAplicada}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-400">Orçamento Total (Peças + Serviço)</dt>
+                  <dd className="mt-1 font-mono font-bold text-emerald-300">
+                    R$ {dadosExibidos.laudoTecnico.orcamentoTotalBrl}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-400">Parecer Final</dt>
+                  <dd className="mt-1 font-semibold text-emerald-200">
+                    {dadosExibidos.laudoTecnico.parecerFinal === 'aprovado_entrega'
+                      ? 'Aprovado para entrega ao cliente'
+                      : 'Aguardando peça/aprovação'}
+                  </dd>
+                </div>
+              </dl>
             </section>
           )}
 

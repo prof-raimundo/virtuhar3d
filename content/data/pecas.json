@@ -20,7 +20,9 @@
         "ponto_sata1",
         "ponto_sata2",
         "ponto_m2",
-        "ponto_usb_traseiro"
+        "ponto_usb_traseiro",
+        "ponto_bateria_cmos",
+        "ponto_clear_cmos"
       ],
       "sensivelESD": true,
       "consumoW": 35,
@@ -705,6 +707,114 @@
       },
       "textoAlternativo": "Pendrive retangular azul com conector metálico USB-A para atualização de firmware BIOS e inicialização de diagnóstico.",
       "descricao": "Unidade flash USB 3.0 técnica com imagem oficial de firmware UEFI e ferramentas de reparo de sistema (RN-DIAG-01).",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Projeto VIRTUHAR3D",
+        "origem": "Geração procedural com mak3d Studio 3.5.0",
+        "url": "https://github.com/prof-raimundo/virtuhar3d"
+      }
+    },
+    {
+      "id": "placa-diagnostico-post",
+      "nome": "Placa de Diagnóstico POST (Display Hexadecimal)",
+      "tipo": "ferramenta",
+      "modelo3d": "modelos/ferramentas/placa-diagnostico-post.glb",
+      "pontosDeEncaixe": ["ponto_pcie1"],
+      "sensivelESD": true,
+      "consumoW": 2,
+      "precoBrl": 85,
+      "atributos": {
+        "funcao": "placa_diagnostico_post"
+      },
+      "textoAlternativo": "Placa de circuito de diagnóstico PCIe com visor duplo de 7 segmentos para leitura de códigos hexadecimais do POST.",
+      "descricao": "Cartão de diagnóstico técnico que exibe códigos hexadecimais do POST (00, C1, 2E, D0, AA) para identificar falhas sem vídeo (RN-REP-02).",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Projeto VIRTUHAR3D",
+        "origem": "Geração procedural com mak3d Studio 3.5.0",
+        "url": "https://github.com/prof-raimundo/virtuhar3d"
+      }
+    },
+    {
+      "id": "bateria-cr2032",
+      "nome": "Bateria de Lítio CMOS CR2032 (3,0 V Nova)",
+      "tipo": "ferramenta",
+      "modelo3d": "modelos/placa_mae/bateria-cr2032.glb",
+      "pontosDeEncaixe": ["ponto_bateria_cmos"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "precoBrl": 12,
+      "atributos": {
+        "funcao": "bateria_cmos"
+      },
+      "textoAlternativo": "Célula metálica circular prateada padrão CR2032 de 20 mm de diâmetro por 3,2 mm de espessura para alimentação da memória CMOS.",
+      "descricao": "Bateria de lítio 3,0 V nominal que mantém data, hora e parâmetros da BIOS/UEFI quando o computador está desligado (RN-REP-01).",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Projeto VIRTUHAR3D",
+        "origem": "Geração procedural com mak3d Studio 3.5.0",
+        "url": "https://github.com/prof-raimundo/virtuhar3d"
+      }
+    },
+    {
+      "id": "multimetro-digital",
+      "nome": "Multímetro Digital de Bancada (DCV / Continuidade)",
+      "tipo": "ferramenta",
+      "modelo3d": "modelos/ferramentas/multimetro-digital.glb",
+      "pontosDeEncaixe": ["ponto_multimetro"],
+      "sensivelESD": false,
+      "consumoW": 0,
+      "precoBrl": 95,
+      "atributos": {
+        "funcao": "multimetro"
+      },
+      "textoAlternativo": "Multímetro digital portátil amarelo e grafite sobre a bancada com visor LCD, chave seletora rotativa de tensão contínua e bornes de teste.",
+      "descricao": "Instrumento de medição elétrica para aferir tensão da bateria CMOS CR2032 (3,0 V vs. <2,5 V) e trilhas 12 V / 5 V da fonte ATX (RN-REP-01).",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Projeto VIRTUHAR3D",
+        "origem": "Geração procedural com mak3d Studio 3.5.0",
+        "url": "https://github.com/prof-raimundo/virtuhar3d"
+      }
+    },
+    {
+      "id": "ram-ddr4-defeituosa",
+      "nome": "Módulo de Memória DDR4 8 GB (Com Falha Intermitente)",
+      "tipo": "ram",
+      "modelo3d": "modelos/ram/ram-ddr4-8gb.glb",
+      "pontosDeEncaixe": ["ponto_ram1", "ponto_ram2"],
+      "sensivelESD": true,
+      "consumoW": 4,
+      "precoBrl": 0,
+      "atributos": {
+        "tipo": "DDR4",
+        "capacidadeGB": 8,
+        "frequenciaMhz": 2666
+      },
+      "textoAlternativo": "Módulo de memória RAM DDR4 instalado na estação do cliente apresentando erros de paridade detectáveis no MemTest.",
+      "descricao": "Módulo DDR4 usado da estação do cliente com células de memória defeituosas detectadas durante o MemTest (RN-REP-03).",
+      "licenca": {
+        "tipo": "CC0",
+        "autor": "Projeto VIRTUHAR3D",
+        "origem": "Geração procedural com mak3d Studio 3.5.0",
+        "url": "https://github.com/prof-raimundo/virtuhar3d"
+      }
+    },
+    {
+      "id": "ssd-sata-defeituoso",
+      "nome": "SSD SATA III 480 GB (S.M.A.R.T. Crítico · 14% Saúde)",
+      "tipo": "armazenamento",
+      "modelo3d": "modelos/armazenamento/ssd-sata-480gb.glb",
+      "pontosDeEncaixe": ["ponto_armazenamento"],
+      "sensivelESD": true,
+      "consumoW": 4,
+      "precoBrl": 0,
+      "atributos": {
+        "interface": "SATA",
+        "capacidadeGB": 480
+      },
+      "textoAlternativo": "Unidade SSD SATA 2,5 polegadas do cliente apresentando degradação crítica e setores realocados no relatório S.M.A.R.T.",
+      "descricao": "Unidade SSD SATA usada com desgaste severo (128 setores realocados) detectável via leitura S.M.A.R.T. (RN-REP-03).",
       "licenca": {
         "tipo": "CC0",
         "autor": "Projeto VIRTUHAR3D",

@@ -56,6 +56,13 @@
       "descricao": "Concluiu missão da trilha V4 dominando EZ Debug LEDs, fluxo de ar, BIOS Flash via USB, reparo UEFI e diagnóstico de processos.",
       "criterio": "trilha_diagnostico_v4_aprovada",
       "textoAlternativo": "Osciloscópio e lupa dourada simbolizando diagnóstico avançado de hardware e software."
+    },
+    {
+      "id": "mestre-reparo",
+      "nome": "Mestre da Bancada de Reparo",
+      "descricao": "Concluiu missão da trilha de Reparo (V5) utilizando placa POST hexadecimal, multímetro, Clear CMOS, MemTest, S.M.A.R.T. e emitindo Laudo Técnico oficial.",
+      "criterio": "trilha_reparo_v5_aprovada",
+      "textoAlternativo": "Multímetro digital e selo de laudo técnico verde simbolizando domínio completo da Bancada de Reparo."
     }
   ]
 }

@@ -1,5 +1,8 @@
 import type {
   AcaoBancada,
+  CodigoPostHexInfo,
+  DefeitoSorteavelId,
+  DetalhamentoEnergiaItem,
   DicaDiagnosticoGuiado,
   EstadoBancada,
   LedDebugEstado,
@@ -14,7 +17,9 @@ import type {
   PecaPlacaMae,
   RelatorioPontuacao,
   RegrasParametros,
+  ResultadoMemTest,
   ResultadoRegra,
+  ResultadoSmart,
   ResultadoTesteEstresse,
   ResumoOrcamentoBancada,
 } from './types.js';
@@ -125,6 +130,14 @@ export function criarEstadoInicial(
     biosAtualizada: false,
     bootUefiReparado: false,
     processosEncerrados: [],
+    cmosCorrompido: Boolean(missao.estadoInicial.cmosCorrompido),
+    cmosResetado: false,
+    tensaoCmosV: missao.estadoInicial.tensaoCmosV ?? 3.0,
+    bateriaCmosMedida: false,
+    memtestAprovado: false,
+    smartAprovado: false,
+    laudoEmitido: false,
+    defeitoSorteado: null,
   };
 }
 
@@ -574,6 +587,21 @@ export function validarCompatibilidadePeca(
           };
         }
       }
+      if (
+        gabinete?.atributos.comprimentoMaxGpuMm !== undefined &&
+        peca.atributos.comprimentoMm !== undefined &&
+        peca.atributos.comprimentoMm > gabinete.atributos.comprimentoMaxGpuMm
+      ) {
+        return {
+          permitido: false,
+          regraId: 'RN-04',
+          subcodigo: 'comprimento_gpu_excedido',
+          tipoErro: 'compatibilidade',
+          mensagem: `A placa de vídeo mede ${peca.atributos.comprimentoMm} mm e excede a folga máxima de ${gabinete.atributos.comprimentoMaxGpuMm} mm do gabinete.`,
+          comoCorrigir:
+            'Escolha uma placa de vídeo mais curta ou utilize um gabinete com maior comprimento interno.',
+        };
+      }
       return { permitido: true, mensagem: `Placa de vídeo "${peca.nome}" encaixada no slot PCIe.` };
     }
 
@@ -757,6 +785,31 @@ export function validarEnergiaEPost(
       tipoErro: 'montagem',
       mensagem: 'Equipamento ligou, mas o monitor permaneceu sem sinal de vídeo.',
       comoCorrigir: 'Conecte o cabo HDMI da saída de vídeo até o monitor virtual de bancada.',
+    };
+  }
+
+  if (estado.cmosCorrompido && !estado.cmosResetado) {
+    return {
+      permitido: false,
+      regraId: 'RN-REP-01',
+      subcodigo: 'cmos_corrompido',
+      tipoErro: 'energia',
+      mensagem:
+        'POST interrompido (Código Hex D0): parâmetros da memória CMOS corrompidos impedem a inicialização do firmware.',
+      comoCorrigir:
+        'Desligue a fonte (0), vista a pulseira ESD e execute o Clear CMOS (jumper CLR_CMOS) antes de religar.',
+    };
+  }
+
+  if ((estado.tensaoCmosV ?? 3.0) < 2.5) {
+    return {
+      permitido: false,
+      regraId: 'RN-REP-01',
+      subcodigo: 'bateria_cmos_fraca',
+      tipoErro: 'energia',
+      mensagem: `POST interrompido (Código Hex D0 — CMOS Checksum Error): bateria CR2032 descarregada (${(estado.tensaoCmosV ?? 1.8).toFixed(1)} V < 2,5 V).`,
+      comoCorrigir:
+        'Comprove a tensão com o Multímetro Digital, desligue a fonte (0) e instale uma Bateria CR2032 3,0 V nova em ponto_bateria_cmos.',
     };
   }
 
@@ -1473,6 +1526,15 @@ export function executarAcaoBancada(
               tensaoSeletorFonte: peca.atributos.tensaoPadraoV ?? 115,
               fonteDanificadaSobretensao: false,
             }
+          : {}),
+        ...(peca.id === 'bateria-cr2032'
+          ? {
+              tensaoCmosV: 3.0,
+            }
+          : {}),
+        ...(peca.tipo === 'ram' ? { memtestAprovado: false } : {}),
+        ...(peca.tipo === 'armazenamento' && peca.atributos.interface !== 'USB'
+          ? { smartAprovado: false }
           : {}),
         instaladas: {
           ...estado.instaladas,
@@ -2446,6 +2508,274 @@ export function executarAcaoBancada(
         },
       };
     }
+
+    case 'medir_multimetro': {
+      const preReq = validarPreRequisitosMissao(estado, missao, 'medir_multimetro');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      if (acao.alvo === 'bateria_cmos') {
+        const tensao = estado.tensaoCmosV ?? 3.0;
+        const critica = tensao < 2.5;
+        const comMedicao: EstadoBancada = {
+          ...estado,
+          bateriaCmosMedida: true,
+        };
+        const novoEstado = registrarPassoSeAplicavel(comMedicao, missao, 'medir_multimetro');
+        return {
+          novoEstado,
+          resultado: {
+            permitido: true,
+            mensagem: critica
+              ? `Multímetro DCV (20V): Bateria CR2032 mediu ${tensao.toFixed(2)} V (CRÍTICA < 2,50 V) — substituição necessária (RN-REP-01).`
+              : `Multímetro DCV (20V): Bateria CR2032 mediu ${tensao.toFixed(2)} V (NOMINAL >= 2,80 V).`,
+          },
+        };
+      }
+      const fonte = obterFonteInstalada(estado, catalogo);
+      const tensao12 = fonte && estado.fonteLigada ? 12.04 : 0.0;
+      const novoEstado = registrarPassoSeAplicavel(estado, missao, 'medir_multimetro');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            tensao12 > 0
+              ? `Multímetro DCV (20V): Trilha +12V da fonte mediu ${tensao12.toFixed(2)} V (dentro da tolerância ATX ±5%).`
+              : 'Multímetro DCV (20V): Trilha +12V mediu 0,00 V (fonte desligada ou ausente).',
+        },
+      };
+    }
+
+    case 'executar_clear_cmos': {
+      if (estado.fonteLigada) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-REP-01',
+            subcodigo: 'clear_cmos_fonte_ligada',
+            tipoErro: 'energia',
+            mensagem:
+              'Operação bloqueada: não é permitido fechar o jumper CLR_CMOS com a fonte ligada (I).',
+            comoCorrigir:
+              'Desligue a chave traseira da fonte para a posição (0) antes de executar o Clear CMOS.',
+          },
+        };
+      }
+      if (!estado.esdColocada) {
+        return {
+          novoEstado: registrarViolacaoEsd(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-11',
+            subcodigo: 'sem_pulseira_esd',
+            tipoErro: 'esd',
+            mensagem:
+              'Protocolo ESD obrigatório: conecte a pulseira antiestática antes de manipular o jumper CLR_CMOS na placa-mãe.',
+            comoCorrigir: 'Clique no botão "Pulseira ESD" antes de executar o Clear CMOS.',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'executar_clear_cmos');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const comReset: EstadoBancada = {
+        ...estado,
+        cmosCorrompido: false,
+        cmosResetado: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comReset, missao, 'executar_clear_cmos');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            'Clear CMOS executado no jumper CLR_CMOS — parâmetros de fábrica do firmware UEFI restaurados.',
+        },
+      };
+    }
+
+    case 'executar_memtest': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de executar o diagnóstico de memória (MemTest).',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'executar_memtest');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const rel = simularMemTest(estado, catalogo);
+      if (!rel.aprovado) {
+        return {
+          novoEstado: {
+            ...estado,
+            memtestAprovado: false,
+          },
+          resultado: {
+            permitido: false,
+            regraId: 'RN-REP-03',
+            subcodigo: 'ram_defeituosa_memtest',
+            tipoErro: 'compatibilidade',
+            mensagem: rel.resumo,
+            comoCorrigir:
+              'Desligue a fonte (0), vista a pulseira ESD, clique no pente reprovado no slot indicado para retirá-lo, encaixe uma Memória DDR4 8 GB saudável e repita o MemTest.',
+          },
+        };
+      }
+      const novoEstado = registrarPassoSeAplicavel(
+        {
+          ...estado,
+          memtestAprovado: true,
+        },
+        missao,
+        'executar_memtest',
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: rel.resumo,
+        },
+      };
+    }
+
+    case 'executar_smart': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de executar a inspeção S.M.A.R.T. do disco.',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'executar_smart');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const rel = simularSmartDisco(estado, catalogo);
+      if (!rel.aprovado) {
+        return {
+          novoEstado: {
+            ...estado,
+            smartAprovado: false,
+          },
+          resultado: {
+            permitido: false,
+            regraId: 'RN-REP-03',
+            subcodigo: 'ssd_falha_smart',
+            tipoErro: 'compatibilidade',
+            mensagem: rel.resumo,
+            comoCorrigir:
+              'Desligue a fonte (0), vista ESD, remova o SSD com alerta crítico S.M.A.R.T. em ponto_armazenamento, instale o SSD SATA 480 GB saudável e repita o teste S.M.A.R.T.',
+          },
+        };
+      }
+      const novoEstado = registrarPassoSeAplicavel(
+        {
+          ...estado,
+          smartAprovado: true,
+        },
+        missao,
+        'executar_smart',
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: rel.resumo,
+        },
+      };
+    }
+
+    case 'emitir_laudo_tecnico': {
+      const causa = acao.causaRaiz.trim();
+      const solucao = acao.solucaoAplicada.trim();
+      if (causa.length < 10 || solucao.length < 10) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-REP-04',
+            subcodigo: 'laudo_incompleto',
+            tipoErro: 'ordem',
+            mensagem:
+              'Laudo Técnico incompleto: descreva a Causa Raiz e a Solução Aplicada com pelo menos 10 caracteres cada.',
+            comoCorrigir:
+              'Preencha objetivamente o diagnóstico técnico e a ação corretiva executada na bancada antes de assinar o laudo.',
+          },
+        };
+      }
+      if (
+        !estado.postExibido ||
+        Object.values(estado.instaladas).includes('ram-ddr4-defeituosa') ||
+        Object.values(estado.instaladas).includes('ssd-sata-defeituoso')
+      ) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-REP-04',
+            subcodigo: 'reparo_pendente_laudo',
+            tipoErro: 'ordem',
+            mensagem:
+              'Reparo pendente: o equipamento ainda apresenta falha de POST ou componente defeituoso instalado.',
+            comoCorrigir:
+              'Conclua os reparos na bancada e confirme POST OK / testes aprovados antes de emitir o Laudo Técnico de entrega.',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'emitir_laudo_tecnico');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const novoEstado = registrarPassoSeAplicavel(
+        {
+          ...estado,
+          laudoEmitido: true,
+        },
+        missao,
+        'emitir_laudo_tecnico',
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            'Laudo Técnico oficial emitido e vinculado à Ordem de Serviço — equipamento liberado para entrega ao cliente.',
+        },
+      };
+    }
   }
 }
 
@@ -2727,6 +3057,65 @@ export function gerarDiagnosticoAssistido(
     };
   }
 
+  if (estado.cmosCorrompido && !estado.cmosResetado) {
+    return {
+      sintoma:
+        'POST travado no Código Hex D0 — parâmetros CMOS corrompidos ou bateria CR2032 fraca',
+      ledDebug: 'cpu',
+      perguntasTecnicas: [
+        'Qual código hexadecimal aparece na Placa de Diagnóstico POST (D0 = falha CMOS/NVRAM)?',
+        'Qual a tensão aferida na bateria CR2032 com o Multímetro Digital (< 2,5 V indica pilha descarregada)?',
+      ],
+      proximoTesteSugerido:
+        'Meça a bateria CR2032 com o Multímetro, desligue a fonte (0), vista ESD, execute o Clear CMOS e troque a bateria se estiver abaixo de 2,5 V.',
+      causaRaizResumo: 'Memória CMOS corrompida / bateria CR2032 descarregada (RN-REP-01).',
+    };
+  }
+
+  if ((estado.tensaoCmosV ?? 3.0) < 2.5) {
+    return {
+      sintoma: `CMOS Checksum Error (Código Hex D0) — bateria CR2032 descarregada (${(estado.tensaoCmosV ?? 1.8).toFixed(1)} V)`,
+      ledDebug: 'cpu',
+      perguntasTecnicas: [
+        'A medição em DCV (20V) da bateria CR2032 ficou abaixo de 2,5 V?',
+        'Uma bateria CR2032 nova de 3,0 V já foi encaixada em ponto_bateria_cmos?',
+      ],
+      proximoTesteSugerido:
+        'Desligue a fonte (0), vista ESD e instale uma Bateria CR2032 3,0 V nova em ponto_bateria_cmos.',
+      causaRaizResumo: 'Bateria CMOS CR2032 abaixo da tensão nominal de 3,0 V (RN-REP-01).',
+    };
+  }
+
+  if (Object.values(estado.instaladas).includes('ram-ddr4-defeituosa')) {
+    return {
+      sintoma: 'Travamentos intermitentes / erros de escrita de memória (Código Hex C1 no MemTest)',
+      ledDebug: 'dram',
+      perguntasTecnicas: [
+        'O teste de memória (MemTest) acusou erros de endereço em qual slot DIMM?',
+        'O pente defeituoso já foi isolado e substituído por um módulo DDR4 8 GB saudável?',
+      ],
+      proximoTesteSugerido:
+        'Execute o MemTest (Setup BIOS → aba 7), identifique o slot com falha, desligue a fonte (0), retire o pente defeituoso e encaixe a RAM DDR4 saudável.',
+      causaRaizResumo:
+        'Módulo de memória RAM com células defeituosas detectado no MemTest (RN-REP-03).',
+    };
+  }
+
+  if (Object.values(estado.instaladas).includes('ssd-sata-defeituoso')) {
+    return {
+      sintoma: 'Lentidão severa de leitura e alerta crítico S.M.A.R.T. no armazenamento SATA',
+      ledDebug: 'boot',
+      perguntasTecnicas: [
+        'Qual a porcentagem de saúde e a contagem de setores realocados no relatório S.M.A.R.T.?',
+        'O disco degradado já foi substituído pelo SSD SATA 480 GB novo?',
+      ],
+      proximoTesteSugerido:
+        'Execute o diagnóstico S.M.A.R.T. (Setup BIOS → aba 7), desligue a fonte (0), remova o SSD defeituoso em ponto_armazenamento e instale o SSD SATA 480 GB saudável.',
+      causaRaizResumo:
+        'SSD SATA com degradação severa de blocos (alerta S.M.A.R.T. crítico — RN-REP-03).',
+    };
+  }
+
   if (!estado.fonteLigada) {
     return {
       sintoma: 'Equipamento desligado na chave traseira da fonte ATX',
@@ -2824,4 +3213,446 @@ export function calcularNivel(pontosTotais: number, regras: RegrasParametros): s
     }
   }
   return nivelAtual;
+}
+
+export function simularMemTest(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+): ResultadoMemTest {
+  const rams = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram');
+  if (rams.length === 0) {
+    return {
+      aprovado: false,
+      slots: [],
+      resumo: 'MemTest abortado: nenhum módulo de memória RAM instalado na placa-mãe.',
+    };
+  }
+  const slots = rams.map(({ ponto, peca }) => {
+    const defeituoso = peca.id === 'ram-ddr4-defeituosa';
+    return {
+      ponto,
+      pecaId: peca.id,
+      nome: peca.nome,
+      erros: defeituoso ? 148 : 0,
+      status: defeituoso ? ('falha' as const) : ('ok' as const),
+    };
+  });
+  const comFalha = slots.find((s) => s.status === 'falha');
+  if (comFalha) {
+    return {
+      aprovado: false,
+      slots,
+      resumo: `MemTest REPROVADO: ${comFalha.erros} erros de paridade/bit-flip detectados em ${comFalha.ponto} (${comFalha.nome}).`,
+    };
+  }
+  return {
+    aprovado: true,
+    slots,
+    resumo: `MemTest APROVADO: 0 erros em ${slots.length} módulo(s) DDR4 após 4 passagens completas.`,
+  };
+}
+
+export function simularSmartDisco(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+): ResultadoSmart {
+  const discos = encontrarPecaInstaladaPorTipo(estado, catalogo, 'armazenamento').filter(
+    (d) => d.peca.atributos.interface !== 'USB',
+  );
+  const disco = discos[0]?.peca;
+  if (!disco) {
+    return {
+      aprovado: false,
+      discoNome: 'Nenhum disco interno detectado',
+      saudePct: 0,
+      setoresRealocados: 0,
+      temperaturaC: 0,
+      status: 'critico',
+      resumo: 'S.M.A.R.T. indisponível: nenhum SSD ou HD interno instalado em ponto_armazenamento.',
+    };
+  }
+  const defeituoso = disco.id === 'ssd-sata-defeituoso';
+  if (defeituoso) {
+    return {
+      aprovado: false,
+      discoNome: disco.nome,
+      saudePct: 14,
+      setoresRealocados: 128,
+      temperaturaC: 57,
+      status: 'critico',
+      resumo: `S.M.A.R.T. CRÍTICO (${disco.nome}): saúde em 14% com 128 setores realocados — risco iminente de perda de dados (substituição obrigatória).`,
+    };
+  }
+  return {
+    aprovado: true,
+    discoNome: disco.nome,
+    saudePct: 99,
+    setoresRealocados: 0,
+    temperaturaC: 34,
+    status: 'saudavel',
+    resumo: `S.M.A.R.T. APROVADO (${disco.nome}): saúde 99%, 0 setores realocados, 34 °C.`,
+  };
+}
+
+export function obterCodigoPostHex(
+  estado: EstadoBancada,
+  ultimoResultado: ResultadoRegra | null,
+  catalogo: Record<string, PecaCatalogo>,
+  missao?: MissaoDefinicao,
+): CodigoPostHexInfo {
+  if (!estado.fonteLigada || estado.fonteDanificadaSobretensao) {
+    return {
+      codigo: '--',
+      titulo: 'Desenergizada',
+      descricao: 'Placa POST desligada ou fonte sem alimentação 12V/5V.',
+      critico: false,
+    };
+  }
+  if ((estado.cmosCorrompido && !estado.cmosResetado) || (estado.tensaoCmosV ?? 3.0) < 2.5) {
+    return {
+      codigo: 'D0',
+      titulo: 'Erro CMOS / CR2032',
+      descricao: 'Falha na validação NVRAM/CMOS ou tensão da bateria CR2032 abaixo de 2,5 V.',
+      critico: true,
+    };
+  }
+  const led = diagnosticarLedDebug(estado, ultimoResultado, catalogo, missao);
+  if (led === 'cpu') {
+    return {
+      codigo: '00',
+      titulo: 'Falha CPU / EPS',
+      descricao: 'Processador sem resposta ou cabo auxiliar EPS 8 pinos ausente.',
+      critico: true,
+    };
+  }
+  if (led === 'dram' || Object.values(estado.instaladas).includes('ram-ddr4-defeituosa')) {
+    return {
+      codigo: 'C1',
+      titulo: 'Falha Memória DRAM',
+      descricao: 'Módulo DDR4 ausente, incompatível ou com falhas detectadas no MemTest.',
+      critico: true,
+    };
+  }
+  if (led === 'vga') {
+    return {
+      codigo: '2E',
+      titulo: 'Falha Vídeo / PCIe',
+      descricao: 'Controladora de vídeo sem alimentação PCIe auxiliar ou cabo HDMI ausente.',
+      critico: true,
+    };
+  }
+  if (led === 'boot' || Object.values(estado.instaladas).includes('ssd-sata-defeituoso')) {
+    return {
+      codigo: 'B4',
+      titulo: 'Alerta Boot / Disco',
+      descricao: 'Falha no carregador UEFI (GRUB) ou alerta S.M.A.R.T. no disco SATA.',
+      critico: true,
+    };
+  }
+  if (estado.postExibido) {
+    return {
+      codigo: 'AA',
+      titulo: 'POST Aprovado',
+      descricao: 'Autoteste concluído com sucesso; controle transferido ao sistema operacional.',
+      critico: false,
+    };
+  }
+  return {
+    codigo: '00',
+    titulo: 'Standby (+5VSB)',
+    descricao: 'Fonte ligada aguardando sinal PWR_SW para iniciar sequência de POST.',
+    critico: false,
+  };
+}
+
+export function calcularDetalhamentoEnergia(
+  estado: EstadoBancada,
+  catalogo: Record<string, PecaCatalogo>,
+): DetalhamentoEnergiaItem[] {
+  const fonte = obterFonteInstalada(estado, catalogo);
+  const potenciaFonte = fonte?.atributos.potenciaW ?? 0;
+  const itens: DetalhamentoEnergiaItem[] = [];
+  for (const [ponto, pecaId] of Object.entries(estado.instaladas)) {
+    const peca = catalogo[pecaId];
+    if (!peca || peca.consumoW <= 0) {
+      continue;
+    }
+    itens.push({
+      ponto,
+      pecaId: peca.id,
+      nome: peca.nome,
+      tipo: peca.tipo,
+      consumoW: peca.consumoW,
+      percentualFonte:
+        potenciaFonte > 0 ? Math.round((peca.consumoW / potenciaFonte) * 1000) / 10 : 0,
+    });
+  }
+  return itens.sort((a, b) => b.consumoW - a.consumoW);
+}
+
+export const DEFEITOS_SORTEAVEIS: ReadonlyArray<{
+  id: DefeitoSorteavelId;
+  titulo: string;
+  relatoCliente: string;
+}> = [
+  {
+    id: 'sem_eps',
+    titulo: 'Falha de alimentação da CPU (Cabo EPS 8p desconectado)',
+    relatoCliente:
+      'Cliente relata que o PC parou de dar vídeo após transporte; EZ Debug LED CPU acende vermelho e a Placa POST trava em 00.',
+  },
+  {
+    id: 'cmos_fraca',
+    titulo: 'CMOS corrompida e Bateria CR2032 descarregada (1,8 V)',
+    relatoCliente:
+      'Estação perde data/hora toda manhã e hoje travou no código POST D0 sem iniciar a BIOS.',
+  },
+  {
+    id: 'ram_defeituosa',
+    titulo: 'Módulo de Memória DDR4 defeituoso no slot 2 (MemTest)',
+    relatoCliente:
+      'Computador liga, mas apresenta telas azuis e travamentos aleatórios durante aulas práticas.',
+  },
+  {
+    id: 'ssd_smart',
+    titulo: 'SSD SATA degradado com alerta S.M.A.R.T. crítico',
+    relatoCliente:
+      'Sistema demora mais de 5 minutos para abrir e exibe alertas de erro de leitura no disco.',
+  },
+];
+
+export function aplicarDefeitoSorteado(
+  missaoBase: MissaoDefinicao,
+  defeito: DefeitoSorteavelId,
+): MissaoDefinicao {
+  const pecas = missaoBase.estadoInicial.pecasInstaladas.map((p) => ({ ...p }));
+  const infoDefeito = DEFEITOS_SORTEAVEIS.find((d) => d.id === defeito) ?? {
+    id: defeito,
+    titulo: 'Defeito na Bancada de Reparo',
+    relatoCliente: 'Falha identificada para triagem na bancada.',
+  };
+
+  const passos: MissaoDefinicao['passos'] = [
+    {
+      id: 'vestir-esd',
+      descricao: 'Conectar a pulseira antiestática (ESD) antes de intervir no hardware',
+      preRequisitos: [],
+      acaoEsperada: { tipo: 'vestir_esd', peca: 'pulseira-esd', em: 'ponto_aterramento' },
+    },
+  ];
+
+  if (defeito === 'sem_eps') {
+    const semEps = pecas.filter((p) => p.pecaId !== 'cabo-eps-8p');
+    passos.push(
+      {
+        id: 'corrigir-eps',
+        descricao: 'Conectar o cabo EPS 8 pinos em ponto_eps (corrigindo código POST 00 / LED CPU)',
+        preRequisitos: ['vestir-esd'],
+        acaoEsperada: { tipo: 'conectar_cabo', peca: 'cabo-eps-8p', em: 'ponto_eps' },
+      },
+      {
+        id: 'ligar-fonte',
+        descricao: 'Ligar a chave traseira da fonte para (I)',
+        preRequisitos: [],
+        acaoEsperada: { tipo: 'ligar_fonte', peca: 'fonte-500w', em: 'ponto_fonte' },
+      },
+      {
+        id: 'acionar-power',
+        descricao: 'Acionar Ligar PC (Power) e confirmar POST AA (OK)',
+        preRequisitos: ['ligar-fonte'],
+        acaoEsperada: {
+          tipo: 'jump_power',
+          peca: 'cabo-painel-frontal',
+          em: 'ponto_f_panel_power',
+        },
+      },
+      {
+        id: 'emitir-laudo',
+        descricao: 'Emitir o Laudo Técnico oficial com causa raiz, solução e orçamento',
+        preRequisitos: ['corrigir-eps', 'acionar-power'],
+        acaoEsperada: {
+          tipo: 'emitir_laudo_tecnico',
+          peca: 'monitor-virtual',
+          em: 'ponto_monitor',
+        },
+      },
+    );
+    return {
+      ...missaoBase,
+      ordemServico: {
+        cliente: missaoBase.ordemServico?.cliente ?? 'Assistência Técnica EEEP',
+        equipamento: missaoBase.ordemServico?.equipamento ?? 'Estação Desktop ATX',
+        relato: `[Defeito Sorteado: ${infoDefeito.titulo}] ${infoDefeito.relatoCliente}`,
+      },
+      estadoInicial: { ...missaoBase.estadoInicial, pecasInstaladas: semEps },
+      passos,
+    };
+  }
+
+  if (defeito === 'cmos_fraca') {
+    passos.push(
+      {
+        id: 'medir-cmos',
+        descricao: 'Medir a tensão da bateria CMOS CR2032 com o Multímetro Digital',
+        preRequisitos: [],
+        acaoEsperada: {
+          tipo: 'medir_multimetro',
+          peca: 'multimetro-digital',
+          em: 'ponto_bateria_cmos',
+        },
+      },
+      {
+        id: 'executar-clear-cmos',
+        descricao: 'Com a fonte desligada (0) e ESD, executar o Clear CMOS (jumper CLR_CMOS)',
+        preRequisitos: ['vestir-esd'],
+        acaoEsperada: { tipo: 'executar_clear_cmos', peca: 'chave-fenda', em: 'ponto_clear_cmos' },
+      },
+      {
+        id: 'trocar-bateria-cmos',
+        descricao: 'Instalar a Bateria CR2032 3,0 V nova em ponto_bateria_cmos',
+        preRequisitos: ['vestir-esd'],
+        acaoEsperada: { tipo: 'encaixar', peca: 'bateria-cr2032', em: 'ponto_bateria_cmos' },
+      },
+      {
+        id: 'ligar-fonte',
+        descricao: 'Ligar a chave traseira da fonte para (I)',
+        preRequisitos: [],
+        acaoEsperada: { tipo: 'ligar_fonte', peca: 'fonte-500w', em: 'ponto_fonte' },
+      },
+      {
+        id: 'acionar-power',
+        descricao: 'Acionar Ligar PC (Power) e confirmar POST AA (OK)',
+        preRequisitos: ['ligar-fonte'],
+        acaoEsperada: {
+          tipo: 'jump_power',
+          peca: 'cabo-painel-frontal',
+          em: 'ponto_f_panel_power',
+        },
+      },
+      {
+        id: 'emitir-laudo',
+        descricao: 'Emitir o Laudo Técnico oficial com causa raiz, solução e orçamento',
+        preRequisitos: ['executar-clear-cmos', 'trocar-bateria-cmos', 'acionar-power'],
+        acaoEsperada: {
+          tipo: 'emitir_laudo_tecnico',
+          peca: 'monitor-virtual',
+          em: 'ponto_monitor',
+        },
+      },
+    );
+    return {
+      ...missaoBase,
+      ordemServico: {
+        cliente: missaoBase.ordemServico?.cliente ?? 'Assistência Técnica EEEP',
+        equipamento: missaoBase.ordemServico?.equipamento ?? 'Estação Desktop ATX',
+        relato: `[Defeito Sorteado: ${infoDefeito.titulo}] ${infoDefeito.relatoCliente}`,
+      },
+      estadoInicial: {
+        ...missaoBase.estadoInicial,
+        cmosCorrompido: true,
+        tensaoCmosV: 1.8,
+        pecasInstaladas: pecas,
+      },
+      passos,
+    };
+  }
+
+  if (defeito === 'ram_defeituosa') {
+    const comRamRuim = pecas.map((p) =>
+      p.ponto === 'ponto_ram2' ? { ...p, pecaId: 'ram-ddr4-defeituosa' } : p,
+    );
+    passos.push(
+      {
+        id: 'ligar-fonte',
+        descricao: 'Ligar a chave traseira da fonte para (I)',
+        preRequisitos: [],
+        acaoEsperada: { tipo: 'ligar_fonte', peca: 'fonte-500w', em: 'ponto_fonte' },
+      },
+      {
+        id: 'acionar-power',
+        descricao: 'Acionar Ligar PC (Power) para iniciar o diagnóstico na bancada',
+        preRequisitos: ['ligar-fonte'],
+        acaoEsperada: {
+          tipo: 'jump_power',
+          peca: 'cabo-painel-frontal',
+          em: 'ponto_f_panel_power',
+        },
+      },
+      {
+        id: 'aprovar-memtest',
+        descricao: 'Identificar o pente defeituoso no MemTest, substituir em ponto_ram2 e aprovar',
+        preRequisitos: ['acionar-power'],
+        acaoEsperada: { tipo: 'executar_memtest', peca: 'monitor-virtual', em: 'ponto_monitor' },
+      },
+      {
+        id: 'emitir-laudo',
+        descricao: 'Emitir o Laudo Técnico oficial com causa raiz, solução e orçamento',
+        preRequisitos: ['aprovar-memtest'],
+        acaoEsperada: {
+          tipo: 'emitir_laudo_tecnico',
+          peca: 'monitor-virtual',
+          em: 'ponto_monitor',
+        },
+      },
+    );
+    return {
+      ...missaoBase,
+      ordemServico: {
+        cliente: missaoBase.ordemServico?.cliente ?? 'Assistência Técnica EEEP',
+        equipamento: missaoBase.ordemServico?.equipamento ?? 'Estação Desktop ATX',
+        relato: `[Defeito Sorteado: ${infoDefeito.titulo}] ${infoDefeito.relatoCliente}`,
+      },
+      estadoInicial: { ...missaoBase.estadoInicial, pecasInstaladas: comRamRuim },
+      passos,
+    };
+  }
+
+  // ssd_smart
+  const comSsdRuim = pecas.map((p) =>
+    p.ponto === 'ponto_armazenamento' ? { ...p, pecaId: 'ssd-sata-defeituoso' } : p,
+  );
+  passos.push(
+    {
+      id: 'ligar-fonte',
+      descricao: 'Ligar a chave traseira da fonte para (I)',
+      preRequisitos: [],
+      acaoEsperada: { tipo: 'ligar_fonte', peca: 'fonte-500w', em: 'ponto_fonte' },
+    },
+    {
+      id: 'acionar-power',
+      descricao: 'Acionar Ligar PC (Power) para iniciar o diagnóstico S.M.A.R.T.',
+      preRequisitos: ['ligar-fonte'],
+      acaoEsperada: {
+        tipo: 'jump_power',
+        peca: 'cabo-painel-frontal',
+        em: 'ponto_f_panel_power',
+      },
+    },
+    {
+      id: 'aprovar-smart',
+      descricao: 'Diagnosticar alerta S.M.A.R.T., substituir SSD em ponto_armazenamento e aprovar',
+      preRequisitos: ['acionar-power'],
+      acaoEsperada: { tipo: 'executar_smart', peca: 'monitor-virtual', em: 'ponto_monitor' },
+    },
+    {
+      id: 'emitir-laudo',
+      descricao: 'Emitir o Laudo Técnico oficial com causa raiz, solução e orçamento',
+      preRequisitos: ['aprovar-smart'],
+      acaoEsperada: {
+        tipo: 'emitir_laudo_tecnico',
+        peca: 'monitor-virtual',
+        em: 'ponto_monitor',
+      },
+    },
+  );
+  return {
+    ...missaoBase,
+    ordemServico: {
+      cliente: missaoBase.ordemServico?.cliente ?? 'Assistência Técnica EEEP',
+      equipamento: missaoBase.ordemServico?.equipamento ?? 'Estação Desktop ATX',
+      relato: `[Defeito Sorteado: ${infoDefeito.titulo}] ${infoDefeito.relatoCliente}`,
+    },
+    estadoInicial: { ...missaoBase.estadoInicial, pecasInstaladas: comSsdRuim },
+    passos,
+  };
 }

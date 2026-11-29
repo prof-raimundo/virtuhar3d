@@ -4,11 +4,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   Cpu,
   Gauge,
   HelpCircle,
   Info,
   Laptop,
+  Layers,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -20,6 +22,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Shuffle,
   Sliders,
   Terminal,
   Trash2,
@@ -30,8 +33,11 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  DEFEITOS_SORTEAVEIS,
   MOTOR_REGRAS_VERSAO,
   TOMADAS_ELETRICAS,
+  aplicarDefeitoSorteado,
+  calcularDetalhamentoEnergia,
   calcularOrcamentoBancada,
   calcularPontuacao,
   criarEstadoInicial,
@@ -42,8 +48,10 @@ import {
   diagnosticarLedDebug,
   executarAcaoBancada,
   gerarDiagnosticoAssistido,
+  obterCodigoPostHex,
   serializarEventoParaApi,
   type AcaoBancada,
+  type DefeitoSorteavelId,
   type EstadoBancada,
   type ModoMissao,
   type OrientacaoEncaixe,
@@ -66,6 +74,7 @@ import { classificarBipeDiagnostico, emitAudioCue } from '../audio/biosAudio.js'
 import { BiosSetupModal, montarDispositivosBootPadrao, type BiosTab } from './BiosSetupModal.js';
 import { ConfiguracaoSistemaModal } from './ConfiguracaoSistemaModal.js';
 import { DiagnosticoSoftwareModal } from './DiagnosticoSoftwareModal.js';
+import { LaudoTecnicoModal } from './LaudoTecnicoModal.js';
 import { SistemaVirtualModal } from './SistemaVirtualModal.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
 import {
@@ -114,7 +123,7 @@ interface BancadaWorkspaceProps {
 
 export function BancadaWorkspace({
   sessaoId,
-  missao,
+  missao: missaoProp,
   pecas,
   regras,
   questoes = [],
@@ -129,6 +138,37 @@ export function BancadaWorkspace({
     }
     return mapa;
   }, [pecas]);
+
+  const [defeitoSorteado, setDefeitoSorteado] = useState<DefeitoSorteavelId | null>(() => {
+    if (!missaoProp.estadoInicial.sorteioDefeitoHabilitado) {
+      return null;
+    }
+    const idx =
+      sessaoId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
+      DEFEITOS_SORTEAVEIS.length;
+    return DEFEITOS_SORTEAVEIS[idx]?.id ?? 'cmos_fraca';
+  });
+
+  const missao = useMemo(() => {
+    if (!defeitoSorteado) {
+      return missaoProp;
+    }
+    const aplicada = aplicarDefeitoSorteado(missaoProp, defeitoSorteado);
+    return {
+      ...missaoProp,
+      ordemServico: aplicada.ordemServico ?? missaoProp.ordemServico,
+      estadoInicial: aplicada.estadoInicial,
+      passos: aplicada.passos,
+    };
+  }, [missaoProp, defeitoSorteado]);
+
+  const pecasIniciaisMapa = useMemo(() => {
+    const mapa: Record<string, string> = {};
+    for (const item of missao.estadoInicial.pecasInstaladas) {
+      mapa[item.ponto] = item.pecaId;
+    }
+    return mapa;
+  }, [missao]);
 
   const [estado, setEstado] = useState<EstadoBancada>(() => criarEstadoInicial(missao, modo));
   const [selectedPecaId, setSelectedPecaId] = useState<string | null>(null);
@@ -147,23 +187,50 @@ export function BancadaWorkspace({
   const [painelPecasAberto, setPainelPecasAberto] = useState(true);
   const [painelPassosAberto, setPainelPassosAberto] = useState(true);
 
-  // Modal de Setup da BIOS/UEFI (US-18 / RF-26), Sistema Virtual V2 (M07/M08) e Configuração V3 (M09/M10)
+  // Modais de BIOS/UEFI, Sistema Virtual V2, Configuração V3, Diagnóstico V4 e Bancada de Reparo V5
   const [biosAberta, setBiosAberta] = useState(false);
   const [biosAbaInicial, setBiosAbaInicial] = useState<BiosTab>('hardware');
   const [sistemaAberto, setSistemaAberto] = useState(false);
   const [configAberta, setConfigAberta] = useState(false);
   const [diagSoftwareAberto, setDiagSoftwareAberto] = useState(false);
+  const [laudoAberto, setLaudoAberto] = useState(false);
   const [mostrarFluxoAr, setMostrarFluxoAr] = useState(true);
+  const [vistaExplodida, setVistaExplodida] = useState(false);
+  const [mostrarPowerBreakdown, setMostrarPowerBreakdown] = useState(false);
+  const [sintomaTriagem, setSintomaTriagem] = useState<
+    'nao_liga' | 'sem_video' | 'intermitente' | 'sem_boot'
+  >('sem_video');
   const [assistenteDiagnosticoAberto, setAssistenteDiagnosticoAberto] = useState(false);
   const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
 
   const ehMissaoV2Sistema =
     missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so';
   const ehMissaoV3Config = missao.versao === 'V3' && missao.trilha === 'configuracao';
+  const ehMissaoReparo = missao.trilha === 'reparo_hardware';
   const ehMissaoDiagnostico =
-    missao.trilha === 'diagnostico' || missao.id === 'M03' || missao.id === 'M05';
+    missao.trilha === 'diagnostico' || ehMissaoReparo || missao.id === 'M03' || missao.id === 'M05';
   const temDiagnosticoSoftware = missao.passos.some(
     (p) => p.acaoEsperada.tipo === 'diagnosticar_servico_sistema',
+  );
+  const temMultimetroOuCmos =
+    ehMissaoReparo &&
+    (missao.passos.some(
+      (p) =>
+        p.acaoEsperada.tipo === 'medir_multimetro' || p.acaoEsperada.tipo === 'executar_clear_cmos',
+    ) ||
+      Boolean(missaoProp.estadoInicial.sorteioDefeitoHabilitado));
+
+  const trocarDefeitoSorteado = useCallback(
+    (novoDefeito: DefeitoSorteavelId) => {
+      setDefeitoSorteado(novoDefeito);
+      const aplicada = aplicarDefeitoSorteado(missaoProp, novoDefeito);
+      setEstado(criarEstadoInicial(aplicada, modo));
+      setUltimoResultado({
+        permitido: true,
+        mensagem: `Novo cenário de Bancada de Reparo carregado: ${DEFEITOS_SORTEAVEIS.find((d) => d.id === novoDefeito)?.titulo ?? novoDefeito}.`,
+      });
+    },
+    [missaoProp, modo],
   );
 
   const abrirBios = useCallback((aba: BiosTab = 'hardware') => {
@@ -691,37 +758,49 @@ export function BancadaWorkspace({
     () => gerarDiagnosticoAssistido(estado, ultimoResultado, catalogo, missao),
     [estado, ultimoResultado, catalogo, missao],
   );
+  const codigoPostHex = useMemo(
+    () => obterCodigoPostHex(estado, ultimoResultado, catalogo, missao),
+    [estado, ultimoResultado, catalogo, missao],
+  );
+  const detalhamentoEnergia = useMemo(
+    () => calcularDetalhamentoEnergia(estado, catalogo),
+    [estado, catalogo],
+  );
 
   const statusMonitorTexto = estado.soInstalado
     ? `SO INSTALADO: ${estado.soInstalado}`
-    : estado.testeEstresseAprovado
-      ? 'ESTRESSE OK: CPU ESTÁVEL (< 85 °C)'
-      : estado.biosAtualizada
-        ? 'BIOS FLASH OK: VH3D-LGA1151 v2.4'
-        : estado.bootUefiReparado
-          ? 'UEFI REPARADO: GRUB + KUBUNTU OK'
-          : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
-              estado.segurancaSistema.firewallAtivo &&
-              estado.segurancaSistema.atualizacoesAutomaticas
-            ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
-            : (estado.driversInstalados?.length ?? 0) > 0
-              ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
-              : estado.biosAvancada?.modoSata === 'AHCI' &&
-                  estado.biosAvancada.virtualizacaoVtx &&
-                  estado.biosAvancada.perfilXmp &&
-                  estado.biosAvancada.secureBoot
-                ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
-                : (estado.softwaresInstalados?.length ?? 0) > 0
-                  ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
-                  : estado.postExibido
-                    ? 'POST OK'
-                    : estado.fonteDanificadaSobretensao
-                      ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
-                      : !estado.instaladas['ponto_fonte']
-                        ? 'Sem energia (fonte ausente)'
-                        : !estado.fonteLigada
-                          ? 'Fonte desligada (chave em 0)'
-                          : 'Aguardando jump PWR_SW';
+    : estado.laudoEmitido
+      ? `LAUDO EMITIDO: ${missao.id} APROVADO`
+      : estado.memtestAprovado && estado.smartAprovado
+        ? 'BANCADA OK: MEMTEST & S.M.A.R.T.'
+        : estado.testeEstresseAprovado
+          ? 'ESTRESSE OK: CPU ESTÁVEL (< 85 °C)'
+          : estado.biosAtualizada
+            ? 'BIOS FLASH OK: VH3D-LGA1151 v2.4'
+            : estado.bootUefiReparado
+              ? 'UEFI REPARADO: GRUB + KUBUNTU OK'
+              : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
+                  estado.segurancaSistema.firewallAtivo &&
+                  estado.segurancaSistema.atualizacoesAutomaticas
+                ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
+                : (estado.driversInstalados?.length ?? 0) > 0
+                  ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
+                  : estado.biosAvancada?.modoSata === 'AHCI' &&
+                      estado.biosAvancada.virtualizacaoVtx &&
+                      estado.biosAvancada.perfilXmp &&
+                      estado.biosAvancada.secureBoot
+                    ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
+                    : (estado.softwaresInstalados?.length ?? 0) > 0
+                      ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
+                      : estado.postExibido
+                        ? 'POST OK'
+                        : estado.fonteDanificadaSobretensao
+                          ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+                          : !estado.instaladas['ponto_fonte']
+                            ? 'Sem energia (fonte ausente)'
+                            : !estado.fonteLigada
+                              ? 'Fonte desligada (chave em 0)'
+                              : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -983,7 +1062,10 @@ export function BancadaWorkspace({
                       : proximoPasso?.acaoEsperada.tipo === 'atualizar_bios_usb' ||
                           proximoPasso?.acaoEsperada.tipo === 'reparar_boot_uefi'
                         ? 'diagnostico_uefi'
-                        : 'hardware',
+                        : proximoPasso?.acaoEsperada.tipo === 'executar_memtest' ||
+                            proximoPasso?.acaoEsperada.tipo === 'executar_smart'
+                          ? 'bancada_testes'
+                          : 'hardware',
                 )
               }
               title={
@@ -1061,6 +1143,73 @@ export function BancadaWorkspace({
             >
               <Wind className="h-4 w-4 text-sky-400" aria-hidden="true" />
               <span>Fluxo de Ar</span>
+            </button>
+          )}
+
+          {/* Toggle 3D de Vista Explodida (V5 — inspeção sem oclusão) */}
+          {missao.id !== 'M00' && (
+            <button
+              type="button"
+              onClick={() => setVistaExplodida((v) => !v)}
+              aria-pressed={vistaExplodida}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                vistaExplodida
+                  ? 'border-sky-500 bg-sky-950 text-sky-100'
+                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <Layers className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <span>Vista Explodida</span>
+            </button>
+          )}
+
+          {/* Instrumentos da Bancada de Reparo (V5: Multímetro, Clear CMOS, Laudo e Sorteio) */}
+          {temMultimetroOuCmos && (
+            <>
+              <button
+                type="button"
+                onClick={() => aplicarAcao({ tipo: 'medir_multimetro', alvo: 'bateria_cmos' })}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-700 bg-slate-900 px-3 text-sm font-semibold text-amber-100 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <Gauge className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <span>Medir CR2032 (Multímetro)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => aplicarAcao({ tipo: 'executar_clear_cmos' })}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-700 bg-slate-900 px-3 text-sm font-semibold text-amber-100 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <RotateCcw className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <span>Clear CMOS (Jumper)</span>
+              </button>
+            </>
+          )}
+
+          {ehMissaoReparo && (
+            <button
+              type="button"
+              onClick={() => setLaudoAberto(true)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-950 px-3 text-sm font-semibold text-emerald-100 hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <ClipboardCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <span>Emitir Laudo Técnico</span>
+            </button>
+          )}
+
+          {missaoProp.estadoInicial.sorteioDefeitoHabilitado && defeitoSorteado && (
+            <button
+              type="button"
+              onClick={() => {
+                const idx = DEFEITOS_SORTEAVEIS.findIndex((d) => d.id === defeitoSorteado);
+                const prox = DEFEITOS_SORTEAVEIS[(idx + 1) % DEFEITOS_SORTEAVEIS.length];
+                if (prox) {
+                  trocarDefeitoSorteado(prox.id);
+                }
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-violet-600 bg-violet-950 px-3 text-sm font-semibold text-violet-100 hover:bg-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
+              <Shuffle className="h-4 w-4 text-violet-300" aria-hidden="true" />
+              <span>Sortear Defeito</span>
             </button>
           )}
 
@@ -1255,6 +1404,7 @@ export function BancadaWorkspace({
             statusMonitor={statusMonitorTexto}
             ledDebugAtivo={ledDebugAtivo}
             mostrarFluxoAr={mostrarFluxoAr}
+            vistaExplodida={vistaExplodida}
             onHoverChange={setHoveredLabel}
             onSelectInstalled={handleSelectInstalled}
             onSnapAttempt={handleSnapAttempt}
@@ -1383,6 +1533,43 @@ export function BancadaWorkspace({
                       className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
                     >
                       Abrir Teste Térmico &amp; Benchmark
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+          {/* Banner contextual Bancada de Reparo V5 após POST */}
+          {ehMissaoReparo &&
+            estado.postExibido &&
+            !missaoProntaParaConcluir &&
+            !biosAberta &&
+            !laudoAberto && (
+              <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-700 bg-slate-900/95 px-4 py-3 text-sm text-emerald-100 shadow-lg">
+                <ClipboardCheck className="h-5 w-5 shrink-0 text-emerald-400" aria-hidden="true" />
+                {proximoPasso?.acaoEsperada.tipo === 'executar_memtest' ||
+                proximoPasso?.acaoEsperada.tipo === 'executar_smart' ? (
+                  <>
+                    <span>
+                      POST confirmado! Execute os testes de bancada (MemTest &amp; S.M.A.R.T.):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => abrirBios('bancada_testes')}
+                      className="min-h-[40px] rounded-lg bg-sky-700 px-3.5 text-sm font-semibold text-white hover:bg-sky-800"
+                    >
+                      Abrir MemTest &amp; S.M.A.R.T.
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>POST AA confirmado! Preencha e assine o Laudo Técnico oficial:</span>
+                    <button
+                      type="button"
+                      onClick={() => setLaudoAberto(true)}
+                      className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                    >
+                      Abrir Laudo Técnico
                     </button>
                   </>
                 )}
@@ -1532,6 +1719,34 @@ export function BancadaWorkspace({
                   </p>
                 </div>
               )}
+              {missao.id !== 'M00' && detalhamentoEnergia.length > 0 && (
+                <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-2 text-xs text-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPowerBreakdown((v) => !v)}
+                    aria-expanded={mostrarPowerBreakdown}
+                    className="flex w-full items-center justify-between font-mono text-[11px] font-semibold text-sky-300 hover:text-sky-200"
+                  >
+                    <span>
+                      Energia: {resumoOrcamento.consumoTotalW}W / {resumoOrcamento.fontePotenciaW}W
+                      (+20%: {resumoOrcamento.margemFonteRecomendadaW}W)
+                    </span>
+                    <span>{mostrarPowerBreakdown ? 'Ocultar' : 'Detalhes'}</span>
+                  </button>
+                  {mostrarPowerBreakdown && (
+                    <ul className="mt-1.5 space-y-1 border-t border-slate-800 pt-1.5 text-[11px] text-slate-300">
+                      {detalhamentoEnergia.map((item) => (
+                        <li key={item.ponto} className="flex justify-between gap-2">
+                          <span className="truncate">{item.nome}</span>
+                          <span className="shrink-0 font-mono text-sky-200">
+                            {item.consumoW}W ({item.percentualFonte}%)
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
 
             {assistenteDiagnosticoAberto && (
@@ -1542,7 +1757,7 @@ export function BancadaWorkspace({
                 <div className="flex items-center justify-between gap-2 font-semibold text-amber-300">
                   <span className="inline-flex items-center gap-1.5">
                     <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Assistente de Diagnóstico</span>
+                    <span>Árvore de Triagem Clínica</span>
                   </span>
                   <button
                     type="button"
@@ -1552,7 +1767,43 @@ export function BancadaWorkspace({
                     Fechar
                   </button>
                 </div>
-                <p className="mt-1 font-medium text-white">{guiaDiagnostico.sintoma}</p>
+                <div
+                  role="group"
+                  aria-label="Selecionar sintoma observado na bancada"
+                  className="mt-2 grid grid-cols-2 gap-1"
+                >
+                  {(
+                    [
+                      ['nao_liga', 'Não liga'],
+                      ['sem_video', 'Sem vídeo / POST'],
+                      ['intermitente', 'Trava / Lento'],
+                      ['sem_boot', 'Erro de Boot'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setSintomaTriagem(id)}
+                      className={`rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                        sintomaTriagem === id
+                          ? 'border-amber-400 bg-amber-900/70 text-white'
+                          : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 rounded bg-slate-950/70 px-2 py-1 text-[11px] text-sky-200">
+                  {sintomaTriagem === 'nao_liga'
+                    ? 'Triagem: confira tomada NBR/NEMA, chave 115V/230V, ATX 24p, EPS 8p e trilha +12V no Multímetro.'
+                    : sintomaTriagem === 'sem_video'
+                      ? 'Triagem: observe EZ Debug LED, Placa POST Hex (00/C1/2E/D0), bipes (AMI/Award/Phoenix) e bateria CR2032.'
+                      : sintomaTriagem === 'intermitente'
+                        ? 'Triagem: rode MemTest (RAM por slot), S.M.A.R.T. (SSD), Teste Térmico (pasta/fan) e Monitor de Processos.'
+                        : 'Triagem: confira EZ Debug LED BOOT, cabo SATA, ordem de boot UEFI e reparo GRUB (/dev/sda1).'}
+                </p>
+                <p className="mt-1.5 font-medium text-white">{guiaDiagnostico.sintoma}</p>
                 <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-200">
                   {guiaDiagnostico.perguntasTecnicas.map((pergunta) => (
                     <li key={pergunta}>{pergunta}</li>
@@ -1690,6 +1941,21 @@ export function BancadaWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {(ehMissaoReparo || estado.instaladas['ponto_pcie1'] === 'placa-diagnostico-post') && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs font-bold uppercase ${
+                codigoPostHex.codigo === 'AA'
+                  ? 'border-emerald-700 bg-emerald-950 text-emerald-200'
+                  : codigoPostHex.critico
+                    ? 'border-red-700 bg-red-950 text-red-100'
+                    : 'border-slate-700 bg-slate-800 text-slate-200'
+              }`}
+            >
+              <span>
+                POST HEX: {codigoPostHex.codigo} ({codigoPostHex.titulo})
+              </span>
+            </span>
+          )}
           {estado.fonteLigada && ledDebugAtivo !== 'off' && (
             <span
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs font-bold uppercase ${
@@ -1739,9 +2005,28 @@ export function BancadaWorkspace({
         onRunStressTest={() => aplicarAcao({ tipo: 'executar_teste_estresse' })}
         onFlashBiosUsb={(cfg) => aplicarAcao({ tipo: 'atualizar_bios_usb', ...cfg })}
         onRepairBootUefi={(cfg) => aplicarAcao({ tipo: 'reparar_boot_uefi', ...cfg })}
+        onRunMemTest={() => aplicarAcao({ tipo: 'executar_memtest' })}
+        onRunSmart={() => aplicarAcao({ tipo: 'executar_smart' })}
         onEmitCaption={setLegendaAudio}
         onClose={() => setBiosAberta(false)}
       />
+
+      {/* Modal de Laudo Técnico Oficial (V5: M14, M15 e M16) */}
+      {ehMissaoReparo && (
+        <LaudoTecnicoModal
+          open={laudoAberto}
+          sessaoId={sessaoId}
+          missaoId={missao.id}
+          equipamento={missao.ordemServico?.equipamento ?? 'Estação Desktop ATX'}
+          defeitoRelatado={missao.ordemServico?.relato ?? missao.titulo}
+          estado={estado}
+          catalogo={catalogo}
+          pecasIniciais={pecasIniciaisMapa}
+          ultimoResultado={ultimoResultado}
+          onExecutarAcao={aplicarAcao}
+          onClose={() => setLaudoAberto(false)}
+        />
+      )}
 
       {/* Modal de Diagnóstico de Software / Monitor de Processos (V4: M13) */}
       {temDiagnosticoSoftware && (

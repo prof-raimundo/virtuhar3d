@@ -99,6 +99,7 @@ export const PecaGabineteSchema = PecaBaseSchema.extend({
   atributos: z.object({
     formatosAceitos: z.array(FormatoPlacaMaeSchema).min(1),
     alturaMaxCoolerMm: z.number().positive(),
+    comprimentoMaxGpuMm: z.number().positive().optional(),
   }),
 });
 
@@ -116,6 +117,7 @@ export const PecaGpuSchema = PecaBaseSchema.extend({
     exigeEnergiaPcie: z.boolean(),
     conectorEnergiaPcie: z.enum(['PCIE_6P', 'PCIE_8P']).optional(),
     slot: z.literal('PCIe_x16'),
+    comprimentoMm: z.number().positive().optional(),
   }),
 });
 
@@ -147,6 +149,9 @@ export const PecaFerramentaSchema = PecaBaseSchema.extend({
       'parafusar',
       'espelho_traseiro',
       'espacadores',
+      'bateria_cmos',
+      'placa_diagnostico_post',
+      'multimetro',
     ]),
   }),
 });
@@ -251,6 +256,11 @@ export const PassoMissaoSchema = z.object({
       'atualizar_bios_usb',
       'reparar_boot_uefi',
       'diagnosticar_servico_sistema',
+      'medir_multimetro',
+      'executar_clear_cmos',
+      'executar_memtest',
+      'executar_smart',
+      'emitir_laudo_tecnico',
     ]),
     peca: z.string().min(1),
     em: z.string().min(1),
@@ -327,6 +337,9 @@ export const MissaoSchema = z.object({
     tensaoSeletorFonte: z.union([z.literal(115), z.literal(230)]).optional(),
     pastaTermicaAplicada: z.boolean().optional(),
     espacadoresInstalados: z.boolean().optional(),
+    cmosCorrompido: z.boolean().optional(),
+    tensaoCmosV: z.number().positive().optional(),
+    sorteioDefeitoHabilitado: z.boolean().optional(),
     pecasInstaladas: z.array(
       z.object({
         pecaId: z.string().min(1),

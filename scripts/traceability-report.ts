@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 export interface TraceabilityEntry {
   storyId: string;
   title: string;
-  version: 'MVP' | 'V1' | 'V2' | 'V3' | 'V3.1' | 'V4';
+  version: 'MVP' | 'V1' | 'V2' | 'V3' | 'V3.1' | 'V4' | 'V5';
   criterion: string;
   testFile: string;
   testMatch: string;
@@ -247,6 +247,26 @@ export const TRACEABILITY_MATRIX: TraceabilityEntry[] = [
     testFile: 'e2e/virtuhar3d.e2e.spec.ts',
     testMatch:
       'V4 (Diagnóstico Avançado): M12 (LED CPU, Airflow 120mm e BIOS Flash USB) e M13 (LED BOOT, Reparo UEFI e Monitor de Processos) com WCAG AA',
+  },
+  {
+    storyId: 'US-V5',
+    title: 'Bancada de Reparo, Diagnóstico de Componentes e Laudo Técnico (M14–M16)',
+    version: 'V5',
+    criterion:
+      'Clear CMOS e bateria CR2032 (RN-REP-01), Placa POST Hexadecimal (RN-REP-02), MemTest e S.M.A.R.T. (RN-REP-03), Laudo Técnico (RN-REP-04), Power Breakdown e Sorteio',
+    testFile: 'rules/src/engine.test.ts',
+    testMatch:
+      'V5 (Bancada de Reparo): valida Clear CMOS/CR2032 (RN-REP-01), POST Hex (RN-REP-02), MemTest/SMART (RN-REP-03), Laudo (RN-REP-04), Power Breakdown e Sorteio',
+  },
+  {
+    storyId: 'US-V5',
+    title: 'Bancada de Reparo, Diagnóstico de Componentes e Laudo Técnico (M14–M16)',
+    version: 'V5',
+    criterion:
+      'Fluxo completo da Bancada de Reparo M14/M15 com Vista Explodida, Árvore de Triagem, Bipes AMI/Award/Phoenix/Intel, MemTest, S.M.A.R.T. e Laudo Técnico com WCAG AA',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'V5 (Bancada de Reparo): M14 (Placa POST Hex, Multímetro CR2032, Clear CMOS) e M15 (MemTest, S.M.A.R.T. e Laudo Técnico) com Vista Explodida e WCAG AA',
   },
 ];
 

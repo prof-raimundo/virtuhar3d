@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [5.0.0-alpha] - V5 — Bancada de Reparo, Diagnóstico Avançado de Componentes e Laudo Técnico (`M14`–`M16`)
+
+### Adicionado
+
+- **Novos ativos 3D V5 (`mak3d` + `virtuhar3d`)**: `ferramentas/placa-diagnostico-post.glb` (cartão PCIe com `display_hex`), `placa_mae/bateria-cr2032.glb`, `ferramentas/multimetro-digital.glb` e novos pontos `ponto_bateria_cmos` / `ponto_clear_cmos` em `placa-mae-lga1151.glb` (total **35 GLBs** Meshopt+WebP com 0 erros/avisos no `gltf-validator`).
+- **Novas missões da Bancada de Reparo (`trilha: reparo_hardware`)** com 9 novas questões graduadas (`q-m14-01..03`, `q-m15-01..03`, `q-m16-01..03`, total **48 questões**) e nova insígnia `mestre-reparo` (total **9 insígnias**):
+  - **M14 (`m14-reparo-cmos-multimetro-post.json`)**: Placa de Diagnóstico POST Hexadecimal (`D0` → `AA`), aferição de bateria CR2032 no Multímetro Digital (`1,80 V` crítica → `3,0 V` nova), Clear CMOS seguro (`RN-REP-01`/`RN-REP-02`) e emissão de Laudo Técnico.
+  - **M15 (`m15-reparo-memtest-smart-laudo.json`)**: isolamento de módulo de RAM defeituoso via **MemTest** por slot, detecção de degradação de SSD via **S.M.A.R.T.** (`RN-REP-03`) e emissão de Laudo Técnico com orçamento discriminado em `R$`.
+  - **M16 (`m16-bancada-reparo-sorteio.json`)**: Bancada de Reparo Livre com **Defeito Sorteado** (`sem_eps`, `cmos_fraca`, `ram_defeituosa`, `ssd_smart`) e atendimento completo da Aula 80.
+- **Melhorias transversais de visualização e diagnóstico**: **Vista Explodida 3D** (`Exploded View`), **Detalhamento de Consumo por Peça (`Power Breakdown`)**, folga física de comprimento de GPU (`RN-04`), **Tabela Comparativa de Bipes POST (AMI / Award / Phoenix / Intel)** na aba 3 da BIOS, **Árvore de Triagem Clínica** no Assistente de Diagnóstico, nova aba **7. MemTest & S.M.A.R.T.** e **Laudo Técnico Oficial** (`LaudoTecnicoModal.tsx`, migração `004_laudos_tecnicos.sql`, `POST /api/sessoes/:id/laudo` e impressão/PDF no relatório).
+
 ## [4.0.0-alpha] - V4 — Diagnóstico Avançado de Hardware & Software (M12 e M13, Fluxo de Ar 120 mm, BIOS Flash USB e Monitor de Processos)
 
 ### Adicionado

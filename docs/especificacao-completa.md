@@ -684,7 +684,7 @@ No gabinete (versão 1), a sequência é: espelho traseiro, espaçadores, placa-
 - **RN-23:** toda missão tem uma etiqueta com o módulo e as aulas do currículo que ela atende.
 - **RN-24:** os relatórios são guardados durante o ano letivo; ao final, o professor pode arquivá-los ou excluí-los (proposta).
 
-## 8. Regras de Software, SO, Configuração, Orçamento e Diagnóstico Avançado (V2–V4)
+## 8. Regras de Software, SO, Configuração, Diagnóstico e Bancada de Reparo (V2–V5)
 
 | ID | Regra | Momento da verificação |
 | --- | --- | --- |
@@ -701,6 +701,10 @@ No gabinete (versão 1), a sequência é: espelho traseiro, espaçadores, placa-
 | RN-DIAG-01 | A atualização de firmware UEFI (BIOS Flash) exige pendrive USB técnico conectado em `ponto_usb_traseiro` e imagem oficial assinada compatível com a placa-mãe | Ao executar BIOS Flash (`M12`) |
 | RN-DIAG-02 | Quando o EZ Debug LED `BOOT` acende por falha de bootloader UEFI, o reparo deve restaurar o GRUB na partição EFI System (`/dev/sda1`) sem apagar os dados do usuário | Ao executar Reparo UEFI (`M13`) |
 | RN-DIAG-03 | No Monitor de Processos/Serviços do sistema, o técnico deve identificar e encerrar apenas processos anômalos (ex.: `cripto-miner-oculto`), preservando serviços críticos (`systemd`, compositor gráfico) | Ao diagnosticar software (`M13`) |
+| RN-REP-01 | O Clear CMOS via jumper exige fonte desligada (`0`) e pulseira ESD; baterias CR2032 abaixo de `2,5 V` impedem o POST (código `D0`) até substituição por célula `3,0 V` | Ao medir CR2032 / Clear CMOS / POST (`M14`/`M16`) |
+| RN-REP-02 | A Placa de Diagnóstico POST traduz o estado elétrico/POST em códigos hexadecimais de 2 dígitos (`00` CPU/EPS, `C1` RAM, `2E` VGA, `D0` CMOS, `B4` Boot/SMART, `AA` OK) | Durante toda a sessão na Bancada de Reparo (`M14`–`M16`) |
+| RN-REP-03 | Os testes de bancada MemTest (por slot DIMM) e S.M.A.R.T. (saúde % e setores realocados) reprovam módulos/unidades defeituosos até substituição física e revalidação | Ao executar MemTest / S.M.A.R.T. (`M15`/`M16`) |
+| RN-REP-04 | A emissão do Laudo Técnico oficial exige reparo validado (POST OK, sem peça defeituosa) e preenchimento objetivo da Causa Raiz e Solução Aplicada (`>= 10` caracteres cada) | Ao emitir Laudo Técnico (`M14`–`M16`) |
 
 ---
 
@@ -1145,7 +1149,7 @@ Este guia define o que deve ser produzido ou adaptado em 3D, com que limites e c
 | Cabos SATA e do painel frontal | V1 | 4.000 |
 | Ventoinha exaustora de gabinete 120 mm (`fan-120mm.glb`, nó `ventoinha` e `ponto_fan_traseiro`) | V4 | 2.000 |
 | Pendrive USB técnico 32 GB (`pendrive-usb.glb` e `ponto_usb_traseiro`) | V4 | 500 |
-| Placa de diagnóstico, notebook compacto e demais itens de reparo | V5 | a definir |
+| Placa de diagnóstico POST (`placa-diagnostico-post.glb`, nó `display_hex`), bateria CR2032 (`bateria-cr2032.glb`) e multímetro digital (`multimetro-digital.glb`) | V5 | 5.000 |
 
 Os itens do MVP somam cerca de 47 mil triângulos, e os da V1 chegam a cerca de 95 mil, dentro da meta de 100 mil triângulos visíveis por cena. Instâncias repetidas (como as duas memórias) reaproveitam o mesmo modelo.
 
@@ -1241,7 +1245,7 @@ Este documento substitui os marcos do Documento 1. Como não há data prevista e
 | V3 – Configuração | Configuração de BIOS avançada, drivers oficiais 64-bit e segurança (`M09` e `M10`) | 140 | 175 | Concluída (`3.0.0-alpha`) |
 | V3.1 – Base Pré-V4 | EZ Debug LEDs 3D na placa-mãe, orçamento `R$` + Dual-Channel (`M04`), Teste de Estresse Térmico (`RN-TERM-01`), Assistente de Diagnóstico Guiado e Oficina de Reparos (`M11`) | — | — | Concluída (`3.1.0-alpha`) |
 | V4 – Diagnóstico | Diagnóstico avançado de hardware e software (`M12` e `M13`: Fluxo de Ar 120 mm, BIOS Flash USB, Reparo UEFI e Monitor de Processos) | 160 | 200 | Concluída (`4.0.0-alpha`) |
-| V5 – Reparo | Bancada de Reparo, cenários de defeito e laudo técnico | 200 | 250 | Outubro de 2030 |
+| V5 – Reparo | Bancada de Reparo (`M14`–`M16`), Placa POST Hex, Multímetro, Clear CMOS, MemTest, S.M.A.R.T., Vista Explodida, Triagem Clínica e Laudo Técnico | 200 | 250 | Em validação (`5.0.0-alpha`) |
 | **Total** |  | **1.615** | **2.019** | **Outubro de 2030** |
 
 ## 3. Composição do MVP (M2)

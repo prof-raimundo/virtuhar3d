@@ -806,4 +806,123 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M13/ })).toBeVisible();
   });
+
+  test('V5 (Bancada de Reparo): M14 (Placa POST Hex, Multímetro CR2032, Clear CMOS) e M15 (MemTest, S.M.A.R.T. e Laudo Técnico) com Vista Explodida e WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera M14 e M15 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    await page.getByRole('button', { name: /M14:/i }).click();
+    await expect(page.getByRole('button', { name: /M14: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: /M15:/i }).click();
+    await expect(page.getByRole('button', { name: /M15: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre M14 (POST Hex D0 -> Multímetro 1.80 V -> Clear CMOS -> CR2032 -> POST AA -> Laudo)
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.locator('article', { hasText: 'M14' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M14 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    // Testa Vista Explodida, Power Breakdown e Árvore de Triagem Clínica
+    await page.getByRole('button', { name: 'Vista Explodida' }).click();
+    await page.getByRole('button', { name: 'Diagnosticar Sintoma' }).click();
+    await expect(page.getByText(/Árvore de Triagem Clínica/i)).toBeVisible();
+
+    // Veste ESD, instala Placa POST em ponto_pcie1, mede CR2032 (1.80 V), executa Clear CMOS, troca CR2032 e liga -> POST AA
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.equipEsd();
+      api.snapPart('placa-diagnostico-post', 'ponto_pcie1');
+    });
+
+    await page.getByRole('button', { name: /Medir CR2032 \(Multímetro\)/i }).click();
+    await expect(page.getByText(/1\.80 V/i).first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Clear CMOS \(Jumper\)/i }).click();
+    await expect(page.getByText(/Clear CMOS executado/i).first()).toBeVisible();
+
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.snapPart('bateria-cr2032', 'ponto_bateria_cmos');
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await expect(page.getByText(/POST HEX: AA/i)).toBeVisible();
+
+    // Confere tabela comparativa AMI / Award / Phoenix / Intel na aba 3 do Setup BIOS
+    await page.getByRole('button', { name: 'Setup BIOS', exact: true }).click();
+    await page.getByRole('tab', { name: /3\. Guia de Bipes POST/i }).click();
+    await expect(page.getByText(/AMI · Award · Phoenix · Intel/i)).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    // Emite Laudo Técnico com validação WCAG AA
+    await page.getByRole('button', { name: 'Emitir Laudo Técnico' }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal Laudo Técnico M14');
+    await page.getByRole('button', { name: /Preencher Rascunho/i }).click();
+    await page.getByRole('button', { name: /Assinar e Emitir Laudo Técnico/i }).click();
+    await expect(page.getByText(/Laudo Técnico oficial emitido/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Laudo Técnico/i }).click();
+
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+
+    // 3. Aluno volta à trilha e conclui M15 (MemTest falha/troca -> S.M.A.R.T. falha/troca -> Laudo -> Relatório com Laudo)
+    await page.getByRole('button', { name: 'Trilha' }).click();
+    await page.locator('article', { hasText: 'M15' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M15 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.equipEsd();
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await page.getByRole('button', { name: /Abrir MemTest & S\.M\.A\.R\.T\./i }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal MemTest e SMART M15');
+    await page.getByRole('button', { name: /Executar MemTest \(RAM\)/i }).click();
+    await expect(page.getByText(/MemTest REPROVADO:/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Executar Diagnóstico S\.M\.A\.R\.T\./i }).click();
+    await expect(page.getByText(/S\.M\.A\.R\.T\. CRÍTICO/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    // Desliga fonte, troca RAM defeituosa em ponto_ram2 e SSD degradado em ponto_armazenamento, religa e aprova
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.toggleFonte(false);
+      api.removePart('ponto_ram2');
+      api.snapPart('ram-ddr4-8gb', 'ponto_ram2');
+      api.removePart('ponto_armazenamento');
+      api.snapPart('ssd-sata-480gb', 'ponto_armazenamento');
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await page.getByRole('button', { name: /Abrir MemTest & S\.M\.A\.R\.T\./i }).click();
+    await page.getByRole('button', { name: /Executar MemTest \(RAM\)/i }).click();
+    await expect(page.getByText(/MemTest APROVADO:/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Executar Diagnóstico S\.M\.A\.R\.T\./i }).click();
+    await expect(page.getByText(/S\.M\.A\.R\.T\. APROVADO/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    await page.getByRole('button', { name: /Abrir Laudo Técnico/i }).click();
+    await page.getByRole('button', { name: /Preencher Rascunho/i }).click();
+    await page.getByRole('button', { name: /Assinar e Emitir Laudo Técnico/i }).click();
+    await expect(page.getByText(/Laudo Técnico oficial emitido/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Laudo Técnico/i }).click();
+
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M15/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Laudo Técnico Oficial' })).toBeVisible();
+  });
 });

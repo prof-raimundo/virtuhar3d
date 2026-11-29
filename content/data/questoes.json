@@ -619,6 +619,150 @@
       "explicacao": "A validação sob estresse encerra o ciclo de diagnóstico confirmando que o defeito não reincide em uso intenso (RN-TERM-01).",
       "regras": ["RN-TERM-01"],
       "tags": ["RN-TERM-01", "teste_estresse", "qualidade", "manutencao"]
+    },
+    {
+      "id": "q-m14-01",
+      "missao": "M14",
+      "nivel": "analise",
+      "enunciado": "Ao instalar a Placa de Diagnóstico POST no slot PCIe de uma estação que não inicia, o visor hexadecimal trava no código D0 e o multímetro mede 1,80 V na bateria CR2032. Qual é o diagnóstico correto?",
+      "opcoes": [
+        "A bateria CMOS CR2032 está descarregada (< 2,5 V) e a NVRAM/CMOS precisa de Clear CMOS e substituição por uma célula nova de 3,0 V",
+        "O cabo HDMI está com a resolução incorreta no Kubuntu",
+        "A fonte ATX de 500 W não suporta placas-mãe LGA1151",
+        "O SSD SATA está com o Firewall UFW desativado"
+      ],
+      "correta": 0,
+      "explicacao": "Baterias CR2032 abaixo de 2,5 V perdem retenção da memória CMOS, gerando código POST D0; exige-se Clear CMOS seguro e troca da pilha (RN-REP-01 / RN-REP-02).",
+      "regras": ["RN-REP-01", "RN-REP-02"],
+      "tags": ["RN-REP-01", "cmos", "cr2032", "placa_post"]
+    },
+    {
+      "id": "q-m14-02",
+      "missao": "M14",
+      "nivel": "aplicacao",
+      "enunciado": "Qual medida de segurança elétrica e eletrostática é obrigatória antes de fechar o jumper CLR_CMOS na placa-mãe?",
+      "opcoes": [
+        "Manter a fonte ligada na posição (I) para resetar mais rápido",
+        "Desligar a chave da fonte para (0) e estar conectado à pulseira antiestática (ESD)",
+        "Retirar a pasta térmica da CPU antes do jumper",
+        "Trocar a chave da fonte de 115V para 230V"
+      ],
+      "correta": 1,
+      "explicacao": "Manipular o jumper CLR_CMOS com a placa energizada pode danificar o circuito RTC/CMOS; fonte desligada (0) e ESD são obrigatórios (RN-REP-01 / RN-11).",
+      "regras": ["RN-REP-01", "RN-11"],
+      "tags": ["RN-REP-01", "RN-11", "clear_cmos", "seguranca"]
+    },
+    {
+      "id": "q-m14-03",
+      "missao": "M14",
+      "nivel": "compreensao",
+      "enunciado": "Após corrigir a bateria CR2032 e o Clear CMOS, qual código hexadecimal na Placa de Diagnóstico POST confirma que a inicialização de hardware foi concluída com sucesso?",
+      "opcoes": [
+        "00 (Sem resposta da CPU)",
+        "C1 (Falha de detecção de memória RAM)",
+        "AA (POST concluído e controle transferido ao sistema)",
+        "2E (Falha na inicialização de vídeo)"
+      ],
+      "correta": 2,
+      "explicacao": "O código hexadecimal AA confirma que todos os testes de POST foram aprovados e o firmware entregou o controle ao carregador de boot (RN-REP-02).",
+      "regras": ["RN-REP-02"],
+      "tags": ["RN-REP-02", "placa_post", "hexadecimal"]
+    },
+    {
+      "id": "q-m15-01",
+      "missao": "M15",
+      "nivel": "analise",
+      "enunciado": "Em um computador com 2×8 GB DDR4 que apresenta travamentos intermitentes, o MemTest acusou 0 erros em ponto_ram1 e 148 erros de bit-flip em ponto_ram2. Qual deve ser a conduta técnica?",
+      "opcoes": [
+        "Condenar a placa-mãe inteira e descartar os dois pentes de RAM",
+        "Desligar a fonte (0), isolar e substituir apenas o módulo defeituoso de ponto_ram2 por uma RAM DDR4 saudável e repetir o MemTest",
+        "Aumentar a voltagem da tomada para 230V",
+        "Formatar o SSD sem tocar na memória RAM"
+      ],
+      "correta": 1,
+      "explicacao": "O diagnóstico por slot no MemTest evita desperdício financeiro ao substituir apenas o módulo comprometido e confirmar 0 erros na reavaliação (RN-REP-03).",
+      "regras": ["RN-REP-03"],
+      "tags": ["RN-REP-03", "memtest", "ram", "reparo"]
+    },
+    {
+      "id": "q-m15-02",
+      "missao": "M15",
+      "nivel": "aplicacao",
+      "enunciado": "O leitor S.M.A.R.T. acusou saúde de 14% e 128 setores realocados no SSD SATA da escola. Por que a substituição preventiva/corretiva do SSD é recomendada mesmo que o PC ainda consiga ligar?",
+      "opcoes": [
+        "Porque setores realocados em alta contagem indicam desgaste crítico da memória NAND e risco iminente de perda total dos dados",
+        "Porque o S.M.A.R.T. mede apenas a cor da carcaça do SSD",
+        "Porque 14% de saúde significa que apenas 14% do disco está ocupado por arquivos",
+        "Porque discos com falha S.M.A.R.T. aumentam a velocidade do sistema"
+      ],
+      "correta": 0,
+      "explicacao": "Um alerta crítico S.M.A.R.T. sinaliza degradação física irreversível da unidade; substituir o SSD protege os dados do cliente (RN-REP-03).",
+      "regras": ["RN-REP-03"],
+      "tags": ["RN-REP-03", "smart", "ssd", "armazenamento"]
+    },
+    {
+      "id": "q-m15-03",
+      "missao": "M15",
+      "nivel": "integracao",
+      "enunciado": "Quais elementos são indispensáveis em um Laudo Técnico profissional de assistência técnica (Módulo VIII — aulas 78–80)?",
+      "opcoes": [
+        "Apenas o primeiro nome do cliente e a frase 'PC consertado'",
+        "Identificação do equipamento, relato do defeito, evidências dos testes executados, causa raiz, solução aplicada, orçamento discriminado em R$ e parecer final",
+        "Somente a senha pessoal do administrador da rede escolar",
+        "Apenas a pontuação de um jogo comercial"
+      ],
+      "correta": 1,
+      "explicacao": "Um laudo técnico ético e auditável documenta evidências objetivas, causa raiz, ação corretiva e transparência no orçamento de peças (RN-REP-04).",
+      "regras": ["RN-REP-04"],
+      "tags": ["RN-REP-04", "laudo_tecnico", "etica", "orcamento"]
+    },
+    {
+      "id": "q-m16-01",
+      "missao": "M16",
+      "nivel": "analise",
+      "enunciado": "Ao receber um equipamento com defeito desconhecido na Bancada de Reparo Livre, qual é a ordem lógica recomendada pela Árvore de Triagem Clínica?",
+      "opcoes": [
+        "Trocar CPU, placa-mãe e SSD aleatoriamente antes de ligar o PC",
+        "Observar sintomas primários (energia, LEDs, bipes, código POST hex) → testar hipóteses com instrumentos (multímetro/MemTest/S.M.A.R.T.) → reparar a causa raiz → validar e emitir laudo",
+        "Emitir o laudo de entrega antes de executar qualquer teste",
+        "Desabilitar a pulseira antiestática para ganhar agilidade"
+      ],
+      "correta": 1,
+      "explicacao": "O método científico de triagem evita diagnósticos errôneos e gastos desnecessários ao cliente, fechando o atendimento com evidências documentadas (RN-REP-01..04).",
+      "regras": ["RN-REP-01", "RN-REP-04"],
+      "tags": ["triagem", "metodo_diagnostico", "bancada_reparo"]
+    },
+    {
+      "id": "q-m16-02",
+      "missao": "M16",
+      "nivel": "compreensao",
+      "enunciado": "No Guia Comparativo de Bipes POST, por que o técnico precisa saber identificar se o firmware da placa-mãe é AMI, Award ou Phoenix?",
+      "opcoes": [
+        "Porque cada fabricante adota sequências de bipes distintas para falhas de RAM, vídeo e placa-mãe (ex.: 1 longo + 2 curtos na Award indica vídeo, enquanto códigos 1-3-3 na Phoenix indicam RAM)",
+        "Porque apenas placas AMI usam memória DDR4",
+        "Porque bipes POST só funcionam quando o Kubuntu já abriu a área de trabalho",
+        "Porque placas Award não possuem bateria CMOS"
+      ],
+      "correta": 0,
+      "explicacao": "Consultar a tabela correta do fabricante do firmware evita interpretar um bipe de vídeo como falha de memória ou CPU (aula 62).",
+      "regras": ["RN-10"],
+      "tags": ["bipes_post", "ami", "award", "phoenix"]
+    },
+    {
+      "id": "q-m16-03",
+      "missao": "M16",
+      "nivel": "projeto",
+      "enunciado": "Na análise de consumo por componente (Power Breakdown), uma estação soma 210 W entre placa-mãe, CPU, GPU, RAM, SSD e ventoinhas. Qual potência mínima de fonte respeita a margem de segurança de +20% (RN-05)?",
+      "opcoes": [
+        "200 W",
+        "250 W (limite exato sem margem suficiente: 210 × 1,20 = 252 W)",
+        "500 W (atende com folga os 252 W mínimos exigidos)",
+        "120 W"
+      ],
+      "correta": 2,
+      "explicacao": "Com margem de +20%, 210 W exigem pelo menos 252 W contínuos; a fonte de 500 W opera em faixa ideal de eficiência e segurança (RN-05).",
+      "regras": ["RN-05"],
+      "tags": ["RN-05", "power_breakdown", "dimensionamento"]
     }
   ]
 }

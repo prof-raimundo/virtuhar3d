@@ -130,3 +130,29 @@ Todos os marcos da **V4** foram validados em CI automatizado (`pytest` no `mak3d
     - Bloqueio `RN-AIR-01` na `fan-120mm` (`180°`) e encaixe em `0° Exaustão` (`ponto_fan_traseiro`), `pendrive-usb` em `ponto_usb_traseiro`, setas 3D de **Fluxo de Ar**, recusa `RN-DIAG-01` + gravação oficial `VH3D-LGA1151-v2.4-OFICIAL.bin`, Teste Térmico e insígnia `diagnostico-avancado` validados manualmente.
   - [x] **M13 (Estante de Reparos #03 — EZ Debug LED BOOT, Reparo UEFI e Monitor de Processos):**
     - EZ Debug LED BOOT (amarelo), reparo GRUB UEFI em `/dev/sda1` (`RN-DIAG-02`) normalizando para **POST OK**, bloqueio `RN-DIAG-03` em `systemd-journald` + encerramento de `cripto-miner-oculto` (99% → 4% CPU), Teste Térmico final e relatório no painel do professor validados manualmente.
+
+---
+
+## 8. Validação V5 — Bancada de Reparo, Diagnóstico de Componentes e Laudo Técnico (`5.0.0-alpha`)
+
+Todos os marcos da **V5** foram validados em CI automatizado (`pytest` no `mak3d`, `npm run ci`, `npm run build`, `npm run test:e2e` com `@axe-core/playwright` WCAG 2.1 AA e `./scripts/ops/smoke-test.sh https://localhost`):
+
+- **Fábrica 3D (`mak3d` + `public/modelos/`):** 34 modelos no manifesto `virtuhar3d_v1.yaml` (**35 GLBs** no projeto somando `cpu-teste.glb`, todos Meshopt + WebP em `345,9 KiB`, 0 erros/avisos no `gltf-validator`):
+  - `ferramentas/placa-diagnostico-post.glb` (`11,4 KiB`, nós `placa_post` e `display_hex`, `ponto_pcie1`).
+  - `placa_mae/bateria-cr2032.glb` (`3,8 KiB`, `ponto_bateria_cmos`).
+  - `ferramentas/multimetro-digital.glb` (`5,9 KiB`, `ponto_multimetro`).
+  - `placa_mae/placa-mae-lga1151.glb` atualizada com `ponto_bateria_cmos` e `ponto_clear_cmos` (`16` pontos).
+- **Catálogo, Conteúdo, API e Regras:** **35 peças** (`pecas.json`), **17 missões (`M00`–`M16`)**, **48 questões graduadas**, **9 insígnias** (incluindo `mestre-reparo`), migração `004_laudos_tecnicos.sql` (`POST /api/sessoes/:id/laudo` + laudo anexado em `GET /api/relatorios/:id`) e regras puras `RN-REP-01..04`.
+- **Melhorias transversais integradas:** **Vista Explodida 3D**, **Power Breakdown (Watts por peça)**, **Guia Comparativo de Bipes POST (AMI / Award / Phoenix / Intel)** e **Árvore de Triagem Clínica**.
+- **Roteiro de Validação Manual Pendente (V5 — testar em `https://localhost` antes do `git push`):**
+  - [ ] **Painel do Professor (`prof.raimundo`):** liberar **M14**, **M15** e **M16** na turma desejada.
+  - [ ] **M14 (Bancada de Reparo #01 — Placa POST Hex, Multímetro CR2032 e Clear CMOS):**
+    - Ativar **Vista Explodida** e **Consumo por Peça (Detalhes)** na barra/painel lateral.
+    - Vestir ESD, encaixar `placa-diagnostico-post` em `ponto_pcie1` (observar `POST HEX: D0`), clicar em **Medir CR2032 (Multímetro)** (`1,80 V` crítica), executar **Clear CMOS (Jumper)** com fonte desligada (`0`), instalar `bateria-cr2032` nova (`3,0 V`), ligar e confirmar `POST HEX: AA`.
+    - Abrir **Setup BIOS → aba 3** e conferir a tabela comparativa **AMI / Award / Phoenix / Intel**.
+    - Abrir **Emitir Laudo Técnico**, preencher Causa Raiz e Solução Aplicada, assinar e concluir `M14` (conferindo o **Laudo Técnico Oficial** e a insígnia `mestre-reparo` na tela de Relatório).
+  - [ ] **M15 (Bancada de Reparo #02 — MemTest, S.M.A.R.T. e Laudo com Orçamento):**
+    - Ligar o PC, abrir **Setup BIOS → aba 7 (MemTest & S.M.A.R.T.)**, observar reprovação de `ponto_ram2` (148 erros) e `ssd-sata-defeituoso` (14% saúde / 128 setores).
+    - Desligar fonte (`0`), vestir ESD, trocar apenas o módulo de `ponto_ram2` e o SSD em `ponto_armazenamento`, religar, aprovar MemTest e S.M.A.R.T., emitir o Laudo Técnico (verificando orçamento discriminado em `R$`) e concluir `M15`.
+  - [ ] **M16 (Bancada de Reparo Livre — Defeito Sorteado & Árvore de Triagem):**
+    - Abrir `M16`, testar o botão **Sortear Defeito** e a **Árvore de Triagem Clínica** (`Diagnosticar Sintoma`), reparar o defeito sorteado e emitir o Laudo Técnico.

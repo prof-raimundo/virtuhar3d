@@ -523,6 +523,9 @@ export function registerMissoesSessoesRoutes(
     if (missao.versao === 'V4' && pontuacao.aprovado) {
       candidatas.push('diagnostico-avancado');
     }
+    if (missao.versao === 'V5' && pontuacao.aprovado) {
+      candidatas.push('mestre-reparo');
+    }
 
     for (const insigniaId of candidatas) {
       const existe = await authCtx.db.query<{ insignia_id: string }>(
@@ -723,6 +726,45 @@ export function registerMissoesSessoesRoutes(
       correta: boolean;
     }>('SELECT questao_id, resposta, correta FROM respostas WHERE sessao_id = $1', [sessao.id]);
 
+    const laudoRes = await authCtx.db.query<{
+      sessao_id: string;
+      missao_id: string;
+      equipamento: string;
+      defeito_relatado: string;
+      evidencias_json: string[];
+      causa_raiz: string;
+      solucao_aplicada: string;
+      pecas_substituidas_json: Array<{ nome: string; precoBrl: number }>;
+      orcamento_total_brl: number;
+      parecer_final: 'aprovado_entrega' | 'aguardando_peca';
+      emitido_em: Date | string;
+    }>(
+      `SELECT sessao_id, missao_id, equipamento, defeito_relatado, evidencias_json,
+              causa_raiz, solucao_aplicada, pecas_substituidas_json, orcamento_total_brl,
+              parecer_final, emitido_em
+       FROM laudos_tecnicos
+       WHERE sessao_id = $1`,
+      [sessao.id],
+    );
+    const laudoRow = laudoRes.rows[0];
+    const laudoTecnico = laudoRow
+      ? {
+          sessaoId: laudoRow.sessao_id,
+          missaoId: laudoRow.missao_id,
+          equipamento: laudoRow.equipamento,
+          defeitoRelatado: laudoRow.defeito_relatado,
+          evidencias: Array.isArray(laudoRow.evidencias_json) ? laudoRow.evidencias_json : [],
+          causaRaiz: laudoRow.causa_raiz,
+          solucaoAplicada: laudoRow.solucao_aplicada,
+          pecasSubstituidas: Array.isArray(laudoRow.pecas_substituidas_json)
+            ? laudoRow.pecas_substituidas_json
+            : [],
+          orcamentoTotalBrl: Number(laudoRow.orcamento_total_brl ?? 0),
+          parecerFinal: laudoRow.parecer_final,
+          emitidoEm: laudoRow.emitido_em,
+        }
+      : null;
+
     return reply.send({
       relatorio: {
         sessaoId: sessao.id,
@@ -748,6 +790,102 @@ export function registerMissoesSessoesRoutes(
           correta: r.correta,
         })),
         autoavaliacao: autoRes.rows[0] ?? null,
+        laudoTecnico,
+      },
+    });
+  });
+
+  const LaudoSchema = z.object({
+    equipamento: z.string().trim().min(3).max(200),
+    defeitoRelatado: z.string().trim().min(5).max(800),
+    evidencias: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
+    causaRaiz: z.string().trim().min(10).max(800),
+    solucaoAplicada: z.string().trim().min(10).max(800),
+    pecasSubstituidas: z
+      .array(z.object({ nome: z.string().min(1).max(160), precoBrl: z.number().nonnegative() }))
+      .max(20)
+      .default([]),
+    orcamentoTotalBrl: z.number().nonnegative().default(0),
+    parecerFinal: z.enum(['aprovado_entrega', 'aguardando_peca']).default('aprovado_entrega'),
+  });
+
+  app.post('/api/sessoes/:sessaoId/laudo', async (request, reply) => {
+    const user = await requireAuthenticatedActiveUser(request, reply, authCtx);
+    if (!user) {
+      return;
+    }
+    const params = request.params as { sessaoId: string };
+    const parsed = LaudoSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply
+        .status(400)
+        .send({ erro: 'Dados do Laudo Técnico inválidos ou incompletos (RN-REP-04).' });
+    }
+    const sessaoRes = await authCtx.db.query<{ id: string; aluno_id: string; missao_id: string }>(
+      'SELECT id, aluno_id, missao_id FROM sessoes_missao WHERE id = $1',
+      [params.sessaoId],
+    );
+    const sessao = sessaoRes.rows[0];
+    if (!sessao) {
+      return reply.status(404).send({ erro: 'Sessão não encontrada.' });
+    }
+    if (user.perfil === 'aluno' && sessao.aluno_id !== user.id) {
+      return reply.status(403).send({ erro: 'Sem permissão para emitir laudo nesta sessão.' });
+    }
+
+    const d = parsed.data;
+    const existe = await authCtx.db.query<{ sessao_id: string }>(
+      'SELECT sessao_id FROM laudos_tecnicos WHERE sessao_id = $1',
+      [sessao.id],
+    );
+    const orcamentoInt = Math.round(d.orcamentoTotalBrl);
+    if (existe.rows.length > 0) {
+      await authCtx.db.query(
+        `UPDATE laudos_tecnicos
+         SET equipamento = $2, defeito_relatado = $3, evidencias_json = $4::jsonb,
+             causa_raiz = $5, solucao_aplicada = $6, pecas_substituidas_json = $7::jsonb,
+             orcamento_total_brl = $8, parecer_final = $9, emitido_em = NOW()
+         WHERE sessao_id = $1`,
+        [
+          sessao.id,
+          d.equipamento,
+          d.defeitoRelatado,
+          JSON.stringify(d.evidencias),
+          d.causaRaiz,
+          d.solucaoAplicada,
+          JSON.stringify(d.pecasSubstituidas),
+          orcamentoInt,
+          d.parecerFinal,
+        ],
+      );
+    } else {
+      await authCtx.db.query(
+        `INSERT INTO laudos_tecnicos (
+          sessao_id, aluno_id, missao_id, equipamento, defeito_relatado, evidencias_json,
+          causa_raiz, solucao_aplicada, pecas_substituidas_json, orcamento_total_brl, parecer_final
+        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11)`,
+        [
+          sessao.id,
+          sessao.aluno_id,
+          sessao.missao_id,
+          d.equipamento,
+          d.defeitoRelatado,
+          JSON.stringify(d.evidencias),
+          d.causaRaiz,
+          d.solucaoAplicada,
+          JSON.stringify(d.pecasSubstituidas),
+          orcamentoInt,
+          d.parecerFinal,
+        ],
+      );
+    }
+
+    return reply.status(201).send({
+      laudoTecnico: {
+        sessaoId: sessao.id,
+        missaoId: sessao.missao_id,
+        ...d,
+        orcamentoTotalBrl: orcamentoInt,
       },
     });
   });

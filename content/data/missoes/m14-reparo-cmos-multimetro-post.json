@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M14",
+  "titulo": "Bancada de Reparo #01: Placa POST Hexadecimal, Multímetro (CR2032) e Clear CMOS",
+  "trilha": "reparo_hardware",
+  "versao": "V5",
+  "etiqueta": {
+    "modulo": "Módulo VI — Manutenção corretiva, Clear CMOS, Placa POST e teste da bateria CR2032",
+    "aulas": [62, 63, 64, 65]
+  },
+  "ordemServico": {
+    "cliente": "Coordenação Pedagógica — EEEP (Bancada de Reparo #01)",
+    "equipamento": "Estação Desktop Mid-Tower ATX (LGA1151 · Sem inicialização após falha de CMOS)",
+    "relato": "A estação perdia data e hora há semanas e hoje parou de iniciar sem exibir imagem. Instale a Placa de Diagnóstico POST no slot PCIe para ler o código hexadecimal (D0), afira a tensão da bateria CR2032 com o Multímetro Digital, execute o Clear CMOS com segurança (fonte desligada + ESD), substitua a bateria por uma CR2032 3,0 V nova, confirme POST AA e emita o Laudo Técnico oficial."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m14-1",
+      "pergunta": "Qual tensão mínima no Multímetro Digital indica que uma bateria de lítio CMOS CR2032 (3,0 V nominal) precisa ser substituída?",
+      "opcoes": [
+        "Abaixo de 2,5 V (por exemplo, 1,80 V), pois compromete a retenção da memória CMOS",
+        "Exatamente 3,0 V",
+        "Acima de 12,0 V",
+        "A bateria CR2032 não pode ser medida com multímetro"
+      ],
+      "correta": 0,
+      "explicacao": "Uma célula CR2032 saudável mede entre 2,9 V e 3,2 V; leituras abaixo de 2,5 V causam erro de checksum CMOS e perda de configurações (RN-REP-01).",
+      "regras": ["RN-REP-01"]
+    },
+    {
+      "id": "cp-m14-2",
+      "pergunta": "Antes de fechar o jumper CLR_CMOS na placa-mãe para limpar parâmetros corrompidos, qual estado da fonte ATX é obrigatório?",
+      "opcoes": [
+        "Fonte ligada na posição (I) e sistema rodando",
+        "Fonte desligada na posição (0) e técnico utilizando pulseira ESD",
+        "Chave seletora em 230V ligada em tomada 115V",
+        "Fonte desconectada apenas do monitor"
+      ],
+      "correta": 1,
+      "explicacao": "O Clear CMOS exige equipamento desenergizado (chave em 0) e proteção ESD para não danificar o circuito RTC/CMOS da placa-mãe (RN-REP-01 / RN-11).",
+      "regras": ["RN-REP-01", "RN-11"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Placa de Diagnóstico POST (Hexadecimal), Multímetro DCV e Clear CMOS seguro",
+    "topicos": [
+      "Placa POST PCIe (RN-REP-02): exibe códigos hexadecimais durante o autoteste — 00 (CPU/EPS), C1 (RAM), 2E (VGA), D0 (CMOS/CR2032) e AA (POST OK).",
+      "Multímetro Digital (Aula 65): na escala DCV 20V, uma CR2032 saudável marca ~3,0 V; abaixo de 2,5 V deve ser substituída.",
+      "Clear CMOS (Aula 63 — RN-REP-01): sempre com a fonte em (0) e pulseira ESD conectada, restaura a NVRAM aos padrões seguros de fábrica.",
+      "Laudo Técnico (Aula 78 — RN-REP-04): registre causa raiz, solução aplicada e peças trocadas (R$ 12 da CR2032) antes da entrega."
+    ],
+    "glossario": [
+      {
+        "termo": "Clear CMOS (CLR_CMOS)",
+        "definicao": "Procedimento de reset físico via jumper ou remoção de bateria que limpa configurações corrompidas na memória CMOS da BIOS."
+      },
+      {
+        "termo": "Código POST Hexadecimal",
+        "definicao": "Valor de dois dígitos em base 16 enviado pelo firmware durante a inicialização para indicar exatamente em qual etapa o hardware travou."
+      }
+    ]
+  },
+  "pecasDisponiveis": [
+    "pulseira-esd",
+    "placa-diagnostico-post",
+    "bateria-cr2032",
+    "multimetro-digital"
+  ],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "cmosCorrompido": true,
+    "tensaoCmosV": 1.8,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de manipular a placa-mãe",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "encaixar-placa-post",
+      "descricao": "Encaixar a Placa de Diagnóstico POST em ponto_pcie1 para ler o código hexadecimal (D0)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": {
+        "tipo": "encaixar",
+        "peca": "placa-diagnostico-post",
+        "em": "ponto_pcie1"
+      },
+      "dica": "Selecione a Placa de Diagnóstico POST na bandeja e encaixe no slot ponto_pcie1."
+    },
+    {
+      "id": "medir-cr2032",
+      "descricao": "Aferir a tensão da bateria CR2032 com o Multímetro Digital (confirmar 1,80 V crítica)",
+      "preRequisitos": [],
+      "acaoEsperada": {
+        "tipo": "medir_multimetro",
+        "peca": "multimetro-digital",
+        "em": "ponto_bateria_cmos"
+      },
+      "dica": "Clique em 'Medir CR2032 (Multímetro)' na barra da bancada para aferir a tensão."
+    },
+    {
+      "id": "executar-clear-cmos",
+      "descricao": "Com a fonte desligada (0) e ESD, executar o Clear CMOS no jumper CLR_CMOS",
+      "preRequisitos": ["vestir-esd", "medir-cr2032"],
+      "acaoEsperada": {
+        "tipo": "executar_clear_cmos",
+        "peca": "chave-fenda",
+        "em": "ponto_clear_cmos"
+      },
+      "dica": "Verifique que a fonte está em (0) e clique em 'Clear CMOS (Jumper)'."
+    },
+    {
+      "id": "instalar-cr2032-nova",
+      "descricao": "Instalar a Bateria CR2032 3,0 V nova no suporte ponto_bateria_cmos",
+      "preRequisitos": ["vestir-esd", "executar-clear-cmos"],
+      "acaoEsperada": {
+        "tipo": "encaixar",
+        "peca": "bateria-cr2032",
+        "em": "ponto_bateria_cmos"
+      }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar Código POST AA (POST OK)",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "emitir-laudo-tecnico",
+      "descricao": "Preencher e emitir o Laudo Técnico oficial da Bancada de Reparo (RN-REP-04)",
+      "preRequisitos": ["instalar-cr2032-nova", "acionar-power"],
+      "acaoEsperada": {
+        "tipo": "emitir_laudo_tecnico",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Clique em 'Emitir Laudo Técnico', preencha Causa Raiz e Solução Aplicada e salve o laudo."
+    }
+  ],
+  "tempoReferenciaSeg": 540,
+  "cartoes": [
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "encaixar-placa-post",
+      "titulo": "Use a Vista Explodida 3D e a Placa POST",
+      "conteudo": "Ative 'Vista Explodida' na barra superior para inspecionar o suporte da bateria CR2032 e o slot PCIe com clareza."
+    },
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "executar-clear-cmos",
+      "titulo": "Segurança no Clear CMOS (RN-REP-01)",
+      "conteudo": "Nunca feche o jumper CLR_CMOS com a fonte ligada (I). Desligue a chave traseira para (0) e mantenha a pulseira ESD conectada."
+    }
+  ],
+  "questoes": ["q-m14-01", "q-m14-02", "q-m14-03"]
+}
