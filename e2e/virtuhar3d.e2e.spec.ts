@@ -708,4 +708,102 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M11/ })).toBeVisible();
   });
+
+  test('V4 (Diagnóstico Avançado): M12 (LED CPU, Airflow 120mm e BIOS Flash USB) e M13 (LED BOOT, Reparo UEFI e Monitor de Processos) com WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera M12 e M13 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    await page.getByRole('button', { name: /M12:/i }).click();
+    await expect(page.getByRole('button', { name: /M12: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: /M13:/i }).click();
+    await expect(page.getByRole('button', { name: /M13: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre M12 (LED CPU + Fan 120mm + BIOS Flash USB + Teste Térmico)
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.locator('article', { hasText: 'M12' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M12 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    // Corrige EPS 8p, instala fan-120mm em exaustão (0°), conecta pendrive-usb e liga
+    await page.evaluate(() => {
+      const api = window.__VIRTUHAR3D_TEST__;
+      if (!api) throw new Error('Bridge indisponível');
+      api.equipEsd();
+      api.snapPart('cabo-eps-8p', 'ponto_eps');
+      api.snapPart('fan-120mm', 'ponto_fan_traseiro');
+      api.snapPart('pendrive-usb', 'ponto_usb_traseiro');
+      api.toggleFonte(true);
+      api.triggerJumpPower('ponto_f_panel_power');
+    });
+
+    await expect(page.getByText(/EZ Debug LED: POST OK/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Fluxo de Ar' }).click();
+
+    // Abre BIOS Flash & Reparo UEFI, valida WCAG AA, testa recusa RN-DIAG-01 e grava imagem oficial
+    await page.getByRole('button', { name: 'Abrir BIOS Flash & Reparo UEFI' }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal BIOS Flash M12');
+
+    await page.locator('#bios-flash-arquivo').selectOption('BIOS-GENERICA-AM4-NAO-VERIFICADA.bin');
+    await page.getByRole('button', { name: /Atualizar Firmware UEFI \(Flash\)/i }).click();
+    await expect(page.getByText(/Atualização abortada:/i).first()).toBeVisible();
+
+    await page.locator('#bios-flash-arquivo').selectOption('VH3D-LGA1151-v2.4-OFICIAL.bin');
+    await page.getByRole('button', { name: /Atualizar Firmware UEFI \(Flash\)/i }).click();
+    await expect(
+      page.getByText(/Firmware UEFI atualizado com sucesso via USB/i).first(),
+    ).toBeVisible();
+
+    // Aba 5: Teste Térmico aprovado com fan-120mm
+    await page.getByRole('tab', { name: /5\. Teste Térmico/i }).click();
+    await page.getByRole('button', { name: /Executar Teste de Estresse Térmico/i }).click();
+    await expect(page.getByText(/Teste de estresse aprovado/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+
+    // 3. Aluno volta à trilha e conclui M13 (EZ Debug LED BOOT -> Reparo UEFI -> Monitor de Processos -> Relatório)
+    await page.getByRole('button', { name: 'Trilha' }).click();
+    await page.locator('article', { hasText: 'M13' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M13 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    await page.getByRole('button', { name: /Fonte: Desligada \(0\)/i }).click();
+    await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
+    await expect(page.getByText(/EZ Debug LED: BOOT/i)).toBeVisible();
+
+    // Reparo UEFI na aba 6 normaliza LED BOOT -> POST OK
+    await page.getByRole('button', { name: 'Abrir BIOS Flash & Reparo UEFI' }).click();
+    await page.getByRole('button', { name: /Reparar Bootloader UEFI \(GRUB\)/i }).click();
+    await expect(page.getByText(/Bootloader UEFI \(GRUB\) restaurado/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+    await expect(page.getByText(/EZ Debug LED: POST OK/i)).toBeVisible();
+
+    // Abre Diagnóstico de Software, audita WCAG AA, testa bloqueio RN-DIAG-03 em systemd e encerra cripto-miner-oculto
+    await page.getByRole('button', { name: 'Abrir Diagnóstico de Software' }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal Diagnóstico de Software M13');
+
+    await page.getByRole('button', { name: 'Encerrar systemd-journald' }).click();
+    await expect(page.getByText(/Ação bloqueada:/i).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Encerrar cripto-miner-oculto' }).click();
+    await expect(
+      page.getByText(/Processo anômalo .* encerrado e bloqueado/i).first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Diagnóstico de Software/i }).click();
+
+    // Teste Térmico final e conclusão de M13 com relatório
+    await page.getByRole('button', { name: /Abrir Teste Térmico & Benchmark/i }).click();
+    await page.getByRole('button', { name: /Executar Teste de Estresse Térmico/i }).click();
+    await expect(page.getByText(/Teste de estresse aprovado/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Fechar Setup da BIOS/i }).click();
+
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M13/ })).toBeVisible();
+  });
 });

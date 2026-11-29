@@ -65,6 +65,7 @@ export const DEFAULT_LOCAL_ANCHORS: AnchorOffsetsMap = {
     ponto_placa_mae: [-0.06, 0.0125, -0.02],
     ponto_fonte: [-0.14, 0.006, 0.135],
     ponto_armazenamento: [0.165, 0.016, 0.105],
+    ponto_fan_traseiro: [-0.206, 0.072, -0.025],
     ponto_botao_power: [0.205, 0.165, 0.13],
   },
   'placa-mae-lga1151': {
@@ -81,6 +82,7 @@ export const DEFAULT_LOCAL_ANCHORS: AnchorOffsetsMap = {
     ponto_sata1: [0.145, 0.0056, 0.056],
     ponto_sata2: [0.145, 0.0056, 0.076],
     ponto_m2: [0.035, 0.0046, 0.038],
+    ponto_usb_traseiro: [-0.1525, 0.024, -0.022],
   },
   'gpu-gtx-pcie': {
     ponto_pcie1: [0, 0, 0],
@@ -162,6 +164,8 @@ export const SNAP_POINTS_WORLD: Record<string, Vec3Tuple> = {
   ponto_f_panel_power: [-0.002, 0.8056, 0.164],
   ponto_f_panel_reset: [-0.00708, 0.8056, 0.164],
   ponto_hdmi_placa: [-0.2725, 0.81, -0.005],
+  ponto_usb_traseiro: [-0.3325, 0.8365, 0.018],
+  ponto_fan_traseiro: [-0.326, 0.872, 0.035],
   ponto_botao_power: [0.085, 0.965, 0.19],
 };
 

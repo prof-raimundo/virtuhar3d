@@ -523,6 +523,102 @@
       "explicacao": "Equilibrar Dual-Channel de memória e dimensionamento adequado da fonte otimiza desempenho e custo dentro do orçamento escolar (RN-05 / RN-ORC-01).",
       "regras": ["RN-05", "RN-ORC-01"],
       "tags": ["RN-ORC-01", "orcamento", "dual_channel", "especificacao"]
+    },
+    {
+      "id": "q-m12-01",
+      "missao": "M12",
+      "nivel": "analise",
+      "enunciado": "Ao acionar o botão Power na Estante de Reparos #02, o EZ Debug LED CPU acendeu em vermelho e o computador não deu vídeo. Qual falha de cabeamento explica esse sintoma?",
+      "opcoes": [
+        "Cabo EPS 8 pinos da alimentação auxiliar da CPU desconectado na placa-mãe",
+        "Pendrive USB ausente na porta traseira",
+        "Falta de navegador Firefox instalado",
+        "Cabo SATA III do SSD invertido"
+      ],
+      "correta": 0,
+      "explicacao": "Sem o cabo EPS 8 pinos, o circuito VRM do processador não recebe 12 V, acendendo o EZ Debug LED CPU (RN-06).",
+      "regras": ["RN-06"],
+      "tags": ["RN-06", "ez_debug_led", "cpu", "eps"]
+    },
+    {
+      "id": "q-m12-02",
+      "missao": "M12",
+      "nivel": "aplicacao",
+      "enunciado": "Por que instalar a ventoinha traseira de 120 mm invertida (soprando para dentro em 180°) prejudica a refrigeração do gabinete ATX?",
+      "opcoes": [
+        "Porque o ar quente acumulado junto à CPU e VRM deixa de ser expulso para fora, criando turbulência térmica e elevando as temperaturas sob carga (RN-AIR-01)",
+        "Porque a ventoinha passa a consumir 500 W da fonte",
+        "Porque desliga o slot PCIe x16 automaticamente",
+        "Porque altera a voltagem da tomada para 230V"
+      ],
+      "correta": 0,
+      "explicacao": "A ventoinha traseira deve operar em exaustão (0°) para estabelecer fluxo contínuo de ar frio entrando pela frente e ar quente saindo pela traseira (RN-AIR-01).",
+      "regras": ["RN-AIR-01"],
+      "tags": ["RN-AIR-01", "airflow", "refrigeracao", "fan_120mm"]
+    },
+    {
+      "id": "q-m12-03",
+      "missao": "M12",
+      "nivel": "analise",
+      "enunciado": "Antes de executar uma atualização de firmware (BIOS Flash) via pendrive USB, qual verificação é indispensável para evitar inutilizar a placa-mãe?",
+      "opcoes": [
+        "Garantir que o arquivo de firmware é a imagem oficial assinada para o modelo exato da placa-mãe e manter a energia estável durante todo o processo",
+        "Desligar a chave da fonte no meio da gravação para testar a recuperação",
+        "Usar qualquer arquivo .bin de outro fabricante com o mesmo tamanho",
+        "Retirar os módulos de memória RAM antes de entrar no utilitário Flash"
+      ],
+      "correta": 0,
+      "explicacao": "Um firmware incompatível ou interrupção de energia durante o BIOS Flash corrompe a memória ROM UEFI (RN-DIAG-01).",
+      "regras": ["RN-DIAG-01"],
+      "tags": ["RN-DIAG-01", "bios_flash", "firmware", "usb"]
+    },
+    {
+      "id": "q-m13-01",
+      "missao": "M13",
+      "nivel": "analise",
+      "enunciado": "Uma estação passa pela verificação de CPU, RAM e GPU, mas permanece com o EZ Debug LED BOOT aceso em amarelo. Qual é o procedimento técnico mais adequado?",
+      "opcoes": [
+        "Trocar o processador por um modelo AM4",
+        "Inspecionar a detecção do SSD, a ordem de boot e restaurar o carregador GRUB UEFI na partição EFI (/dev/sda1)",
+        "Remover a pasta térmica da CPU",
+        "Desconectar o cabo de vídeo HDMI"
+      ],
+      "correta": 1,
+      "explicacao": "O LED BOOT isola falhas na mídia ou no carregador de inicialização UEFI, resolvidas sem perda de dados restaurando o GRUB na partição EFI (RN-DIAG-02).",
+      "regras": ["RN-DIAG-02"],
+      "tags": ["RN-DIAG-02", "ez_debug_led", "boot", "grub"]
+    },
+    {
+      "id": "q-m13-02",
+      "missao": "M13",
+      "nivel": "aplicacao",
+      "enunciado": "No Monitor de Processos do Kubuntu, a CPU está travada em 98% com os processos: systemd-journald (1%), kwin_wayland (5%), firefox-esr (10%) e cripto-miner-oculto (96%, não assinado). Qual ação o técnico deve executar?",
+      "opcoes": [
+        "Encerrar systemd-journald e kwin_wayland primeiro",
+        "Encerrar apenas o processo anômalo 'cripto-miner-oculto', preservando os serviços críticos do sistema",
+        "Encerrar todos os processos listados simultaneamente",
+        "Desligar o firewall UFW para aliviar a CPU"
+      ],
+      "correta": 1,
+      "explicacao": "O isolamento seletivo remove o gargalo malicioso sem derrubar os serviços vitais do sistema operacional (RN-DIAG-03).",
+      "regras": ["RN-DIAG-03"],
+      "tags": ["RN-DIAG-03", "processos", "diagnostico_software", "seguranca"]
+    },
+    {
+      "id": "q-m13-03",
+      "missao": "M13",
+      "nivel": "integracao",
+      "enunciado": "Por que executar o Teste de Estresse Térmico ao final de um reparo na Estante de Reparos é uma boa prática profissional?",
+      "opcoes": [
+        "Porque comprova sob carga real de 100% que temperatura, fluxo de ar, estabilidade elétrica e desempenho estão normalizados antes de devolver o equipamento ao cliente",
+        "Porque substitui a necessidade de usar pulseira antiestática",
+        "Porque apaga automaticamente os documentos da secretaria",
+        "Porque força a placa-mãe a voltar ao modo SATA IDE"
+      ],
+      "correta": 0,
+      "explicacao": "A validação sob estresse encerra o ciclo de diagnóstico confirmando que o defeito não reincide em uso intenso (RN-TERM-01).",
+      "regras": ["RN-TERM-01"],
+      "tags": ["RN-TERM-01", "teste_estresse", "qualidade", "manutencao"]
     }
   ]
 }

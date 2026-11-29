@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M13",
+  "titulo": "Estante de Reparos #03: EZ Debug LED BOOT, reparo UEFI e diagnóstico de software",
+  "trilha": "diagnostico",
+  "versao": "V4",
+  "etiqueta": {
+    "modulo": "Módulo VII — Diagnóstico de inicialização UEFI e gargalos de software/serviços",
+    "aulas": [77, 78, 79]
+  },
+  "ordemServico": {
+    "cliente": "Secretaria Escolar — EEEP (Estante de Reparos #03)",
+    "equipamento": "Estação Desktop Mid-Tower ATX (Kubuntu 26.04 LTS · SSD 480 GB)",
+    "relato": "Após uma queda de energia, a estação acende o EZ Debug LED BOOT (amarelo) e não carrega o sistema operacional (erro no carregador GRUB UEFI). Além disso, antes da queda o computador estava extremamente lento com ventoinhas no máximo mesmo sem nenhum aplicativo aberto. Repare o bootloader UEFI, identifique e encerre o processo anômalo no Monitor de Processos e aprove a máquina no Teste Térmico."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m13-1",
+      "pergunta": "Quando CPU, RAM e vídeo passam pelo POST mas o EZ Debug LED BOOT permanece aceso amarelo, onde está concentrada a falha?",
+      "opcoes": [
+        "No soquete do processador LGA1151",
+        "Na inicialização do sistema operacional: unidade de armazenamento ausente, ordem de boot incorreta ou carregador UEFI/GRUB corrompido",
+        "Na tensão da tomada NBR 14136",
+        "Na pasta térmica do cooler"
+      ],
+      "correta": 1,
+      "explicacao": "O EZ Debug LED BOOT indica que o hardware principal passou no POST, mas o firmware UEFI não encontrou um carregador de boot válido (RN-DIAG-02).",
+      "regras": ["RN-DIAG-02"]
+    },
+    {
+      "id": "cp-m13-2",
+      "pergunta": "Ao investigar lentidão severa no Monitor de Processos do Kubuntu, qual cuidado o técnico deve ter antes de encerrar um processo?",
+      "opcoes": [
+        "Encerrar primeiro o systemd para liberar memória",
+        "Analisar consumo de CPU (%) e origem, encerrando apenas o processo anômalo/suspeito e preservando serviços críticos do sistema",
+        "Formatar o SSD imediatamente sem fazer backup",
+        "Desconectar o cabo ATX 24 pinos com o PC ligado"
+      ],
+      "correta": 1,
+      "explicacao": "Encerrar serviços vitais como systemd ou o compositor gráfico derruba o sistema operacional; deve-se isolar apenas o processo anômalo (RN-DIAG-03).",
+      "regras": ["RN-DIAG-03"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Reparo do carregador GRUB UEFI e isolamento de gargalos de CPU no sistema",
+    "topicos": [
+      "EZ Debug LED BOOT (amarelo): verifique a partição EFI System (/dev/sda1 · FAT32) e reinstale o carregador GRUB UEFI sem apagar os dados do usuário (RN-DIAG-02).",
+      "Diagnóstico de Software (RN-DIAG-03): use o Monitor de Processos para correlacionar uso anormal de CPU (96%) e assinatura desconhecida antes de encerrar o culpado.",
+      "Validação final: após encerrar o processo anômalo, rode o Teste de Estresse Térmico para confirmar estabilidade do conjunto."
+    ],
+    "glossario": [
+      {
+        "termo": "GRUB UEFI",
+        "definicao": "Gerenciador de inicialização padrão do Kubuntu instalado na partição EFI (/dev/sda1) responsável por carregar o kernel Linux."
+      },
+      {
+        "termo": "Processo Anômalo / Criptominerador",
+        "definicao": "Executável indesejado que roda em segundo plano saturando CPU/GPU sem autorização do usuário."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["monitor-virtual", "pendrive-usb"],
+  "estadoInicial": {
+    "esdColocada": true,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "fan-120mm", "ponto": "ponto_fan_traseiro" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e observar o EZ Debug LED BOOT aceso (falha de bootloader UEFI)",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "reparar-boot-uefi",
+      "descricao": "No Setup BIOS (aba 6 — Reparo UEFI), restaurar o bootloader GRUB na partição /dev/sda1 (EFI)",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "reparar_boot_uefi",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI), selecione /dev/sda1 (EFI FAT32), marque Reinstalar GRUB UEFI e clique em Reparar."
+    },
+    {
+      "id": "encerrar-processo-anomalo",
+      "descricao": "No Diagnóstico de Software, identificar e encerrar o processo anômalo 'cripto-miner-oculto' (96% CPU)",
+      "preRequisitos": ["reparar-boot-uefi"],
+      "acaoEsperada": {
+        "tipo": "diagnosticar_servico_sistema",
+        "peca": "cripto-miner-oculto",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra 'Diagnóstico de Software', preserve os serviços críticos (systemd/kwin) e encerre apenas 'cripto-miner-oculto'."
+    },
+    {
+      "id": "aprovar-teste-estresse",
+      "descricao": "Confirmar estabilidade final da estação na aba 5 (Teste Térmico & Benchmark)",
+      "preRequisitos": ["encerrar-processo-anomalo"],
+      "acaoEsperada": {
+        "tipo": "executar_teste_estresse",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 480,
+  "cartoes": [
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "reparar-boot-uefi",
+      "titulo": "EZ Debug LED BOOT aceso em amarelo (RN-DIAG-02)",
+      "conteudo": "Diferente de CPU/DRAM/VGA, o LED BOOT significa que o hardware passou no POST, mas o carregador GRUB na partição EFI precisa ser restaurado."
+    },
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "encerrar-processo-anomalo",
+      "titulo": "Diagnóstico de gargalo de CPU em software (RN-DIAG-03)",
+      "conteudo": "Processos não assinados consumindo >90% de CPU em repouso são indício clássico de adware/criptominerador. Encerre o culpado sem tocar em serviços críticos."
+    }
+  ],
+  "questoes": ["q-m13-01", "q-m13-02", "q-m13-03"]
+}

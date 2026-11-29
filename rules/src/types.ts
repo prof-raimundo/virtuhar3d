@@ -96,7 +96,7 @@ export interface PecaGabinete extends PecaBase {
 export interface PecaArmazenamento extends PecaBase {
   tipo: 'armazenamento';
   atributos: {
-    interface: 'SATA' | 'M.2';
+    interface: 'SATA' | 'M.2' | 'USB';
     capacidadeGB?: number;
   };
 }
@@ -219,7 +219,10 @@ export interface PassoMissaoDefinicao {
       | 'configurar_bios_avancada'
       | 'instalar_driver'
       | 'configurar_seguranca_sistema'
-      | 'executar_teste_estresse';
+      | 'executar_teste_estresse'
+      | 'atualizar_bios_usb'
+      | 'reparar_boot_uefi'
+      | 'diagnosticar_servico_sistema';
     peca: string;
     em: string;
   };
@@ -283,6 +286,9 @@ export interface EstadoBancada {
     atualizacoesAutomaticas: boolean;
   };
   testeEstresseAprovado?: boolean;
+  biosAtualizada?: boolean;
+  bootUefiReparado?: boolean;
+  processosEncerrados?: string[];
 }
 
 export type LedDebugEstado = 'off' | 'cpu' | 'dram' | 'vga' | 'boot' | 'ok';
@@ -372,7 +378,11 @@ export type SubcodigoRegra =
   | 'privilegio_excessivo'
   | 'firewall_desativado'
   | 'superaquecimento_throttling'
-  | 'orcamento_excedido';
+  | 'orcamento_excedido'
+  | 'fluxo_ar_invertido'
+  | 'usb_ausente'
+  | 'bios_arquivo_invalido'
+  | 'servico_critico_sistema';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -434,6 +444,24 @@ export type AcaoBancada =
       atualizacoesAutomaticas: boolean;
     }
   | { tipo: 'executar_teste_estresse' }
+  | {
+      tipo: 'atualizar_bios_usb';
+      arquivoBios: string;
+      imagemOficial: boolean;
+      compativelPlaca: boolean;
+    }
+  | {
+      tipo: 'reparar_boot_uefi';
+      particaoEfiSelecionada: string;
+      reinstalarGrub: boolean;
+    }
+  | {
+      tipo: 'diagnosticar_servico_sistema';
+      processoId: string;
+      nome: string;
+      criticoSistema: boolean;
+      anomalo: boolean;
+    }
   | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {

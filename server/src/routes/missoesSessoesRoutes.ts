@@ -520,6 +520,9 @@ export function registerMissoesSessoesRoutes(
     ) {
       candidatas.push('cacador-de-defeitos');
     }
+    if (missao.versao === 'V4' && pontuacao.aprovado) {
+      candidatas.push('diagnostico-avancado');
+    }
 
     for (const insigniaId of candidatas) {
       const existe = await authCtx.db.query<{ insignia_id: string }>(

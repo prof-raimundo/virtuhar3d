@@ -105,7 +105,7 @@ export const PecaGabineteSchema = PecaBaseSchema.extend({
 export const PecaArmazenamentoSchema = PecaBaseSchema.extend({
   tipo: z.literal('armazenamento'),
   atributos: z.object({
-    interface: z.enum(['SATA', 'M.2']),
+    interface: z.enum(['SATA', 'M.2', 'USB']),
     capacidadeGB: z.number().int().positive().optional(),
   }),
 });
@@ -248,6 +248,9 @@ export const PassoMissaoSchema = z.object({
       'instalar_driver',
       'configurar_seguranca_sistema',
       'executar_teste_estresse',
+      'atualizar_bios_usb',
+      'reparar_boot_uefi',
+      'diagnosticar_servico_sistema',
     ]),
     peca: z.string().min(1),
     em: z.string().min(1),

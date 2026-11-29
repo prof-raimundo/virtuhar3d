@@ -254,7 +254,7 @@ function GlbPartInstance({
     if (asset) {
       const fanY = asset.scene.getObjectByName('ventoinha');
       if (fanY) {
-        const axis = pecaId === 'cooler-torre-170mm' ? 'x' : 'y';
+        const axis = pecaId === 'cooler-torre-170mm' || pecaId === 'fan-120mm' ? 'x' : 'y';
         fans.push({ node: fanY, axis });
       }
       const fan1 = asset.scene.getObjectByName('ventoinha_1');
@@ -657,6 +657,7 @@ export interface BancadaSceneProps {
   hoveredLabel: string | null;
   statusMonitor: string;
   ledDebugAtivo?: LedDebugEstado;
+  mostrarFluxoAr?: boolean;
   onHoverChange: (label: string | null) => void;
   onSelectInstalled: (ponto: string, pecaId: string) => void;
   onSnapAttempt: (pecaId: string, ponto: string) => void;
@@ -673,6 +674,7 @@ export function BancadaScene({
   activeSnapPoint,
   statusMonitor,
   ledDebugAtivo = 'off',
+  mostrarFluxoAr = false,
   onHoverChange,
   onSelectInstalled,
   onSnapAttempt,
@@ -1095,6 +1097,68 @@ export function BancadaScene({
             />
           );
         })}
+
+        {/* Visualização 3D opcional de fluxo de ar (Airflow V4: admissão fria -> exaustão traseira 120mm) */}
+        {mostrarFluxoAr &&
+          estado.postExibido &&
+          estado.instaladas['ponto_fan_traseiro'] === 'fan-120mm' &&
+          worldSnapPoints['ponto_fan_traseiro'] && (
+            <group>
+              {/* Fluxo frio entrando pela frente (+X -> centro do gabinete) */}
+              <mesh
+                position={[
+                  worldSnapPoints['ponto_fan_traseiro'][0] + 0.34,
+                  worldSnapPoints['ponto_fan_traseiro'][1] + 0.055,
+                  worldSnapPoints['ponto_fan_traseiro'][2],
+                ]}
+                rotation={[0, 0, Math.PI / 2]}
+              >
+                <coneGeometry args={[0.016, 0.045, 8]} />
+                <meshStandardMaterial
+                  color="#38bdf8"
+                  emissive="#0ea5e9"
+                  emissiveIntensity={0.6}
+                  transparent
+                  opacity={0.85}
+                />
+              </mesh>
+              <mesh
+                position={[
+                  worldSnapPoints['ponto_fan_traseiro'][0] + 0.22,
+                  worldSnapPoints['ponto_fan_traseiro'][1] + 0.055,
+                  worldSnapPoints['ponto_fan_traseiro'][2],
+                ]}
+                rotation={[0, 0, Math.PI / 2]}
+              >
+                <coneGeometry args={[0.016, 0.045, 8]} />
+                <meshStandardMaterial
+                  color="#60a5fa"
+                  emissive="#3b82f6"
+                  emissiveIntensity={0.6}
+                  transparent
+                  opacity={0.85}
+                />
+              </mesh>
+              {/* Fluxo quente saindo pela ventoinha exaustora traseira (-X) */}
+              <mesh
+                position={[
+                  worldSnapPoints['ponto_fan_traseiro'][0] - 0.05,
+                  worldSnapPoints['ponto_fan_traseiro'][1] + 0.06,
+                  worldSnapPoints['ponto_fan_traseiro'][2],
+                ]}
+                rotation={[0, 0, Math.PI / 2]}
+              >
+                <coneGeometry args={[0.018, 0.05, 8]} />
+                <meshStandardMaterial
+                  color="#f97316"
+                  emissive="#ea580c"
+                  emissiveIntensity={0.75}
+                  transparent
+                  opacity={0.9}
+                />
+              </mesh>
+            </group>
+          )}
 
         {/* Pontos de encaixe (ponto_*) extraídos dos GLBs com realce de proximidade */}
         {selectedPecaId &&

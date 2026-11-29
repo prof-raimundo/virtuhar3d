@@ -684,7 +684,7 @@ No gabinete (versão 1), a sequência é: espelho traseiro, espaçadores, placa-
 - **RN-23:** toda missão tem uma etiqueta com o módulo e as aulas do currículo que ela atende.
 - **RN-24:** os relatórios são guardados durante o ano letivo; ao final, o professor pode arquivá-los ou excluí-los (proposta).
 
-## 8. Regras de Software, SO, Configuração, Orçamento e Diagnóstico Térmico (V2–V3.1)
+## 8. Regras de Software, SO, Configuração, Orçamento e Diagnóstico Avançado (V2–V4)
 
 | ID | Regra | Momento da verificação |
 | --- | --- | --- |
@@ -696,7 +696,11 @@ No gabinete (versão 1), a sequência é: espelho traseiro, espaçadores, placa-
 | RN-CFG-02 | Apenas drivers oficiais 64-bit compatíveis com o hardware podem ser instalados, na ordem Chipset → GPU (recusando "driver boosters" não oficiais e 32-bit) | Ao instalar drivers (`M10`) |
 | RN-CFG-03 | A estação escolar deve aplicar Menor Privilégio (`aluno.lab` como Usuário Padrão), Firewall UFW ativo e Atualizações Automáticas | Ao aplicar segurança (`M09`/`M10`) |
 | RN-ORC-01 | Quando a Ordem de Serviço define teto orçamentário (`orcamentoMaxBrl`), a soma `precoBrl` dos componentes instalados não pode ultrapassar o teto sem comprometer a margem de +20% da fonte e o Dual-Channel | Ao ligar / validar POST (`M04`) |
-| RN-TERM-01 | No Teste de Estresse Térmico pós-POST, a estação deve sustentar carga de 100% abaixo de 90 °C sem *thermal throttling* (pasta térmica aplicada e cooler adequado) | Ao executar Teste Térmico (`M11` / qualquer missão pós-POST) |
+| RN-TERM-01 | No Teste de Estresse Térmico pós-POST, a estação deve sustentar carga de 100% abaixo de 90 °C sem *thermal throttling* (pasta térmica aplicada e cooler adequado) | Ao executar Teste Térmico (`M11` / `M12` / `M13`) |
+| RN-AIR-01 | A ventoinha traseira de gabinete 120 mm (`fan-120mm`) deve ser instalada em sentido de exaustão (`0°`), recusando admissão invertida (`180°`) e reduzindo a temperatura de carga em `-6 °C` | Ao encaixar `fan-120mm` em `ponto_fan_traseiro` (`M12`) |
+| RN-DIAG-01 | A atualização de firmware UEFI (BIOS Flash) exige pendrive USB técnico conectado em `ponto_usb_traseiro` e imagem oficial assinada compatível com a placa-mãe | Ao executar BIOS Flash (`M12`) |
+| RN-DIAG-02 | Quando o EZ Debug LED `BOOT` acende por falha de bootloader UEFI, o reparo deve restaurar o GRUB na partição EFI System (`/dev/sda1`) sem apagar os dados do usuário | Ao executar Reparo UEFI (`M13`) |
+| RN-DIAG-03 | No Monitor de Processos/Serviços do sistema, o técnico deve identificar e encerrar apenas processos anômalos (ex.: `cripto-miner-oculto`), preservando serviços críticos (`systemd`, compositor gráfico) | Ao diagnosticar software (`M13`) |
 
 ---
 
@@ -1139,6 +1143,8 @@ Este guia define o que deve ser produzido ou adaptado em 3D, com que limites e c
 | Placa de vídeo | V1 | 12.000 |
 | Espaçadores, parafusos e espelho traseiro | V1 | 3.000 |
 | Cabos SATA e do painel frontal | V1 | 4.000 |
+| Ventoinha exaustora de gabinete 120 mm (`fan-120mm.glb`, nó `ventoinha` e `ponto_fan_traseiro`) | V4 | 2.000 |
+| Pendrive USB técnico 32 GB (`pendrive-usb.glb` e `ponto_usb_traseiro`) | V4 | 500 |
 | Placa de diagnóstico, notebook compacto e demais itens de reparo | V5 | a definir |
 
 Os itens do MVP somam cerca de 47 mil triângulos, e os da V1 chegam a cerca de 95 mil, dentro da meta de 100 mil triângulos visíveis por cena. Instâncias repetidas (como as duas memórias) reaproveitam o mesmo modelo.
@@ -1233,8 +1239,8 @@ Este documento substitui os marcos do Documento 1. Como não há data prevista e
 | V1 – Montagem completa | Missões M02 a M06, gabinete, modos Livre e Avaliação, painel do professor, liberação de missões, gamificação, bipes, BIOS e exercícios | 515 | 644 | Março de 2029 |
 | V2 – Instalação | Instalação de software e de sistema operacional | 160 | 200 | Agosto de 2029 |
 | V3 – Configuração | Configuração de BIOS avançada, drivers oficiais 64-bit e segurança (`M09` e `M10`) | 140 | 175 | Concluída (`3.0.0-alpha`) |
-| V3.1 – Base Pré-V4 | EZ Debug LEDs 3D na placa-mãe, orçamento `R$` + Dual-Channel (`M04`), Teste de Estresse Térmico (`RN-TERM-01`), Assistente de Diagnóstico Guiado e Oficina de Reparos (`M11`) | — | — | Em validação (`3.1.0-alpha`) |
-| V4 – Diagnóstico | Diagnóstico avançado de hardware e software (expansão da Estante de Reparos) | 160 | 200 | Maio de 2030 |
+| V3.1 – Base Pré-V4 | EZ Debug LEDs 3D na placa-mãe, orçamento `R$` + Dual-Channel (`M04`), Teste de Estresse Térmico (`RN-TERM-01`), Assistente de Diagnóstico Guiado e Oficina de Reparos (`M11`) | — | — | Concluída (`3.1.0-alpha`) |
+| V4 – Diagnóstico | Diagnóstico avançado de hardware e software (`M12` e `M13`: Fluxo de Ar 120 mm, BIOS Flash USB, Reparo UEFI e Monitor de Processos) | 160 | 200 | Em validação (`4.0.0-alpha`) |
 | V5 – Reparo | Bancada de Reparo, cenários de defeito e laudo técnico | 200 | 250 | Outubro de 2030 |
 | **Total** |  | **1.615** | **2.019** | **Outubro de 2030** |
 

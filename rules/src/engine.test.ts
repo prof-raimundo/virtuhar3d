@@ -2588,4 +2588,239 @@ describe('Motor de Regras — Diagnóstico EZ Debug LEDs, Orçamento R$, Teste T
     expect(estresseOk.resultado.permitido).toBe(true);
     expect(estresseOk.novoEstado.testeEstresseAprovado).toBe(true);
   });
+
+  it('V4 (Diagnóstico Avançado): valida fluxo de ar 120mm (RN-AIR-01), BIOS Flash USB (RN-DIAG-01), reparo UEFI/LED BOOT (RN-DIAG-02) e processos (RN-DIAG-03)', () => {
+    const catalogoV4: Record<string, PecaCatalogo> = {
+      ...catalogoComPrecos,
+      'fan-120mm': {
+        id: 'fan-120mm',
+        tipo: 'cooler',
+        nome: 'Ventoinha 120mm PWM',
+        modelo3d: 'modelos/cooler/fan-120mm.glb',
+        pontosDeEncaixe: ['ponto_fan_traseiro'],
+        sensivelESD: false,
+        consumoW: 3,
+        precoBrl: 45,
+        descricao: 'Fan exaustão',
+        textoAlternativo: 'Ventoinha 120mm',
+        atributos: {
+          soquetesCompativeis: ['GABINETE_120MM'],
+          alturaMm: 25,
+          potenciaTermicaW: 35,
+          conector: 'SYS_FAN',
+        },
+      },
+      'pendrive-usb': {
+        id: 'pendrive-usb',
+        tipo: 'armazenamento',
+        nome: 'Pendrive USB Técnico',
+        modelo3d: 'modelos/armazenamento/pendrive-usb.glb',
+        pontosDeEncaixe: ['ponto_usb_traseiro'],
+        sensivelESD: false,
+        consumoW: 2,
+        precoBrl: 35,
+        descricao: 'Pendrive USB',
+        textoAlternativo: 'Pendrive USB 3.0',
+        atributos: { interface: 'USB', capacidadeGB: 32 },
+      },
+    };
+
+    const missaoV4: MissaoDefinicao = {
+      id: 'M13',
+      titulo: 'Diagnóstico V4',
+      tempoReferenciaSeg: 480,
+      estadoInicial: { esdColocada: true, fonteLigada: true, pecasInstaladas: [] },
+      passos: [
+        {
+          id: 'instalar-fan',
+          descricao: 'Fan 120mm exaustão',
+          preRequisitos: [],
+          acaoEsperada: { tipo: 'encaixar', peca: 'fan-120mm', em: 'ponto_fan_traseiro' },
+        },
+        {
+          id: 'flash-bios',
+          descricao: 'Flash BIOS USB',
+          preRequisitos: [],
+          acaoEsperada: {
+            tipo: 'atualizar_bios_usb',
+            peca: 'pendrive-usb',
+            em: 'ponto_usb_traseiro',
+          },
+        },
+        {
+          id: 'reparar-boot',
+          descricao: 'Reparar Boot UEFI',
+          preRequisitos: [],
+          acaoEsperada: { tipo: 'reparar_boot_uefi', peca: 'monitor-virtual', em: 'ponto_monitor' },
+        },
+        {
+          id: 'matar-miner',
+          descricao: 'Encerrar minerador',
+          preRequisitos: ['reparar-boot'],
+          acaoEsperada: {
+            tipo: 'diagnosticar_servico_sistema',
+            peca: 'cripto-miner-oculto',
+            em: 'ponto_monitor',
+          },
+        },
+      ],
+    };
+
+    let estado: EstadoBancada = {
+      esdColocada: true,
+      fonteLigada: true,
+      pastaTermicaAplicada: true,
+      espacadoresInstalados: true,
+      instaladas: {
+        ponto_gabinete: 'gabinete-atx',
+        ponto_placa_mae: 'placa-mae-lga1151',
+        ponto_soquete: 'cpu-lga1151',
+        ponto_cooler: 'cooler-1151',
+        ponto_ram1: 'ram-ddr4',
+        ponto_ram2: 'ram-ddr4',
+        ponto_fonte: 'fonte-500w',
+        ponto_24pinos: 'cabo-24p',
+        ponto_eps: 'cabo-eps',
+        ponto_hdmi_placa: 'cabo-hdmi',
+      },
+      passosConcluidos: [],
+      violacoesEsd: 0,
+      errosOrdem: 0,
+      pecasRecusadasCompatibilidade: [],
+      dicasUsadas: 0,
+      modo: 'guiado',
+      postExibido: true,
+      biosAtualizada: false,
+      bootUefiReparado: false,
+      processosEncerrados: [],
+    };
+
+    // EZ Debug LED BOOT aceso enquanto reparar_boot_uefi está pendente
+    expect(diagnosticarLedDebug(estado, null, catalogoV4, missaoV4)).toBe('boot');
+
+    // RN-AIR-01: recusa fan-120mm invertida (180°) e aceita exaustão (0°) reduzindo carga térmica
+    const tempSemFan = simularTesteEstresseTermico(estado, catalogoV4).temperaturaLoadC;
+    const fanInvertida = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fan-120mm', ponto: 'ponto_fan_traseiro', orientacao: 180 },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(fanInvertida.resultado.permitido).toBe(false);
+    expect(fanInvertida.resultado.regraId).toBe('RN-AIR-01');
+    expect(fanInvertida.resultado.subcodigo).toBe('fluxo_ar_invertido');
+
+    const fanOk = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'fan-120mm', ponto: 'ponto_fan_traseiro', orientacao: 0 },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(fanOk.resultado.permitido).toBe(true);
+    estado = fanOk.novoEstado;
+    expect(simularTesteEstresseTermico(estado, catalogoV4).temperaturaLoadC).toBeLessThan(
+      tempSemFan,
+    );
+
+    // RN-DIAG-01: BIOS Flash exige pendrive conectado e imagem oficial
+    const flashSemUsb = executarAcaoBancada(
+      {
+        tipo: 'atualizar_bios_usb',
+        arquivoBios: 'VH3D-LGA1151-v2.4-OFICIAL.bin',
+        imagemOficial: true,
+        compativelPlaca: true,
+      },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(flashSemUsb.resultado.permitido).toBe(false);
+    expect(flashSemUsb.resultado.subcodigo).toBe('usb_ausente');
+
+    estado = executarAcaoBancada(
+      { tipo: 'encaixar', pecaId: 'pendrive-usb', ponto: 'ponto_usb_traseiro' },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    ).novoEstado;
+
+    const flashInvalido = executarAcaoBancada(
+      {
+        tipo: 'atualizar_bios_usb',
+        arquivoBios: 'BIOS-AM4-NAO-VERIFICADA.bin',
+        imagemOficial: false,
+        compativelPlaca: false,
+      },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(flashInvalido.resultado.permitido).toBe(false);
+    expect(flashInvalido.resultado.subcodigo).toBe('bios_arquivo_invalido');
+
+    const flashOk = executarAcaoBancada(
+      {
+        tipo: 'atualizar_bios_usb',
+        arquivoBios: 'VH3D-LGA1151-v2.4-OFICIAL.bin',
+        imagemOficial: true,
+        compativelPlaca: true,
+      },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(flashOk.resultado.permitido).toBe(true);
+    estado = flashOk.novoEstado;
+
+    // RN-DIAG-02: Reparo UEFI normaliza EZ Debug LED BOOT -> ok
+    const bootOk = executarAcaoBancada(
+      { tipo: 'reparar_boot_uefi', particaoEfiSelecionada: '/dev/sda1', reinstalarGrub: true },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(bootOk.resultado.permitido).toBe(true);
+    estado = bootOk.novoEstado;
+    expect(diagnosticarLedDebug(estado, null, catalogoV4, missaoV4)).toBe('ok');
+
+    // RN-DIAG-03: bloqueia encerrar serviço crítico e permite encerrar processo anômalo
+    const mataSystemd = executarAcaoBancada(
+      {
+        tipo: 'diagnosticar_servico_sistema',
+        processoId: 'systemd-journald',
+        nome: 'systemd-journald',
+        criticoSistema: true,
+        anomalo: false,
+      },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(mataSystemd.resultado.permitido).toBe(false);
+    expect(mataSystemd.resultado.subcodigo).toBe('servico_critico_sistema');
+
+    const mataMiner = executarAcaoBancada(
+      {
+        tipo: 'diagnosticar_servico_sistema',
+        processoId: 'cripto-miner-oculto',
+        nome: 'cripto-miner-oculto',
+        criticoSistema: false,
+        anomalo: true,
+      },
+      estado,
+      catalogoV4,
+      regrasPadrao,
+      missaoV4,
+    );
+    expect(mataMiner.resultado.permitido).toBe(true);
+    expect(mataMiner.novoEstado.passosConcluidos).toHaveLength(4);
+  });
 });

@@ -9,6 +9,7 @@ import {
   HardDrive,
   Save,
   Sliders,
+  Usb,
   Volume2,
   X,
 } from 'lucide-react';
@@ -21,7 +22,7 @@ import {
 } from '@virtuhar3d/rules';
 import { emitAudioCue, type AudioCueType } from '../audio/biosAudio.js';
 
-export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado' | 'termica';
+export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado' | 'termica' | 'diagnostico_uefi';
 
 interface BiosSetupModalProps {
   open: boolean;
@@ -38,6 +39,15 @@ interface BiosSetupModalProps {
     secureBoot: boolean;
   }) => ResultadoRegra;
   onRunStressTest?: () => ResultadoRegra;
+  onFlashBiosUsb?: (config: {
+    arquivoBios: string;
+    imagemOficial: boolean;
+    compativelPlaca: boolean;
+  }) => ResultadoRegra;
+  onRepairBootUefi?: (config: {
+    particaoEfiSelecionada: string;
+    reinstalarGrub: boolean;
+  }) => ResultadoRegra;
   onEmitCaption: (caption: string) => void;
   onClose: () => void;
 }
@@ -99,6 +109,8 @@ export function BiosSetupModal({
   onSaveBootOrder,
   onSaveAdvancedBios,
   onRunStressTest,
+  onFlashBiosUsb,
+  onRepairBootUefi,
   onEmitCaption,
   onClose,
 }: BiosSetupModalProps) {
@@ -113,6 +125,10 @@ export function BiosSetupModal({
   const [secureBoot, setSecureBoot] = useState<boolean>(estado.biosAvancada?.secureBoot ?? false);
   const [feedbackAvancado, setFeedbackAvancado] = useState<ResultadoRegra | null>(null);
   const [feedbackEstresse, setFeedbackEstresse] = useState<ResultadoRegra | null>(null);
+  const [arquivoBios, setArquivoBios] = useState<string>('VH3D-LGA1151-v2.4-OFICIAL.bin');
+  const [particaoEfi, setParticaoEfi] = useState<string>('/dev/sda1');
+  const [reinstalarGrub, setReinstalarGrub] = useState<boolean>(true);
+  const [feedbackUefiDiag, setFeedbackUefiDiag] = useState<ResultadoRegra | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -126,6 +142,7 @@ export function BiosSetupModal({
       setSecureBoot(estado.biosAvancada?.secureBoot ?? false);
       setFeedbackAvancado(null);
       setFeedbackEstresse(null);
+      setFeedbackUefiDiag(null);
     }
     wasOpenRef.current = open;
   }, [open, abaInicial, ordemBootAtual, estado.biosAvancada]);
@@ -311,10 +328,29 @@ export function BiosSetupModal({
               <span>5. Teste Térmico &amp; Benchmark</span>
             </button>
           )}
+          {(onFlashBiosUsb || onRepairBootUefi) && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={aba === 'diagnostico_uefi'}
+              onClick={() => setAba('diagnostico_uefi')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                aba === 'diagnostico_uefi'
+                  ? 'bg-sky-700 text-white'
+                  : 'border border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Usb className="h-4 w-4" aria-hidden="true" />
+              <span>6. BIOS Flash &amp; Reparo UEFI</span>
+            </button>
+          )}
         </div>
 
         {/* Conteúdo da aba ativa */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div
+          tabIndex={0}
+          className="flex-1 overflow-y-auto p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
+        >
           {aba === 'hardware' && (
             <section aria-label="Resumo do hardware detectado no POST">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -667,6 +703,168 @@ export function BiosSetupModal({
                     : 'Executar Teste de Estresse Térmico'}
                 </span>
               </button>
+            </section>
+          )}
+
+          {aba === 'diagnostico_uefi' && (onFlashBiosUsb || onRepairBootUefi) && (
+            <section
+              aria-label="Utilitário de atualização de firmware BIOS Flash e reparo UEFI"
+              className="space-y-5"
+            >
+              {feedbackUefiDiag && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+                    feedbackUefiDiag.permitido
+                      ? 'border-emerald-700 bg-emerald-950/70 text-emerald-100'
+                      : 'border-red-700 bg-red-950/80 text-red-100'
+                  }`}
+                >
+                  {feedbackUefiDiag.permitido ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="font-semibold">{feedbackUefiDiag.mensagem}</p>
+                    {feedbackUefiDiag.comoCorrigir && (
+                      <p className="mt-0.5 text-xs opacity-90">
+                        Como corrigir: {feedbackUefiDiag.comoCorrigir}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {onFlashBiosUsb && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-sky-300">
+                      BIOS Flash via Pendrive USB (RN-DIAG-01)
+                    </h3>
+                    <span
+                      className={`font-mono text-xs font-semibold ${
+                        estado.instaladas['ponto_usb_traseiro'] === 'pendrive-usb'
+                          ? 'text-emerald-300'
+                          : 'text-amber-300'
+                      }`}
+                    >
+                      {estado.instaladas['ponto_usb_traseiro'] === 'pendrive-usb'
+                        ? 'Pendrive USB Detectado ✓'
+                        : 'Pendrive USB Ausente'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="bios-flash-arquivo"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Imagem de Firmware no Pendrive Técnico
+                    </label>
+                    <select
+                      id="bios-flash-arquivo"
+                      value={arquivoBios}
+                      onChange={(e) => setArquivoBios(e.target.value)}
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                    >
+                      <option value="VH3D-LGA1151-v2.4-OFICIAL.bin">
+                        VH3D-LGA1151-v2.4-OFICIAL.bin (Oficial Assinada · SHA-256 OK)
+                      </option>
+                      <option value="BIOS-GENERICA-AM4-NAO-VERIFICADA.bin">
+                        BIOS-GENERICA-AM4-NAO-VERIFICADA.bin (Modelo diferente · Não assinada)
+                      </option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const oficial = arquivoBios === 'VH3D-LGA1151-v2.4-OFICIAL.bin';
+                      const res = onFlashBiosUsb({
+                        arquivoBios,
+                        imagemOficial: oficial,
+                        compativelPlaca: oficial,
+                      });
+                      setFeedbackUefiDiag(res);
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-sky-700 px-4 text-sm font-semibold text-white hover:bg-sky-800"
+                  >
+                    <Usb className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {estado.biosAtualizada
+                        ? 'Firmware v2.4 Atualizado ✓'
+                        : 'Atualizar Firmware UEFI (Flash)'}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {onRepairBootUefi && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+                  <h3 className="text-sm font-bold text-amber-300">
+                    Reparo do Carregador de Boot UEFI / GRUB (RN-DIAG-02)
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    Restaura o carregador GRUB UEFI quando o EZ Debug LED BOOT acende sem apagar os
+                    arquivos do usuário.
+                  </p>
+
+                  <div>
+                    <label
+                      htmlFor="uefi-particao-efi"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Partição alvo da restauração
+                    </label>
+                    <select
+                      id="uefi-particao-efi"
+                      value={particaoEfi}
+                      onChange={(e) => setParticaoEfi(e.target.value)}
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                    >
+                      <option value="/dev/sda1">/dev/sda1 — EFI System (512 MB · FAT32)</option>
+                      <option value="/dev/sda2">/dev/sda2 — Raiz / (ext4 · Dados do SO)</option>
+                    </select>
+                  </div>
+
+                  <label className="flex min-h-[40px] cursor-pointer items-center gap-2.5 text-sm text-slate-100">
+                    <input
+                      type="checkbox"
+                      checked={reinstalarGrub}
+                      onChange={(e) => setReinstalarGrub(e.target.checked)}
+                      className="h-4 w-4 accent-amber-500"
+                    />
+                    <span>Reinstalar carregador GRUB UEFI e atualizar entrada NVRAM</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = onRepairBootUefi({
+                        particaoEfiSelecionada: particaoEfi,
+                        reinstalarGrub,
+                      });
+                      setFeedbackUefiDiag(res);
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <HardDrive className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {estado.bootUefiReparado
+                        ? 'Bootloader UEFI Restaurado ✓'
+                        : 'Reparar Bootloader UEFI (GRUB)'}
+                    </span>
+                  </button>
+                </div>
+              )}
             </section>
           )}
         </div>

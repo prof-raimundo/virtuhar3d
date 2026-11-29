@@ -21,9 +21,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sliders,
+  Terminal,
   Trash2,
   Volume2,
   VolumeX,
+  Wind,
   Wrench,
   Zap,
 } from 'lucide-react';
@@ -63,6 +65,7 @@ import {
 import { classificarBipeDiagnostico, emitAudioCue } from '../audio/biosAudio.js';
 import { BiosSetupModal, montarDispositivosBootPadrao, type BiosTab } from './BiosSetupModal.js';
 import { ConfiguracaoSistemaModal } from './ConfiguracaoSistemaModal.js';
+import { DiagnosticoSoftwareModal } from './DiagnosticoSoftwareModal.js';
 import { SistemaVirtualModal } from './SistemaVirtualModal.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
 import {
@@ -149,6 +152,8 @@ export function BancadaWorkspace({
   const [biosAbaInicial, setBiosAbaInicial] = useState<BiosTab>('hardware');
   const [sistemaAberto, setSistemaAberto] = useState(false);
   const [configAberta, setConfigAberta] = useState(false);
+  const [diagSoftwareAberto, setDiagSoftwareAberto] = useState(false);
+  const [mostrarFluxoAr, setMostrarFluxoAr] = useState(true);
   const [assistenteDiagnosticoAberto, setAssistenteDiagnosticoAberto] = useState(false);
   const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
 
@@ -157,6 +162,9 @@ export function BancadaWorkspace({
   const ehMissaoV3Config = missao.versao === 'V3' && missao.trilha === 'configuracao';
   const ehMissaoDiagnostico =
     missao.trilha === 'diagnostico' || missao.id === 'M03' || missao.id === 'M05';
+  const temDiagnosticoSoftware = missao.passos.some(
+    (p) => p.acaoEsperada.tipo === 'diagnosticar_servico_sistema',
+  );
 
   const abrirBios = useCallback((aba: BiosTab = 'hardware') => {
     setBiosAbaInicial(aba);
@@ -292,7 +300,10 @@ export function BancadaWorkspace({
         acao.tipo === 'configurar_bios_avancada' ||
         acao.tipo === 'instalar_driver' ||
         acao.tipo === 'configurar_seguranca_sistema' ||
-        acao.tipo === 'executar_teste_estresse'
+        acao.tipo === 'executar_teste_estresse' ||
+        acao.tipo === 'atualizar_bios_usb' ||
+        acao.tipo === 'reparar_boot_uefi' ||
+        acao.tipo === 'diagnosticar_servico_sistema'
       ) {
         setLegendaAudio(emitAudioCue('encaixe', audioMuted));
       }
@@ -353,7 +364,10 @@ export function BancadaWorkspace({
         return aplicarAcao({ tipo: 'inspecionar', pecaId, ponto: 'ponto_placa_mae' });
       }
       const orientacaoFinal =
-        orientacaoOverride ?? (peca.tipo === 'cpu' || peca.tipo === 'ram' ? selectedOrientacao : 0);
+        orientacaoOverride ??
+        (peca.tipo === 'cpu' || peca.tipo === 'ram' || peca.id === 'fan-120mm'
+          ? selectedOrientacao
+          : 0);
       return aplicarAcao({ tipo: 'encaixar', pecaId, ponto, orientacao: orientacaoFinal });
     },
     [aplicarAcao, catalogo, missao.passos, selectedOrientacao],
@@ -448,7 +462,18 @@ export function BancadaWorkspace({
           const prox = missao.passos.find(
             (p) => !estadoRef.current.passosConcluidos.includes(p.id),
           );
-          abrirBios(prox?.acaoEsperada.tipo === 'executar_teste_estresse' ? 'termica' : 'hardware');
+          if (prox?.acaoEsperada.tipo === 'diagnosticar_servico_sistema') {
+            setDiagSoftwareAberto(true);
+          } else if (
+            prox?.acaoEsperada.tipo === 'atualizar_bios_usb' ||
+            prox?.acaoEsperada.tipo === 'reparar_boot_uefi'
+          ) {
+            abrirBios('diagnostico_uefi');
+          } else {
+            abrirBios(
+              prox?.acaoEsperada.tipo === 'executar_teste_estresse' ? 'termica' : 'hardware',
+            );
+          }
         }
         return;
       }
@@ -509,7 +534,9 @@ export function BancadaWorkspace({
       } else if (
         (e.key === 'r' || e.key === 'R') &&
         selectedPecaId &&
-        (catalogo[selectedPecaId]?.tipo === 'cpu' || catalogo[selectedPecaId]?.tipo === 'ram')
+        (catalogo[selectedPecaId]?.tipo === 'cpu' ||
+          catalogo[selectedPecaId]?.tipo === 'ram' ||
+          selectedPecaId === 'fan-120mm')
       ) {
         e.preventDefault();
         girarOrientacao();
@@ -653,8 +680,8 @@ export function BancadaWorkspace({
   const ordemBootModal = ordemBootSalva ?? ordemBootPadrao;
 
   const ledDebugAtivo = useMemo(
-    () => diagnosticarLedDebug(estado, ultimoResultado, catalogo),
-    [estado, ultimoResultado, catalogo],
+    () => diagnosticarLedDebug(estado, ultimoResultado, catalogo, missao),
+    [estado, ultimoResultado, catalogo, missao],
   );
   const resumoOrcamento = useMemo(
     () => calcularOrcamentoBancada(estado, catalogo, regras),
@@ -669,28 +696,32 @@ export function BancadaWorkspace({
     ? `SO INSTALADO: ${estado.soInstalado}`
     : estado.testeEstresseAprovado
       ? 'ESTRESSE OK: CPU ESTÁVEL (< 85 °C)'
-      : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
-          estado.segurancaSistema.firewallAtivo &&
-          estado.segurancaSistema.atualizacoesAutomaticas
-        ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
-        : (estado.driversInstalados?.length ?? 0) > 0
-          ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
-          : estado.biosAvancada?.modoSata === 'AHCI' &&
-              estado.biosAvancada.virtualizacaoVtx &&
-              estado.biosAvancada.perfilXmp &&
-              estado.biosAvancada.secureBoot
-            ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
-            : (estado.softwaresInstalados?.length ?? 0) > 0
-              ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
-              : estado.postExibido
-                ? 'POST OK'
-                : estado.fonteDanificadaSobretensao
-                  ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
-                  : !estado.instaladas['ponto_fonte']
-                    ? 'Sem energia (fonte ausente)'
-                    : !estado.fonteLigada
-                      ? 'Fonte desligada (chave em 0)'
-                      : 'Aguardando jump PWR_SW';
+      : estado.biosAtualizada
+        ? 'BIOS FLASH OK: VH3D-LGA1151 v2.4'
+        : estado.bootUefiReparado
+          ? 'UEFI REPARADO: GRUB + KUBUNTU OK'
+          : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
+              estado.segurancaSistema.firewallAtivo &&
+              estado.segurancaSistema.atualizacoesAutomaticas
+            ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
+            : (estado.driversInstalados?.length ?? 0) > 0
+              ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
+              : estado.biosAvancada?.modoSata === 'AHCI' &&
+                  estado.biosAvancada.virtualizacaoVtx &&
+                  estado.biosAvancada.perfilXmp &&
+                  estado.biosAvancada.secureBoot
+                ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
+                : (estado.softwaresInstalados?.length ?? 0) > 0
+                  ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
+                  : estado.postExibido
+                    ? 'POST OK'
+                    : estado.fonteDanificadaSobretensao
+                      ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+                      : !estado.instaladas['ponto_fonte']
+                        ? 'Sem energia (fonte ausente)'
+                        : !estado.fonteLigada
+                          ? 'Fonte desligada (chave em 0)'
+                          : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -949,7 +980,10 @@ export function BancadaWorkspace({
                     ? 'avancado'
                     : proximoPasso?.acaoEsperada.tipo === 'executar_teste_estresse'
                       ? 'termica'
-                      : 'hardware',
+                      : proximoPasso?.acaoEsperada.tipo === 'atualizar_bios_usb' ||
+                          proximoPasso?.acaoEsperada.tipo === 'reparar_boot_uefi'
+                        ? 'diagnostico_uefi'
+                        : 'hardware',
                 )
               }
               title={
@@ -997,6 +1031,36 @@ export function BancadaWorkspace({
             >
               <Sliders className="h-4 w-4 text-indigo-300" aria-hidden="true" />
               <span>Configuração do Sistema</span>
+            </button>
+          )}
+
+          {/* Monitor de Processos e Diagnóstico de Software (V4: M13) */}
+          {temDiagnosticoSoftware && (
+            <button
+              type="button"
+              disabled={!estado.postExibido}
+              onClick={() => setDiagSoftwareAberto(true)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-600 bg-amber-950 px-3 text-sm font-semibold text-amber-100 transition-colors hover:bg-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Terminal className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span>Diagnóstico de Software</span>
+            </button>
+          )}
+
+          {/* Toggle 3D de Fluxo de Ar (Airflow V4 quando ventoinha 120 mm está instalada) */}
+          {estado.instaladas['ponto_fan_traseiro'] === 'fan-120mm' && (
+            <button
+              type="button"
+              onClick={() => setMostrarFluxoAr((v) => !v)}
+              aria-pressed={mostrarFluxoAr}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                mostrarFluxoAr
+                  ? 'border-sky-500 bg-sky-950 text-sky-100'
+                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <Wind className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <span>Fluxo de Ar</span>
             </button>
           )}
 
@@ -1190,6 +1254,7 @@ export function BancadaWorkspace({
             hoveredLabel={hoveredLabel}
             statusMonitor={statusMonitorTexto}
             ledDebugAtivo={ledDebugAtivo}
+            mostrarFluxoAr={mostrarFluxoAr}
             onHoverChange={setHoveredLabel}
             onSelectInstalled={handleSelectInstalled}
             onSnapAttempt={handleSnapAttempt}
@@ -1278,21 +1343,49 @@ export function BancadaWorkspace({
               </div>
             )}
 
-          {/* Banner contextual Oficina de Reparos após POST para executar Teste Térmico & Benchmark */}
+          {/* Banner contextual Oficina de Reparos / Diagnóstico V4 após POST */}
           {missao.trilha === 'diagnostico' &&
             estado.postExibido &&
             !missaoProntaParaConcluir &&
-            !biosAberta && (
+            !biosAberta &&
+            !diagSoftwareAberto && (
               <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-amber-700 bg-slate-900/95 px-4 py-3 text-sm text-amber-100 shadow-lg">
                 <Activity className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
-                <span>POST confirmado! Valide a temperatura sob carga de 100%:</span>
-                <button
-                  type="button"
-                  onClick={() => abrirBios('termica')}
-                  className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
-                >
-                  Abrir Teste Térmico &amp; Benchmark
-                </button>
+                {proximoPasso?.acaoEsperada.tipo === 'atualizar_bios_usb' ||
+                proximoPasso?.acaoEsperada.tipo === 'reparar_boot_uefi' ? (
+                  <>
+                    <span>Próxima etapa no utilitário UEFI (BIOS Flash / Reparo Boot):</span>
+                    <button
+                      type="button"
+                      onClick={() => abrirBios('diagnostico_uefi')}
+                      className="min-h-[40px] rounded-lg bg-sky-700 px-3.5 text-sm font-semibold text-white hover:bg-sky-800"
+                    >
+                      Abrir BIOS Flash &amp; Reparo UEFI
+                    </button>
+                  </>
+                ) : proximoPasso?.acaoEsperada.tipo === 'diagnosticar_servico_sistema' ? (
+                  <>
+                    <span>Sistema inicializado! Investigue o uso de 99% de CPU:</span>
+                    <button
+                      type="button"
+                      onClick={() => setDiagSoftwareAberto(true)}
+                      className="min-h-[40px] rounded-lg bg-amber-700 px-3.5 text-sm font-semibold text-white hover:bg-amber-800"
+                    >
+                      Abrir Diagnóstico de Software
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>POST confirmado! Valide a temperatura sob carga de 100%:</span>
+                    <button
+                      type="button"
+                      onClick={() => abrirBios('termica')}
+                      className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                    >
+                      Abrir Teste Térmico &amp; Benchmark
+                    </button>
+                  </>
+                )}
               </div>
             )}
 
@@ -1325,14 +1418,20 @@ export function BancadaWorkspace({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {(pecaSelecionada.tipo === 'cpu' || pecaSelecionada.tipo === 'ram') && (
+                    {(pecaSelecionada.tipo === 'cpu' ||
+                      pecaSelecionada.tipo === 'ram' ||
+                      pecaSelecionada.id === 'fan-120mm') && (
                       <button
                         type="button"
                         onClick={girarOrientacao}
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm font-medium text-slate-100 hover:bg-slate-700"
                       >
                         <RotateCw className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                        <span>Girar ({selectedOrientacao}°)</span>
+                        <span>
+                          {pecaSelecionada.id === 'fan-120mm'
+                            ? `Sentido (${selectedOrientacao === 0 ? '0° Exaustão' : `${selectedOrientacao}°`})`
+                            : `Girar (${selectedOrientacao}°)`}
+                        </span>
                       </button>
                     )}
                     <select
@@ -1638,9 +1737,22 @@ export function BancadaWorkspace({
           })
         }
         onRunStressTest={() => aplicarAcao({ tipo: 'executar_teste_estresse' })}
+        onFlashBiosUsb={(cfg) => aplicarAcao({ tipo: 'atualizar_bios_usb', ...cfg })}
+        onRepairBootUefi={(cfg) => aplicarAcao({ tipo: 'reparar_boot_uefi', ...cfg })}
         onEmitCaption={setLegendaAudio}
         onClose={() => setBiosAberta(false)}
       />
+
+      {/* Modal de Diagnóstico de Software / Monitor de Processos (V4: M13) */}
+      {temDiagnosticoSoftware && (
+        <DiagnosticoSoftwareModal
+          open={diagSoftwareAberto}
+          estado={estado}
+          ultimoResultado={ultimoResultado}
+          onExecutarAcao={aplicarAcao}
+          onClose={() => setDiagSoftwareAberto(false)}
+        />
+      )}
 
       {/* Modal do Sistema Virtual / Instalador V2 (M07 e M08) */}
       {ehMissaoV2Sistema && (

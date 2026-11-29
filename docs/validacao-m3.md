@@ -111,3 +111,27 @@ Todos os marcos abaixo foram validados em CI automatizado (`npm run ci`, `npm ru
   - [x] **M09 e M10 (V3 — Configuração):** aba `4. Configuração Avançada` da BIOS (`AHCI`, `VT-x`, `XMP`, `Secure Boot`) e modal `Configuração do Sistema` (Drivers 64-bit + conta `aluno.lab` Padrão + UFW + Atualizações) validados manualmente.
   - [x] **M11 (Oficina de Reparos — Base Pré-V4):** **EZ Debug LEDs 3D**, botão **Diagnosticar Sintoma**, `RN-TERM-01` na aba `5. Teste Térmico & Benchmark`, retirada do cooler + reaplicação de pasta e insígnia `cacador-de-defeitos` validados manualmente.
   - [x] **Regressão visual rápida (`M01` / `M02`):** `placa-mae-lga1151.glb` com os 4 EZ Debug LEDs validada sem colisões.
+
+---
+
+## 7. Validação V4 — Diagnóstico Avançado de Hardware & Software (`4.0.0-alpha`)
+
+Todos os marcos da **V4** foram validados em CI automatizado (`pytest` no `mak3d`, `npm run ci`, `npm run build`, `npm run test:e2e` com `@axe-core/playwright` WCAG 2.1 AA e `./scripts/ops/smoke-test.sh https://localhost`):
+
+- **Fábrica 3D (`mak3d` + `public/modelos/`):** 31 modelos no manifesto `virtuhar3d_v1.yaml` (**32 GLBs** no projeto somando `cpu-teste.glb`), todos Meshopt + WebP com 0 erros/avisos no `gltf-validator`:
+  - `cooler/fan-120mm.glb` (`10,5 KiB`, 212 tris, nó animável `ventoinha` em eixo X e `ponto_fan_traseiro`).
+  - `armazenamento/pendrive-usb.glb` (`4,3 KiB`, 24 tris, `ponto_usb_traseiro`).
+  - `gabinete/gabinete-atx.glb` atualizado com `ponto_fan_traseiro` e `placa_mae/placa-mae-lga1151.glb` atualizada com `ponto_usb_traseiro`.
+- **Catálogo, Conteúdo e Regras (`@virtuhar3d/rules` + `@virtuhar3d/content`):** **30 peças** (`pecas.json`), **14 missões (`M00`–`M13`)**, **39 questões graduadas** (`q-m12-01..03`, `q-m13-01..03`), **8 insígnias** (incluindo `diagnostico-avancado`) e regras puras `RN-AIR-01`, `RN-DIAG-01`, `RN-DIAG-02` e `RN-DIAG-03`.
+- **Roteiro de Validação Manual Pendente (V4 — testar em `https://localhost` antes do `git push`):**
+  - [ ] **Painel do Professor:** entrar como `prof.raimundo`, liberar **M12** e **M13** na turma desejada e confirmar atualização dos controles de liberação.
+  - [ ] **M12 (Estante de Reparos #02 — LED CPU, Airflow 120 mm e BIOS Flash USB):**
+    - Ligar a fonte e acionar Power inicialmente para observar o **EZ Debug LED CPU (vermelho)** e o Assistente de Diagnóstico Guiado indicando falta do EPS 8 pinos.
+    - Desligar a fonte, vestir pulseira ESD, conectar `cabo-eps-8p` em `ponto_eps`, testar a rotação da `fan-120mm` (`R` / `180°` bloqueada por `RN-AIR-01` → `0° Exaustão` aceita em `ponto_fan_traseiro`) e encaixar o `pendrive-usb` em `ponto_usb_traseiro`.
+    - Ligar o PC, ativar o botão **Fluxo de Ar** na barra superior (verificando setas 3D azuis na frente e laranja na exaustão traseira), abrir **Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI)**, testar recusa da imagem não oficial (`RN-DIAG-01`) e gravar `VH3D-LGA1151-v2.4-OFICIAL.bin`.
+    - Validar temperatura reduzida na **aba 5 (Teste Térmico & Benchmark)** e concluir `M12` (insígnia `diagnostico-avancado` no relatório / Meu Progresso).
+  - [ ] **M13 (Estante de Reparos #03 — EZ Debug LED BOOT, Reparo UEFI e Monitor de Processos):**
+    - Ligar a fonte e acionar Power para observar o **EZ Debug LED BOOT (amarelo)** aceso na placa-mãe 3D e na legenda acessível.
+    - Abrir **Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI)**, restaurar o carregador GRUB UEFI em `/dev/sda1` (`RN-DIAG-02`) e confirmar o LED normalizando para **POST OK (verde)**.
+    - Abrir **Diagnóstico de Software**, testar o bloqueio `RN-DIAG-03` ao tentar encerrar `systemd-journald` e encerrar `cripto-miner-oculto` (96% CPU → 4% CPU).
+    - Executar o **Teste Térmico & Benchmark**, concluir `M13` e conferir o relatório final e o painel do professor.

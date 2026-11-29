@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M12",
+  "titulo": "Estante de Reparos #02: LED CPU, fluxo de ar (120 mm) e BIOS Flash via USB",
+  "trilha": "diagnostico",
+  "versao": "V4",
+  "etiqueta": {
+    "modulo": "Módulo V — Diagnóstico avançado de energia, fluxo de ar e atualização de firmware",
+    "aulas": [50, 51, 52]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Redes e Infraestrutura — EEEP (Estante de Reparos #02)",
+    "equipamento": "Estação Desktop Mid-Tower ATX (LGA1151 · Firmware BIOS v1.0 desatualizado)",
+    "relato": "A estação parou após manutenção anterior: ao tentar ligar, o EZ Debug LED CPU acende vermelho (verifique a alimentação EPS 8 pinos), o gabinete está sem ventoinha exaustora traseira de 120 mm e o firmware UEFI precisa ser atualizado para a versão oficial v2.4 via pendrive USB técnico antes da entrega."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m12-1",
+      "pergunta": "Em uma estação que acende o EZ Debug LED CPU (vermelho) ao pressionar Power, qual verificação elétrica deve ser feita imediatamente com a fonte desligada?",
+      "opcoes": [
+        "Trocar o papel de parede do sistema operacional",
+        "Conferir se o cabo auxiliar EPS 8 pinos da CPU está firmemente conectado à placa-mãe",
+        "Instalar uma barra de anúncios no navegador",
+        "Inverter a ventoinha traseira para soprar ar quente para dentro"
+      ],
+      "correta": 1,
+      "explicacao": "A ausência do cabo EPS 8 pinos deixa o VRM do processador sem alimentação 12V, travando o POST no EZ Debug LED CPU (RN-06).",
+      "regras": ["RN-06"]
+    },
+    {
+      "id": "cp-m12-2",
+      "pergunta": "Qual deve ser o sentido do fluxo de ar de uma ventoinha 120 mm instalada na parede traseira superior do gabinete ATX?",
+      "opcoes": [
+        "Exaustão (0°): expulsando o ar quente gerado pela CPU e GPU para fora do gabinete",
+        "Admissão invertida (180°): soprando ar quente contra o cooler da CPU",
+        "Tanto faz o sentido, pois ventoinhas não têm orientação",
+        "Desligada, apenas como enfeite mecânico"
+      ],
+      "correta": 0,
+      "explicacao": "A ventoinha traseira trabalha em exaustão para remover o ar aquecido próximo ao VRM e cooler, reduzindo a temperatura interna em carga (RN-AIR-01).",
+      "regras": ["RN-AIR-01"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Diagnóstico de alimentação da CPU, fluxo de ar (Airflow) e BIOS Flash seguro",
+    "topicos": [
+      "EZ Debug LED CPU (vermelho): inspecione sempre o cabo EPS 8 pinos e o encaixe da CPU/cooler com a fonte desligada (0).",
+      "Fluxo de ar (RN-AIR-01): a ventoinha traseira 120 mm deve operar em exaustão (0°), retirando o ar quente e reduzindo em até 6 °C a carga térmica.",
+      "BIOS Flash via USB (RN-DIAG-01): conecte o Pendrive USB técnico na porta traseira e selecione exclusivamente a imagem oficial assinada da placa-mãe (nunca firmware de outro modelo!)."
+    ],
+    "glossario": [
+      {
+        "termo": "BIOS Flash (Atualização de Firmware)",
+        "definicao": "Gravação de nova versão oficial do firmware UEFI na memória flash da placa-mãe para corrigir bugs ou adicionar suporte a novos processadores."
+      },
+      {
+        "termo": "Exaustão (Airflow Traseiro)",
+        "definicao": "Orientação de ventoinha que remove o ar aquecido de dentro do gabinete para o ambiente externo."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["pulseira-esd", "cabo-eps-8p", "fan-120mm", "pendrive-usb"],
+  "estadoInicial": {
+    "esdColocada": false,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-500w", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "vestir-esd",
+      "descricao": "Conectar a pulseira antiestática (ESD) antes de intervir na placa-mãe",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "vestir_esd", "peca": "pulseira-esd", "em": "ponto_aterramento" }
+    },
+    {
+      "id": "conectar-eps",
+      "descricao": "Com a fonte desligada (0), conectar o cabo EPS 8 pinos da CPU (corrigindo EZ Debug LED CPU)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "conectar_cabo", "peca": "cabo-eps-8p", "em": "ponto_eps" },
+      "dica": "Desligue a chave da fonte (0) se ligada e conecte o cabo EPS 8 pinos no ponto ponto_eps."
+    },
+    {
+      "id": "instalar-fan-exaustao",
+      "descricao": "Instalar a Ventoinha 120 mm PWM em ponto_fan_traseiro no sentido de exaustão (0°)",
+      "preRequisitos": ["vestir-esd"],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "fan-120mm", "em": "ponto_fan_traseiro" },
+      "dica": "Mantenha a orientação em 0° (Exaustão — RN-AIR-01) e encaixe em ponto_fan_traseiro."
+    },
+    {
+      "id": "conectar-pendrive-usb",
+      "descricao": "Conectar o Pendrive USB 3.0 Técnico 32 GB na porta traseira (ponto_usb_traseiro)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "encaixar", "peca": "pendrive-usb", "em": "ponto_usb_traseiro" }
+    },
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-500w", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar POST OK",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "atualizar-bios-usb",
+      "descricao": "No Setup BIOS (aba 6 — BIOS Flash), gravar a imagem oficial VH3D-LGA1151-v2.4 via USB",
+      "preRequisitos": ["conectar-pendrive-usb", "acionar-power"],
+      "acaoEsperada": {
+        "tipo": "atualizar_bios_usb",
+        "peca": "pendrive-usb",
+        "em": "ponto_usb_traseiro"
+      },
+      "dica": "Abra Setup BIOS → aba 6 (BIOS Flash & Reparo UEFI), selecione a imagem oficial da VH3D-LGA1151 e clique em Atualizar Firmware."
+    },
+    {
+      "id": "aprovar-teste-estresse",
+      "descricao": "Validar fluxo de ar e estabilidade térmica na aba 5 (Teste Térmico & Benchmark)",
+      "preRequisitos": ["instalar-fan-exaustao", "atualizar-bios-usb"],
+      "acaoEsperada": {
+        "tipo": "executar_teste_estresse",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      }
+    }
+  ],
+  "tempoReferenciaSeg": 540,
+  "cartoes": [
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "atualizar-bios-usb",
+      "titulo": "Risco de firmware incorreto no BIOS Flash (RN-DIAG-01)",
+      "conteudo": "Gravar uma imagem de BIOS de outro modelo de placa-mãe ou de fonte não verificada pode inutilizar o equipamento (brick). Confira sempre o modelo exato."
+    },
+    {
+      "tipo": "dica_profissional",
+      "gatilhoPassoId": "instalar-fan-exaustao",
+      "titulo": "Ative o botão 'Fluxo de Ar' na barra superior",
+      "conteudo": "Após instalar a ventoinha 120 mm e ligar a estação, visualize as setas 3D de admissão fria e exaustão quente."
+    }
+  ],
+  "questoes": ["q-m12-01", "q-m12-02", "q-m12-03"]
+}

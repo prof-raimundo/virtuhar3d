@@ -33,8 +33,17 @@ export function createMonitorScreenTexture(
       const ehV3Drivers = statusMensagem.startsWith('DRIVERS OFICIAIS:');
       const ehV3Bios = statusMensagem.startsWith('BIOS AVANÇADA:');
       const ehEstresseOk = statusMensagem.startsWith('ESTRESSE OK:');
+      const ehBiosFlash = statusMensagem.startsWith('BIOS FLASH OK:');
+      const ehBootOk = statusMensagem.startsWith('UEFI REPARADO:');
       const ehVerde =
-        ehKubuntu || ehApps || ehV3Seguranca || ehV3Drivers || ehV3Bios || ehEstresseOk;
+        ehKubuntu ||
+        ehApps ||
+        ehV3Seguranca ||
+        ehV3Drivers ||
+        ehV3Bios ||
+        ehEstresseOk ||
+        ehBiosFlash ||
+        ehBootOk;
       ctx.fillStyle = ehVerde ? '#06201a' : '#071426';
       ctx.fillRect(0, 0, 512, 320);
       ctx.fillStyle = ehVerde ? '#10b981' : '#38bdf8';
@@ -48,13 +57,17 @@ export function createMonitorScreenTexture(
             ? 'CENTRAL DE SOFTWARE — VERIFICADO'
             : ehEstresseOk
               ? 'TESTE TÉRMICO & BENCHMARK — OK'
-              : ehV3Seguranca
-                ? 'SEGURANÇA E HARDENING — OK'
-                : ehV3Drivers
-                  ? 'GERENCIADOR DE DRIVERS 64-BIT'
-                  : ehV3Bios
-                    ? 'UEFI AVANÇADO — OTIMIZADO'
-                    : 'VIRTUHAR3D BIOS POST v1.0',
+              : ehBiosFlash
+                ? 'UEFI BIOS FLASH v2.4 — ATUALIZADO'
+                : ehBootOk
+                  ? 'GRUB UEFI RESTAURADO — KUBUNTU OK'
+                  : ehV3Seguranca
+                    ? 'SEGURANÇA E HARDENING — OK'
+                    : ehV3Drivers
+                      ? 'GERENCIADOR DE DRIVERS 64-BIT'
+                      : ehV3Bios
+                        ? 'UEFI AVANÇADO — OTIMIZADO'
+                        : 'VIRTUHAR3D BIOS POST v1.0',
         18,
         27,
       );
@@ -92,45 +105,63 @@ export function createMonitorScreenTexture(
                 statusMensagem,
                 'Estação aprovada na Oficina de Reparos.',
               ]
-            : ehV3Seguranca
+            : ehBiosFlash
               ? [
-                  'Conta  : aluno.lab -> Usuário Padrão [OK]',
-                  'Net    : Firewall UFW Ativo [OK]',
-                  'Patch  : Atualizações Automáticas ON [OK]',
-                  'Policy : Menor Privilégio aplicado [OK]',
+                  'ROM    : VH3D-LGA1151-v2.4-OFICIAL [OK]',
+                  'USB    : Pendrive Técnico Verificado [OK]',
+                  'Check  : Assinatura SHA-256 válida [OK]',
                   '',
                   statusMensagem,
-                  'Estação configurada e protegida.',
+                  'Execute o Teste Térmico para concluir.',
                 ]
-              : ehV3Drivers
+              : ehBootOk
                 ? [
-                    'Arch   : Linux x86_64 (64-bit) [OK]',
-                    'Origin : Repositório Oficial Assinado [OK]',
-                    'Bus    : Chipset + PCIe configurados [OK]',
+                    'EFI    : /dev/sda1 FAT32 GRUB UEFI [OK]',
+                    'LED    : EZ Debug BOOT normalizado [OK]',
+                    'OS     : Kubuntu 26.04 LTS ativo [OK]',
                     '',
                     statusMensagem,
-                    'Prossiga para Permissões e Segurança.',
+                    'Verifique processos no Diagnóstico de Software.',
                   ]
-                : ehV3Bios
+                : ehV3Seguranca
                   ? [
-                      'SATA   : Modo AHCI (NCQ + TRIM) [OK]',
-                      'CPU    : Intel VT-x Virtualização [OK]',
-                      'Memory : Perfil XMP DDR4-2666 MHz [OK]',
-                      'Boot   : UEFI Secure Boot Ativo [OK]',
+                      'Conta  : aluno.lab -> Usuário Padrão [OK]',
+                      'Net    : Firewall UFW Ativo [OK]',
+                      'Patch  : Atualizações Automáticas ON [OK]',
+                      'Policy : Menor Privilégio aplicado [OK]',
                       '',
                       statusMensagem,
-                      'Firmware UEFI pronto para o laboratório.',
+                      'Estação configurada e protegida.',
                     ]
-                  : [
-                      'Board : VH3D-LGA1151 (ATX / DDR4)',
-                      'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
-                      'Fan   : CPU_FAN 1480 RPM [OK]',
-                      'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
-                      'Power : Fonte 500W Nominal (+20% Margem) [OK]',
-                      '',
-                      'POST Concluído sem erros.',
-                      'Pressione DEL para BIOS ou conclua a missão.',
-                    ];
+                  : ehV3Drivers
+                    ? [
+                        'Arch   : Linux x86_64 (64-bit) [OK]',
+                        'Origin : Repositório Oficial Assinado [OK]',
+                        'Bus    : Chipset + PCIe configurados [OK]',
+                        '',
+                        statusMensagem,
+                        'Prossiga para Permissões e Segurança.',
+                      ]
+                    : ehV3Bios
+                      ? [
+                          'SATA   : Modo AHCI (NCQ + TRIM) [OK]',
+                          'CPU    : Intel VT-x Virtualização [OK]',
+                          'Memory : Perfil XMP DDR4-2666 MHz [OK]',
+                          'Boot   : UEFI Secure Boot Ativo [OK]',
+                          '',
+                          statusMensagem,
+                          'Firmware UEFI pronto para o laboratório.',
+                        ]
+                      : [
+                          'Board : VH3D-LGA1151 (ATX / DDR4)',
+                          'CPU   : Core i3-8100 @ 3.60 GHz [OK]',
+                          'Fan   : CPU_FAN 1480 RPM [OK]',
+                          'RAM   : 16384 MB DDR4-2666 Dual-Channel [OK]',
+                          'Power : Fonte 500W Nominal (+20% Margem) [OK]',
+                          '',
+                          'POST Concluído sem erros.',
+                          'Pressione DEL para BIOS ou conclua a missão.',
+                        ];
       linhas.forEach((linha, idx) => {
         ctx.fillStyle = linha.includes('[OK]') ? '#4ade80' : '#e2e8f0';
         ctx.fillText(linha, 20, 78 + idx * 28);

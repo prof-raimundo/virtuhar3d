@@ -122,6 +122,9 @@ export function criarEstadoInicial(
       atualizacoesAutomaticas: false,
     },
     testeEstresseAprovado: false,
+    biosAtualizada: false,
+    bootUefiReparado: false,
+    processosEncerrados: [],
   };
 }
 
@@ -369,6 +372,7 @@ export function validarCompatibilidadePeca(
     }
   }
 
+  const ehFanGabinete = peca.tipo === 'cooler' && peca.atributos.conector === 'SYS_FAN';
   const pontoValidoParaPeca =
     peca.tipo === 'placa_mae'
       ? ponto === 'ponto_placa_mae'
@@ -377,7 +381,9 @@ export function validarCompatibilidadePeca(
         : peca.tipo === 'gpu'
           ? ponto.startsWith('ponto_pcie') && ponto !== 'ponto_pcie_energia'
           : peca.tipo === 'cooler'
-            ? true
+            ? ehFanGabinete
+              ? ponto === 'ponto_fan_traseiro'
+              : true
             : peca.pontosDeEncaixe.includes(ponto);
   if (!pontoValidoParaPeca) {
     return {
@@ -475,6 +481,34 @@ export function validarCompatibilidadePeca(
     }
 
     case 'cooler': {
+      if (peca.atributos.conector === 'SYS_FAN') {
+        if (!gabinete) {
+          return {
+            permitido: false,
+            regraId: 'RN-03',
+            subcodigo: 'ponto_invalido',
+            tipoErro: 'compatibilidade',
+            mensagem: 'A ventoinha de gabinete 120 mm requer um gabinete instalado.',
+            comoCorrigir:
+              'Instale a ventoinha na parede traseira do gabinete (ponto_fan_traseiro).',
+          };
+        }
+        if (orientacao !== 0) {
+          return {
+            permitido: false,
+            regraId: 'RN-AIR-01',
+            subcodigo: 'fluxo_ar_invertido',
+            tipoErro: 'compatibilidade',
+            mensagem: `Fluxo de ar invertido (${orientacao}°): a ventoinha traseira deve operar em exaustão (0°), expulsando o ar quente para fora do gabinete.`,
+            comoCorrigir:
+              'Gire a ventoinha 120 mm (tecla R ou botão Girar) até 0° (Exaustão) antes de fixar em ponto_fan_traseiro.',
+          };
+        }
+        return {
+          permitido: true,
+          mensagem: `Ventoinha "${peca.nome}" fixada em exaustão (0°) e conectada ao SYS_FAN.`,
+        };
+      }
       const cpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu')[0]?.peca;
       const soqueteAlvo = cpu?.atributos.soquete ?? placaMae?.atributos.soquete;
       if (soqueteAlvo && !peca.atributos.soquetesCompativeis.includes(soqueteAlvo)) {
@@ -504,6 +538,12 @@ export function validarCompatibilidadePeca(
     }
 
     case 'armazenamento': {
+      if (peca.atributos.interface === 'USB') {
+        return {
+          permitido: true,
+          mensagem: `Unidade USB "${peca.nome}" conectada à porta traseira da placa-mãe.`,
+        };
+      }
       if (
         placaMae &&
         !placaMae.atributos.interfacesArmazenamento.includes(peca.atributos.interface)
@@ -549,7 +589,9 @@ export function validarEnergiaEPost(
 ): ResultadoRegra {
   const placaMae = obterPlacaMaeInstalada(estado, catalogo);
   const cpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu')[0]?.peca;
-  const cooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler')[0]?.peca;
+  const cooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler').find(
+    (c) => c.peca.atributos.conector !== 'SYS_FAN',
+  )?.peca;
   const rams = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram');
   const gpus = encontrarPecaInstaladaPorTipo(estado, catalogo, 'gpu');
   const fonte = obterFonteInstalada(estado, catalogo);
@@ -1364,7 +1406,7 @@ export function executarAcaoBancada(
         }
       }
 
-      if (peca.tipo === 'cooler') {
+      if (peca.tipo === 'cooler' && peca.atributos.conector !== 'SYS_FAN') {
         const cpuInstalada = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu').length > 0;
         if (!cpuInstalada) {
           return {
@@ -2213,6 +2255,197 @@ export function executarAcaoBancada(
         },
       };
     }
+
+    case 'atualizar_bios_usb': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem:
+              'Conclua o POST antes de iniciar o utilitário de atualização de BIOS (Flash).',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+      if (estado.instaladas['ponto_usb_traseiro'] !== 'pendrive-usb') {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-DIAG-01',
+            subcodigo: 'usb_ausente',
+            tipoErro: 'ordem',
+            mensagem:
+              'Pendrive técnico USB não detectado na porta traseira para leitura da imagem UEFI.',
+            comoCorrigir:
+              'Conecte o Pendrive USB 3.0 Técnico 32 GB em ponto_usb_traseiro antes de executar o BIOS Flash.',
+          },
+        };
+      }
+      if (!acao.imagemOficial || !acao.compativelPlaca) {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, `bios:${acao.arquivoBios}`),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-DIAG-01',
+            subcodigo: 'bios_arquivo_invalido',
+            tipoErro: 'compatibilidade',
+            mensagem: `Atualização abortada: "${acao.arquivoBios}" não corresponde à assinatura oficial da placa-mãe VH3D-LGA1151 e poderia corromper o firmware.`,
+            comoCorrigir:
+              'Selecione exclusivamente a imagem oficial assinada VH3D-LGA1151-v2.4-OFICIAL.bin.',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'atualizar_bios_usb');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const comBios: EstadoBancada = {
+        ...estado,
+        biosAtualizada: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comBios, missao, 'atualizar_bios_usb');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Firmware UEFI atualizado com sucesso via USB (${acao.arquivoBios}).`,
+        },
+      };
+    }
+
+    case 'reparar_boot_uefi': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de reparar o carregador de inicialização UEFI.',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+      if (acao.particaoEfiSelecionada !== '/dev/sda1' || !acao.reinstalarGrub) {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, 'uefi:boot_reparo'),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-DIAG-02',
+            subcodigo: 'particoes_obrigatorias_ausentes',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              'Parâmetros inválidos para reparo UEFI: selecione a partição EFI System (/dev/sda1 · FAT32) e habilite a reinstalação do GRUB UEFI.',
+            comoCorrigir:
+              'Escolha /dev/sda1 (EFI FAT32) e marque "Reinstalar carregador GRUB UEFI".',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(estado, missao, 'reparar_boot_uefi');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      const comBoot: EstadoBancada = {
+        ...estado,
+        bootUefiReparado: true,
+      };
+      const novoEstado = registrarPassoSeAplicavel(comBoot, missao, 'reparar_boot_uefi');
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            'Bootloader UEFI (GRUB) restaurado em /dev/sda1 — EZ Debug LED BOOT normalizado e Kubuntu inicializado.',
+        },
+      };
+    }
+
+    case 'diagnosticar_servico_sistema': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Inicialize a estação antes de inspecionar processos do sistema operacional.',
+            comoCorrigir: 'Ligue a fonte (I) e acione Ligar PC (Power).',
+          },
+        };
+      }
+      const preReq = validarPreRequisitosMissao(
+        estado,
+        missao,
+        'diagnosticar_servico_sistema',
+        acao.processoId,
+      );
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+      if (acao.criticoSistema) {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, `proc:${acao.processoId}`),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-DIAG-03',
+            subcodigo: 'servico_critico_sistema',
+            tipoErro: 'compatibilidade',
+            mensagem: `Ação bloqueada: "${acao.nome}" é um serviço essencial do sistema operacional e não deve ser encerrado.`,
+            comoCorrigir:
+              'Analise o consumo de CPU (%) e encerre apenas o processo anômalo não assinado que está saturando o processador.',
+          },
+        };
+      }
+      if (!acao.anomalo) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-DIAG-03',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: `"${acao.nome}" está operando dentro do consumo normal e não é o causador do gargalo de 96% de CPU.`,
+            comoCorrigir:
+              'Identifique na lista o processo suspeito com alto uso de CPU e origem não verificada.',
+          },
+        };
+      }
+      const atuais = estado.processosEncerrados ?? [];
+      const atualizados = atuais.includes(acao.processoId) ? atuais : [...atuais, acao.processoId];
+      const comProc: EstadoBancada = {
+        ...estado,
+        processosEncerrados: atualizados,
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comProc,
+        missao,
+        'diagnosticar_servico_sistema',
+        acao.processoId,
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Processo anômalo "${acao.nome}" encerrado e bloqueado — uso de CPU normalizado para 4%.`,
+        },
+      };
+    }
   }
 }
 
@@ -2280,12 +2513,17 @@ export function diagnosticarLedDebug(
   estado: EstadoBancada,
   ultimoResultado: ResultadoRegra | null,
   catalogo: Record<string, PecaCatalogo>,
+  missao?: MissaoDefinicao,
 ): LedDebugEstado {
   if (!estado.fonteLigada || estado.fonteDanificadaSobretensao) {
     return 'off';
   }
+  const precisaRepararBoot = Boolean(
+    missao?.passos.some((p) => p.acaoEsperada.tipo === 'reparar_boot_uefi') &&
+    !estado.bootUefiReparado,
+  );
   if (estado.postExibido) {
-    return 'ok';
+    return precisaRepararBoot ? 'boot' : 'ok';
   }
   if (!ultimoResultado || ultimoResultado.permitido) {
     return 'off';
@@ -2336,7 +2574,10 @@ export function simularTesteEstresseTermico(
   catalogo: Record<string, PecaCatalogo>,
 ): ResultadoTesteEstresse {
   const cpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cpu')[0]?.peca;
-  const cooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler')[0]?.peca;
+  const cooler = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cooler').find(
+    (c) => c.peca.atributos.conector !== 'SYS_FAN',
+  )?.peca;
+  const temFanExaustor = estado.instaladas['ponto_fan_traseiro'] === 'fan-120mm';
   const gpu = encontrarPecaInstaladaPorTipo(estado, catalogo, 'gpu')[0]?.peca;
   const orc = calcularOrcamentoBancada(estado, catalogo);
 
@@ -2344,10 +2585,15 @@ export function simularTesteEstresseTermico(
   const tdpCpu = cpu?.consumoW ?? 65;
   const capacidadeCooler = cooler?.atributos.potenciaTermicaW ?? 95;
   const margemTermica = Math.max(0, capacidadeCooler - tdpCpu);
+  const bonusAirflowC = temFanExaustor ? 6 : 0;
 
-  const temperaturaIdleC = semPasta ? 68 : Math.max(33, 41 - Math.round(margemTermica / 15));
-  const temperaturaLoadC = semPasta ? 96 : Math.max(58, 72 - Math.round(margemTermica / 10));
-  const rpmCooler = semPasta ? 2950 : 1850;
+  const temperaturaIdleC = semPasta
+    ? 68
+    : Math.max(30, 41 - Math.round(margemTermica / 15) - Math.round(bonusAirflowC / 2));
+  const temperaturaLoadC = semPasta
+    ? 96
+    : Math.max(52, 72 - Math.round(margemTermica / 10) - bonusAirflowC);
+  const rpmCooler = semPasta ? 2950 : temFanExaustor ? 1620 : 1850;
   const throttling = semPasta || temperaturaLoadC >= 90;
   const fatorDesempenhoPct = throttling ? 54 : orc.dualChannelAtivo ? 100 : 88;
 
@@ -2355,7 +2601,8 @@ export function simularTesteEstresseTermico(
   const bonusGpu = gpu ? 1650 : 350;
   const bonusRam = orc.dualChannelAtivo ? 420 : 210;
   const bonusXmp = estado.biosAvancada?.perfilXmp ? 180 : 0;
-  const scoreBruto = baseCpuScore + bonusGpu + bonusRam + bonusXmp;
+  const bonusAirflowScore = temFanExaustor ? 140 : 0;
+  const scoreBruto = baseCpuScore + bonusGpu + bonusRam + bonusXmp + bonusAirflowScore;
   const scoreBenchmark = Math.round((scoreBruto * fatorDesempenhoPct) / 100);
 
   if (throttling) {
@@ -2395,7 +2642,7 @@ export function gerarDiagnosticoAssistido(
   catalogo: Record<string, PecaCatalogo>,
   missao?: MissaoDefinicao,
 ): DicaDiagnosticoGuiado {
-  const ledDebug = diagnosticarLedDebug(estado, ultimoResultado, catalogo);
+  const ledDebug = diagnosticarLedDebug(estado, ultimoResultado, catalogo, missao);
   const rams = encontrarPecaInstaladaPorTipo(estado, catalogo, 'ram');
   const gpus = encontrarPecaInstaladaPorTipo(estado, catalogo, 'gpu');
   const cabos = encontrarPecaInstaladaPorTipo(estado, catalogo, 'cabo');

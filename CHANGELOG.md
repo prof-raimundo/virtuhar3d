@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [4.0.0-alpha] - V4 — Diagnóstico Avançado de Hardware & Software (M12 e M13, Fluxo de Ar 120 mm, BIOS Flash USB e Monitor de Processos)
+
+### Adicionado
+
+- **Novos ativos 3D V4 (`mak3d` + `virtuhar3d`)**: `cooler/fan-120mm.glb` (ventoinha 120 mm PWM com nó animável `ventoinha` no eixo X e `ponto_fan_traseiro`), `armazenamento/pendrive-usb.glb` (pendrive técnico 32 GB em `ponto_usb_traseiro`), atualização do gabinete (`ponto_fan_traseiro`) e da placa-mãe (`ponto_usb_traseiro`) — total **32 GLBs** Meshopt+WebP com 0 erros no `gltf-validator`.
+- **Novas missões da Estante de Reparos (V4)** com 6 novas questões graduadas (`q-m12-01..03`, `q-m13-01..03`, total **39 questões**) e nova insígnia `diagnostico-avancado` (total **8 insígnias**):
+  - **M12 (`m12-diagnostico-energia-airflow-bios.json`)**: diagnóstico de **EZ Debug LED CPU** (EPS 8 pinos), instalação de ventoinha traseira 120 mm em exaustão (`RN-AIR-01`, com bônus térmico de `-6 °C` e setas 3D de **Fluxo de Ar**), **BIOS Flash via Pendrive USB** (`RN-DIAG-01`) e Teste de Estresse Térmico.
+  - **M13 (`m13-diagnostico-boot-software.json`)**: diagnóstico de **EZ Debug LED BOOT** (amarelo), reparo do carregador **GRUB UEFI** em `/dev/sda1` (`RN-DIAG-02`), inspeção e isolamento do processo anômalo `cripto-miner-oculto` no **Monitor de Processos/Serviços** (`RN-DIAG-03`) e Teste Térmico final.
+- **Interface acessível V4**: botão 3D **Fluxo de Ar**, controle de orientação (`0° Exaustão` / `180° Invertido`) para `fan-120mm`, aba **6. BIOS Flash & Reparo UEFI** no `BiosSetupModal.tsx`, novo modal `DiagnosticoSoftwareModal.tsx`, telas dinâmicas V4 em `monitorTexture.ts` e cobertura completa de testes unitários, validação de assets e Playwright E2E + WCAG 2.1 AA.
+
 ## [3.1.0-alpha] - Integração de Base Pré-V4 (EZ Debug LEDs 3D, Orçamento R$, Teste Térmico & Oficina de Reparos M11)
 
 ### Adicionado

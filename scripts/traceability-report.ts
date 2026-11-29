@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 export interface TraceabilityEntry {
   storyId: string;
   title: string;
-  version: 'MVP' | 'V1' | 'V2' | 'V3' | 'V3.1';
+  version: 'MVP' | 'V1' | 'V2' | 'V3' | 'V3.1' | 'V4';
   criterion: string;
   testFile: string;
   testMatch: string;
@@ -227,6 +227,26 @@ export const TRACEABILITY_MATRIX: TraceabilityEntry[] = [
     testFile: 'e2e/virtuhar3d.e2e.spec.ts',
     testMatch:
       'V3.1 (Base Pré-V4): Orçamento R$ em M04 e Oficina de Reparos M11 (EZ Debug LEDs, Assistente Guiado e Teste Térmico) com WCAG AA',
+  },
+  {
+    storyId: 'US-V4',
+    title: 'Diagnóstico Avançado de Hardware & Software (M12 e M13)',
+    version: 'V4',
+    criterion:
+      'Fluxo de ar 120 mm (RN-AIR-01), BIOS Flash via USB (RN-DIAG-01), reparo GRUB UEFI / EZ Debug LED BOOT (RN-DIAG-02) e isolamento de processo anômalo (RN-DIAG-03)',
+    testFile: 'rules/src/engine.test.ts',
+    testMatch:
+      'V4 (Diagnóstico Avançado): valida fluxo de ar 120mm (RN-AIR-01), BIOS Flash USB (RN-DIAG-01), reparo UEFI/LED BOOT (RN-DIAG-02) e processos (RN-DIAG-03)',
+  },
+  {
+    storyId: 'US-V4',
+    title: 'Diagnóstico Avançado de Hardware & Software (M12 e M13)',
+    version: 'V4',
+    criterion:
+      'Fluxo completo da Estante de Reparos #02 (M12) e #03 (M13) com Fluxo de Ar 3D, BIOS Flash USB, Reparo UEFI e Monitor de Processos com WCAG AA',
+    testFile: 'e2e/virtuhar3d.e2e.spec.ts',
+    testMatch:
+      'V4 (Diagnóstico Avançado): M12 (LED CPU, Airflow 120mm e BIOS Flash USB) e M13 (LED BOOT, Reparo UEFI e Monitor de Processos) com WCAG AA',
   },
 ];
 

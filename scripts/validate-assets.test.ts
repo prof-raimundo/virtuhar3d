@@ -14,9 +14,9 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     const report = validateProjectAssets(process.cwd());
     expect(report.ok).toBe(true);
     expect(report.errors).toEqual([]);
-    expect(report.pecasChecked).toBe(28);
-    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(29);
-    expect(report.missionBudgets.length).toBe(12);
+    expect(report.pecasChecked).toBe(30);
+    expect(report.glbFilesChecked).toBeGreaterThanOrEqual(31);
+    expect(report.missionBudgets.length).toBe(14);
     for (const budget of report.missionBudgets) {
       expect(budget.estimatedTriangles).toBeLessThanOrEqual(100_000);
     }
@@ -188,5 +188,24 @@ describe('Validador de Assets 3D (Documento 12 e RNF-02/09/14)', () => {
     expect(gpu.nodes).toContain('ventoinha_2');
     expect(gpu.snapPoints).toContain('ponto_pcie1');
     expect(gpu.snapPoints).toContain('ponto_pcie_energia');
+
+    // Ativos V4: fan-120mm.glb, pendrive-usb.glb e novos snap points em gabinete e placa-mãe
+    expect(mobo.snapPoints).toContain('ponto_usb_traseiro');
+    expect(gabinete.snapPoints).toContain('ponto_fan_traseiro');
+
+    const fan120 = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/cooler/fan-120mm.glb')),
+    );
+    expect(fan120.nodes).toContain('ventoinha');
+    expect(fan120.snapPoints).toContain('ponto_fan_traseiro');
+    expect(fan120.extensionsUsed).toContain('EXT_meshopt_compression');
+    expect(fan120.extensionsUsed).toContain('EXT_texture_webp');
+
+    const pendrive = parseGlbBuffer(
+      fs.readFileSync(path.resolve(process.cwd(), 'public/modelos/armazenamento/pendrive-usb.glb')),
+    );
+    expect(pendrive.snapPoints).toContain('ponto_usb_traseiro');
+    expect(pendrive.extensionsUsed).toContain('EXT_meshopt_compression');
+    expect(pendrive.extensionsUsed).toContain('EXT_texture_webp');
   });
 });
