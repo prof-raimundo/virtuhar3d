@@ -1245,7 +1245,7 @@ Este documento substitui os marcos do Documento 1. Como não há data prevista e
 | V3 – Configuração | Configuração de BIOS avançada, drivers oficiais 64-bit e segurança (`M09` e `M10`) | 140 | 175 | Concluída (`3.0.0-alpha`) |
 | V3.1 – Base Pré-V4 | EZ Debug LEDs 3D na placa-mãe, orçamento `R$` + Dual-Channel (`M04`), Teste de Estresse Térmico (`RN-TERM-01`), Assistente de Diagnóstico Guiado e Oficina de Reparos (`M11`) | — | — | Concluída (`3.1.0-alpha`) |
 | V4 – Diagnóstico | Diagnóstico avançado de hardware e software (`M12` e `M13`: Fluxo de Ar 120 mm, BIOS Flash USB, Reparo UEFI e Monitor de Processos) | 160 | 200 | Concluída (`4.0.0-alpha`) |
-| V5 – Reparo | Bancada de Reparo (`M14`–`M16`), Placa POST Hex, Multímetro, Clear CMOS, MemTest, S.M.A.R.T., Vista Explodida, Triagem Clínica e Laudo Técnico | 200 | 250 | Em validação (`5.0.0-alpha`) |
+| V5 – Reparo | Bancada de Reparo (`M14`–`M16`), Placa POST Hex, Multímetro, Clear CMOS, MemTest, S.M.A.R.T., Vista Explodida, Triagem Clínica e Laudo Técnico | 200 | 250 | Concluída (`5.0.0-alpha`) |
 | **Total** |  | **1.615** | **2.019** | **Outubro de 2030** |
 
 ## 3. Composição do MVP (M2)

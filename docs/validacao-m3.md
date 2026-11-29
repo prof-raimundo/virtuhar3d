@@ -144,15 +144,8 @@ Todos os marcos da **V5** foram validados em CI automatizado (`pytest` no `mak3d
   - `placa_mae/placa-mae-lga1151.glb` atualizada com `ponto_bateria_cmos` e `ponto_clear_cmos` (`16` pontos).
 - **Catálogo, Conteúdo, API e Regras:** **35 peças** (`pecas.json`), **17 missões (`M00`–`M16`)**, **48 questões graduadas**, **9 insígnias** (incluindo `mestre-reparo`), migração `004_laudos_tecnicos.sql` (`POST /api/sessoes/:id/laudo` + laudo anexado em `GET /api/relatorios/:id`) e regras puras `RN-REP-01..04`.
 - **Melhorias transversais integradas:** **Vista Explodida 3D**, **Power Breakdown (Watts por peça)**, **Guia Comparativo de Bipes POST (AMI / Award / Phoenix / Intel)** e **Árvore de Triagem Clínica**.
-- **Roteiro de Validação Manual Pendente (V5 — testar em `https://localhost` antes do `git push`):**
-  - [ ] **Painel do Professor (`prof.raimundo`):** liberar **M14**, **M15** e **M16** na turma desejada.
-  - [ ] **M14 (Bancada de Reparo #01 — Placa POST Hex, Multímetro CR2032 e Clear CMOS):**
-    - Ativar **Vista Explodida** e **Consumo por Peça (Detalhes)** na barra/painel lateral.
-    - Vestir ESD, encaixar `placa-diagnostico-post` em `ponto_pcie1` (observar `POST HEX: D0`), clicar em **Medir CR2032 (Multímetro)** (`1,80 V` crítica), executar **Clear CMOS (Jumper)** com fonte desligada (`0`), instalar `bateria-cr2032` nova (`3,0 V`), ligar e confirmar `POST HEX: AA`.
-    - Abrir **Setup BIOS → aba 3** e conferir a tabela comparativa **AMI / Award / Phoenix / Intel**.
-    - Abrir **Emitir Laudo Técnico**, preencher Causa Raiz e Solução Aplicada, assinar e concluir `M14` (conferindo o **Laudo Técnico Oficial** e a insígnia `mestre-reparo` na tela de Relatório).
-  - [ ] **M15 (Bancada de Reparo #02 — MemTest, S.M.A.R.T. e Laudo com Orçamento):**
-    - Ligar o PC, abrir **Setup BIOS → aba 7 (MemTest & S.M.A.R.T.)**, observar reprovação de `ponto_ram2` (148 erros) e `ssd-sata-defeituoso` (14% saúde / 128 setores).
-    - Desligar fonte (`0`), vestir ESD, trocar apenas o módulo de `ponto_ram2` e o SSD em `ponto_armazenamento`, religar, aprovar MemTest e S.M.A.R.T., emitir o Laudo Técnico (verificando orçamento discriminado em `R$`) e concluir `M15`.
-  - [ ] **M16 (Bancada de Reparo Livre — Defeito Sorteado & Árvore de Triagem):**
-    - Abrir `M16`, testar o botão **Sortear Defeito** e a **Árvore de Triagem Clínica** (`Diagnosticar Sintoma`), reparar o defeito sorteado e emitir o Laudo Técnico.
+- **Roteiro de Validação Manual Concluído (V5 — aprovado em `https://localhost`):**
+  - [x] **Painel do Professor (`prof.raimundo`):** liberação de **M14**, **M15** e **M16** na turma validada manualmente.
+  - [x] **M14 (Bancada de Reparo #01 — Placa POST Hex, Multímetro CR2032 e Clear CMOS):** Vista Explodida, Power Breakdown, `placa-diagnostico-post` (`POST HEX: D0 → AA`), Multímetro (`1,80 V`), Clear CMOS seguro, `bateria-cr2032` nova, tabela comparativa **AMI / Award / Phoenix / Intel**, Laudo Técnico Oficial e insígnia `mestre-reparo` validados manualmente.
+  - [x] **M15 (Bancada de Reparo #02 — MemTest, S.M.A.R.T. e Laudo com Orçamento):** diagnóstico e troca seletiva de `ponto_ram2` e `ponto_armazenamento`, aprovação no MemTest e S.M.A.R.T., emissão de Laudo Técnico com orçamento em `R$` e relatório final validados manualmente.
+  - [x] **M16 (Bancada de Reparo Livre — Defeito Sorteado & Árvore de Triagem):** botão **Sortear Defeito**, **Árvore de Triagem Clínica**, reparo completo e Laudo Técnico validados manualmente.
