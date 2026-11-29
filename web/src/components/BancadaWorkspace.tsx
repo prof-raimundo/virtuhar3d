@@ -18,6 +18,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sliders,
   Trash2,
   Volume2,
   VolumeX,
@@ -55,7 +56,8 @@ import {
   type RespostaQuestaoPayload,
 } from '../api/client.js';
 import { classificarBipeDiagnostico, emitAudioCue } from '../audio/biosAudio.js';
-import { BiosSetupModal, montarDispositivosBootPadrao } from './BiosSetupModal.js';
+import { BiosSetupModal, montarDispositivosBootPadrao, type BiosTab } from './BiosSetupModal.js';
+import { ConfiguracaoSistemaModal } from './ConfiguracaoSistemaModal.js';
 import { SistemaVirtualModal } from './SistemaVirtualModal.js';
 import { registerTestModeBridge } from '../testing/testModeBridge.js';
 import {
@@ -137,10 +139,21 @@ export function BancadaWorkspace({
   const [painelPecasAberto, setPainelPecasAberto] = useState(true);
   const [painelPassosAberto, setPainelPassosAberto] = useState(true);
 
-  // Modal de Setup da BIOS/UEFI (US-18 / RF-26) e Sistema Virtual V2 (M07/M08)
+  // Modal de Setup da BIOS/UEFI (US-18 / RF-26), Sistema Virtual V2 (M07/M08) e Configuração V3 (M09/M10)
   const [biosAberta, setBiosAberta] = useState(false);
+  const [biosAbaInicial, setBiosAbaInicial] = useState<BiosTab>('hardware');
   const [sistemaAberto, setSistemaAberto] = useState(false);
+  const [configAberta, setConfigAberta] = useState(false);
   const [ordemBootSalva, setOrdemBootSalva] = useState<string[] | null>(null);
+
+  const ehMissaoV2Sistema =
+    missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so';
+  const ehMissaoV3Config = missao.versao === 'V3';
+
+  const abrirBios = useCallback((aba: BiosTab = 'hardware') => {
+    setBiosAbaInicial(aba);
+    setBiosAberta(true);
+  }, []);
 
   // Modal de finalização, questões de verificação e autoavaliação (Doc 8, Seção 6)
   const [modalAutoavaliacao, setModalAutoavaliacao] = useState(false);
@@ -267,7 +280,10 @@ export function BancadaWorkspace({
         acao.tipo === 'particionar_disco' ||
         acao.tipo === 'instalar_so' ||
         acao.tipo === 'instalar_software' ||
-        acao.tipo === 'desinstalar_software'
+        acao.tipo === 'desinstalar_software' ||
+        acao.tipo === 'configurar_bios_avancada' ||
+        acao.tipo === 'instalar_driver' ||
+        acao.tipo === 'configurar_seguranca_sistema'
       ) {
         setLegendaAudio(emitAudioCue('encaixe', audioMuted));
       }
@@ -338,20 +354,29 @@ export function BancadaWorkspace({
     setSelectedInstalledPonto(null);
     setSelectedOrientacao(0);
 
-    // Em missões V2 (M07/M08), clicar no Monitor na bandeja abre diretamente o Sistema / Instalador
-    if (
-      pecaId === 'monitor-virtual' &&
-      (missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so')
-    ) {
+    // Em missões V2 (M07/M08) ou V3 (M09/M10), clicar no Monitor na bandeja abre diretamente o painel correspondente
+    if (pecaId === 'monitor-virtual' && (ehMissaoV2Sistema || ehMissaoV3Config)) {
       if (estadoRef.current.postExibido) {
-        setSistemaAberto(true);
+        if (ehMissaoV2Sistema) {
+          setSistemaAberto(true);
+        } else {
+          const prox = missao.passos.find(
+            (p) => !estadoRef.current.passosConcluidos.includes(p.id),
+          );
+          if (prox?.acaoEsperada.tipo === 'configurar_bios_avancada') {
+            abrirBios('avancado');
+          } else {
+            setConfigAberta(true);
+          }
+        }
       } else {
         setUltimoResultado({
           permitido: false,
           mensagem:
             'O monitor ainda está sem sinal. Ligue a chave da fonte (I) e clique em "Ligar PC (Power)" na barra superior.',
-          comoCorrigir:
-            'Acione primeiro "Fonte: Desligada (0)" e depois "Ligar PC (Power)" para abrir o Sistema / Instalador.',
+          comoCorrigir: ehMissaoV3Config
+            ? 'Acione primeiro "Fonte: Desligada (0)" e depois "Ligar PC (Power)" para abrir o Setup BIOS ou Configuração do Sistema.'
+            : 'Acione primeiro "Fonte: Desligada (0)" e depois "Ligar PC (Power)" para abrir o Sistema / Instalador.',
         });
       }
       return;
@@ -386,11 +411,22 @@ export function BancadaWorkspace({
     (ponto: string, pecaId: string) => {
       setSelectedPecaId(null);
 
-      // Clicar na tela do monitor 3D em V2 (M07/M08) abre o Sistema / Instalador; nas demais missões não seleciona para remoção
+      // Clicar na tela do monitor 3D em V2 (M07/M08) ou V3 (M09/M10) abre o painel correspondente; nas demais abre Setup BIOS
       if (pecaId === 'monitor-virtual') {
-        if (missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so') {
+        if (ehMissaoV2Sistema || ehMissaoV3Config) {
           if (estadoRef.current.postExibido) {
-            setSistemaAberto(true);
+            if (ehMissaoV2Sistema) {
+              setSistemaAberto(true);
+            } else {
+              const prox = missao.passos.find(
+                (p) => !estadoRef.current.passosConcluidos.includes(p.id),
+              );
+              if (prox?.acaoEsperada.tipo === 'configurar_bios_avancada') {
+                abrirBios('avancado');
+              } else {
+                setConfigAberta(true);
+              }
+            }
           } else {
             setUltimoResultado({
               permitido: false,
@@ -400,7 +436,7 @@ export function BancadaWorkspace({
             });
           }
         } else if (estadoRef.current.postExibido && missao.id !== 'M00') {
-          setBiosAberta(true);
+          abrirBios('hardware');
         }
         return;
       }
@@ -426,7 +462,15 @@ export function BancadaWorkspace({
         });
       }
     },
-    [missao.id, missao.trilha, missao.passos, aplicarAcao, catalogo],
+    [
+      missao.id,
+      missao.passos,
+      ehMissaoV2Sistema,
+      ehMissaoV3Config,
+      abrirBios,
+      aplicarAcao,
+      catalogo,
+    ],
   );
 
   const handleDeleteSelectedInstalled = useCallback(() => {
@@ -596,22 +640,30 @@ export function BancadaWorkspace({
   );
   const ordemBootModal = ordemBootSalva ?? ordemBootPadrao;
 
-  const ehMissaoV2Sistema =
-    missao.trilha === 'instalacao_software' || missao.trilha === 'instalacao_so';
-
   const statusMonitorTexto = estado.soInstalado
     ? `SO INSTALADO: ${estado.soInstalado}`
-    : (estado.softwaresInstalados?.length ?? 0) > 0
-      ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
-      : estado.postExibido
-        ? 'POST OK'
-        : estado.fonteDanificadaSobretensao
-          ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
-          : !estado.instaladas['ponto_fonte']
-            ? 'Sem energia (fonte ausente)'
-            : !estado.fonteLigada
-              ? 'Fonte desligada (chave em 0)'
-              : 'Aguardando jump PWR_SW';
+    : estado.segurancaSistema?.perfilUsuarioAluno === 'padrao' &&
+        estado.segurancaSistema.firewallAtivo &&
+        estado.segurancaSistema.atualizacoesAutomaticas
+      ? 'SISTEMA PROTEGIDO: UFW + MENOR PRIVILÉGIO'
+      : (estado.driversInstalados?.length ?? 0) > 0
+        ? `DRIVERS OFICIAIS: ${(estado.driversInstalados ?? []).length} OK`
+        : estado.biosAvancada?.modoSata === 'AHCI' &&
+            estado.biosAvancada.virtualizacaoVtx &&
+            estado.biosAvancada.perfilXmp &&
+            estado.biosAvancada.secureBoot
+          ? 'BIOS AVANÇADA: AHCI · VT-x · XMP · SECURE BOOT'
+          : (estado.softwaresInstalados?.length ?? 0) > 0
+            ? `APPS OFICIAIS: ${(estado.softwaresInstalados ?? []).length} OK`
+            : estado.postExibido
+              ? 'POST OK'
+              : estado.fonteDanificadaSobretensao
+                ? 'SOBRETENSÃO! Fonte 115V ligada em 230V'
+                : !estado.instaladas['ponto_fonte']
+                  ? 'Sem energia (fonte ausente)'
+                  : !estado.fonteLigada
+                    ? 'Fonte desligada (chave em 0)'
+                    : 'Aguardando jump PWR_SW';
 
   const handleResponderQuestao = (questao: QuestaoItem, indiceOriginal: number) => {
     const tentativa = (tentativasQuiz[questao.id] ?? 0) + 1;
@@ -859,15 +911,21 @@ export function BancadaWorkspace({
             </div>
           )}
 
-          {/* Setup da BIOS / Guia de Bipes POST (US-18 / RF-26) */}
+          {/* Setup da BIOS / Guia de Bipes POST (US-18 / RF-26 / V3 Avançado) */}
           {missao.id !== 'M00' && (
             <button
               type="button"
               disabled={!estado.postExibido}
-              onClick={() => setBiosAberta(true)}
+              onClick={() =>
+                abrirBios(
+                  ehMissaoV3Config && proximoPasso?.acaoEsperada.tipo === 'configurar_bios_avancada'
+                    ? 'avancado'
+                    : 'hardware',
+                )
+              }
               title={
                 estado.postExibido
-                  ? 'Abrir Setup da BIOS (hardware detectado, ordem de boot e bipes POST)'
+                  ? 'Abrir Setup da BIOS (hardware detectado, ordem de boot, bipes POST e avançado)'
                   : 'Disponível após o POST ser exibido no monitor'
               }
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-sky-700 bg-slate-900 px-3 text-sm font-semibold text-sky-100 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-45"
@@ -892,6 +950,24 @@ export function BancadaWorkspace({
             >
               <Laptop className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               <span>Sistema / Instalador</span>
+            </button>
+          )}
+
+          {/* Painel de Drivers, Contas e Segurança do Sistema (V3: M09 e M10) */}
+          {ehMissaoV3Config && (
+            <button
+              type="button"
+              disabled={!estado.postExibido}
+              onClick={() => setConfigAberta(true)}
+              title={
+                estado.postExibido
+                  ? 'Abrir gerenciador de drivers, permissões de usuário e firewall UFW'
+                  : 'Ligue o computador e conclua o POST primeiro'
+              }
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-indigo-600 bg-indigo-950 px-3 text-sm font-semibold text-indigo-100 transition-colors hover:bg-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Sliders className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+              <span>Configuração do Sistema</span>
             </button>
           )}
 
@@ -1099,7 +1175,7 @@ export function BancadaWorkspace({
                 {proximoPasso?.acaoEsperada.tipo === 'configurar_bios' ? (
                   <button
                     type="button"
-                    onClick={() => setBiosAberta(true)}
+                    onClick={() => abrirBios('boot')}
                     className="min-h-[40px] rounded-lg bg-sky-700 px-3.5 text-sm font-semibold text-white hover:bg-sky-800"
                   >
                     Abrir Setup BIOS
@@ -1111,6 +1187,39 @@ export function BancadaWorkspace({
                     className="min-h-[40px] rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
                   >
                     Abrir Sistema / Instalador
+                  </button>
+                )}
+              </div>
+            )}
+
+          {/* Banner contextual V3 após POST para abrir rapidamente Setup BIOS Avançado ou Configuração do Sistema */}
+          {ehMissaoV3Config &&
+            estado.postExibido &&
+            !missaoProntaParaConcluir &&
+            !configAberta &&
+            !biosAberta && (
+              <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-700 bg-slate-900/95 px-4 py-3 text-sm text-indigo-100 shadow-lg">
+                <Sliders className="h-5 w-5 shrink-0 text-indigo-300" aria-hidden="true" />
+                <span>
+                  {proximoPasso?.acaoEsperada.tipo === 'configurar_bios_avancada'
+                    ? 'Próxima etapa no Setup Avançado da BIOS:'
+                    : 'Sistema pronto! Configure drivers, permissões e segurança:'}
+                </span>
+                {proximoPasso?.acaoEsperada.tipo === 'configurar_bios_avancada' ? (
+                  <button
+                    type="button"
+                    onClick={() => abrirBios('avancado')}
+                    className="min-h-[40px] rounded-lg bg-sky-700 px-3.5 text-sm font-semibold text-white hover:bg-sky-800"
+                  >
+                    Abrir Setup BIOS (Avançado)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfigAberta(true)}
+                    className="min-h-[40px] rounded-lg bg-indigo-700 px-3.5 text-sm font-semibold text-white hover:bg-indigo-800"
+                  >
+                    Abrir Configuração do Sistema
                   </button>
                 )}
               </div>
@@ -1361,9 +1470,10 @@ export function BancadaWorkspace({
         </span>
       </footer>
 
-      {/* Modal de Setup da BIOS / UEFI (US-18 / RF-26) */}
+      {/* Modal de Setup da BIOS / UEFI (US-18 / RF-26 / V3 Avançado) */}
       <BiosSetupModal
         open={biosAberta}
+        abaInicial={biosAbaInicial}
         estado={estado}
         catalogo={catalogo}
         audioMuted={audioMuted}
@@ -1378,6 +1488,12 @@ export function BancadaWorkspace({
             detalhe: { ordemBoot: novaOrdem },
           });
         }}
+        onSaveAdvancedBios={(config) =>
+          aplicarAcao({
+            tipo: 'configurar_bios_avancada',
+            ...config,
+          })
+        }
         onEmitCaption={setLegendaAudio}
         onClose={() => setBiosAberta(false)}
       />
@@ -1391,6 +1507,18 @@ export function BancadaWorkspace({
           ultimoResultado={ultimoResultado}
           onExecutarAcao={aplicarAcao}
           onClose={() => setSistemaAberto(false)}
+        />
+      )}
+
+      {/* Modal de Configuração do Sistema V3 (M09 e M10) */}
+      {ehMissaoV3Config && (
+        <ConfiguracaoSistemaModal
+          open={configAberta}
+          missaoId={missao.id}
+          estado={estado}
+          ultimoResultado={ultimoResultado}
+          onExecutarAcao={aplicarAcao}
+          onClose={() => setConfigAberta(false)}
         />
       )}
 

@@ -110,7 +110,8 @@ export function validateContentDirectory(dataDir: string): ContentValidationSumm
     for (const passo of missao.passos) {
       const ehAcaoSoftware =
         passo.acaoEsperada.tipo === 'instalar_software' ||
-        passo.acaoEsperada.tipo === 'desinstalar_software';
+        passo.acaoEsperada.tipo === 'desinstalar_software' ||
+        passo.acaoEsperada.tipo === 'instalar_driver';
       if (!ehAcaoSoftware && !pecaIds.has(passo.acaoEsperada.peca)) {
         throw new Error(
           `Missão ${missao.id}, passo ${passo.id}: peça '${passo.acaoEsperada.peca}' não existe em pecas.json`,

@@ -1,0 +1,162 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M10",
+  "titulo": "Instalação de drivers, permissões de usuário e segurança do sistema",
+  "trilha": "configuracao",
+  "versao": "V3",
+  "etiqueta": {
+    "modulo": "Módulo VII — Drivers oficiais, contas de usuário e proteção do sistema",
+    "aulas": [75, 76]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Design Gráfico — EEEP",
+    "equipamento": "Estação Desktop Mid-Tower ATX com GPU Dedicada (Kubuntu 26.04 LTS 64-bit)",
+    "relato": "Após a formatação, a estação está em resolução básica 800×600, o Gerenciador de Dispositivos alerta falta dos drivers do Chipset Intel LGA1151 e da Placa de Vídeo PCIe, o Firewall UFW está desligado e a conta aluno.lab recebeu privilégio de administrador por engano. Instale os drivers oficiais 64-bit na ordem técnica e corrija as permissões de segurança."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m10-1",
+      "pergunta": "Qual é a ordem técnica recomendada ao instalar drivers em um computador recém-formatado?",
+      "opcoes": [
+        "Instalar primeiro um programa 'driver booster' de site desconhecido",
+        "Instalar primeiro o driver oficial do Chipset da placa-mãe e em seguida os drivers específicos (GPU, áudio, periféricos) compatíveis com a arquitetura 64-bit",
+        "Instalar drivers de 32-bit em sistema 64-bit para economizar espaço",
+        "Remover a placa de vídeo antes de instalar qualquer driver"
+      ],
+      "correta": 1,
+      "explicacao": "O driver do chipset permite ao sistema operacional reconhecer corretamente o barramento PCIe e os controladores da placa-mãe antes de ativar drivers de vídeo e áudio (RN-CFG-02).",
+      "regras": ["RN-CFG-02"]
+    },
+    {
+      "id": "cp-m10-2",
+      "pergunta": "Por que a conta de uso diário dos alunos no laboratório deve ser configurada como 'Usuário Padrão' em vez de 'Administrador'?",
+      "opcoes": [
+        "Para impedir que o monitor exiba resolução Full HD",
+        "Para aplicar o Princípio do Menor Privilégio, impedindo alterações acidentais no sistema ou instalação não autorizada de malwares",
+        "Porque o navegador Firefox só abre em contas sem senha",
+        "Para desativar o Firewall UFW automaticamente"
+      ],
+      "correta": 1,
+      "explicacao": "Restringir privilégios administrativos protege a estabilidade e a segurança das estações compartilhadas do laboratório (RN-CFG-03).",
+      "regras": ["RN-CFG-03"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Drivers oficiais 64-bit, ordem de instalação e hardening do sistema",
+    "topicos": [
+      "Comece pelo driver oficial do Chipset da placa-mãe (LGA1151, 64-bit) para estabilizar os barramentos PCIe/SATA.",
+      "Em seguida, instale o driver oficial 64-bit da Placa de Vídeo dedicada — recuse pacotes 'Driver Booster' não oficiais e drivers 32-bit incompatíveis (RN-CFG-02).",
+      "Aplique o Princípio do Menor Privilégio (RN-CFG-03): conta aluno.lab como Usuário Padrão, Firewall UFW ativo e Atualizações Automáticas habilitadas."
+    ],
+    "glossario": [
+      {
+        "termo": "Driver de Dispositivo",
+        "definicao": "Software intermediário fornecido pelo fabricante que permite ao sistema operacional controlar corretamente um componente de hardware."
+      },
+      {
+        "termo": "UFW (Uncomplicated Firewall)",
+        "definicao": "Interface de gerenciamento do firewall do Linux/Kubuntu para filtrar conexões de entrada não autorizadas."
+      },
+      {
+        "termo": "Menor Privilégio (Least Privilege)",
+        "definicao": "Prática de segurança na qual cada usuário recebe apenas as permissões estritamente necessárias às suas atividades."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["monitor-virtual"],
+  "estadoInicial": {
+    "esdColocada": true,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-750w-bivolt", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-750w-bivolt", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar inicialização no monitor virtual",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "instalar-driver-chipset",
+      "descricao": "Instalar o Driver Oficial do Chipset Intel LGA1151 (64-bit) no Gerenciador de Dispositivos",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "instalar_driver",
+        "peca": "driver-chipset-intel-64",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra \"Configuração do Sistema\" → aba 1 (Gerenciador de Drivers) e instale primeiro o Driver Oficial do Chipset Intel LGA1151 (64-bit)."
+    },
+    {
+      "id": "instalar-driver-gpu",
+      "descricao": "Instalar o Driver Oficial da Placa de Vídeo PCIe GTX (64-bit) após o chipset",
+      "preRequisitos": ["instalar-driver-chipset"],
+      "acaoEsperada": {
+        "tipo": "instalar_driver",
+        "peca": "driver-gpu-gtx-64",
+        "em": "ponto_monitor"
+      },
+      "dica": "Recuse drivers 32-bit ou pacotes não oficiais; selecione o Driver Oficial GTX PCIe (64-bit)."
+    },
+    {
+      "id": "configurar-permissoes-firewall",
+      "descricao": "Definir conta aluno.lab como Usuário Padrão e ativar Firewall UFW + Atualizações Automáticas",
+      "preRequisitos": ["instalar-driver-gpu"],
+      "acaoEsperada": {
+        "tipo": "configurar_seguranca_sistema",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Na aba 2 (Permissões e Segurança), mude aluno.lab para Usuário Padrão, marque Firewall UFW e Atualizações Automáticas e clique em Aplicar."
+    }
+  ],
+  "tempoReferenciaSeg": 480,
+  "cartoes": [
+    {
+      "tipo": "erros_frequentes",
+      "gatilhoPassoId": "instalar-driver-chipset",
+      "titulo": "Fuja de atualizadores 'Driver Booster' não oficiais (RN-CFG-02)",
+      "conteudo": "Ferramentas de terceiros frequentemente instalam drivers errados ou embutem adwares. Baixe sempre do fabricante ou do repositório oficial do sistema."
+    },
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "configurar-permissoes-firewall",
+      "titulo": "Firewall UFW + Conta Padrão (RN-CFG-03)",
+      "conteudo": "Combinar conta sem privilégio de root, firewall ativo e patches automáticos bloqueia a maioria dos incidentes em laboratórios de ensino."
+    }
+  ],
+  "questoes": ["q-m10-01", "q-m10-02", "q-m10-03"]
+}

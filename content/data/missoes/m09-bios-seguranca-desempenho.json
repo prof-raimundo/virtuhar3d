@@ -1,0 +1,152 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "M09",
+  "titulo": "Configuração avançada de BIOS/UEFI: AHCI, VT-x, XMP e Secure Boot",
+  "trilha": "configuracao",
+  "versao": "V3",
+  "etiqueta": {
+    "modulo": "Módulo III — Firmware UEFI/BIOS avançado, virtualização e segurança",
+    "aulas": [28, 29, 30]
+  },
+  "ordemServico": {
+    "cliente": "Laboratório de Programação e Máquinas Virtuais — EEEP",
+    "equipamento": "Estação Desktop Mid-Tower ATX (LGA1151 · 16 GB DDR4-2666 · SSD 480 GB)",
+    "relato": "As máquinas virtuais do laboratório não inicializam e o SSD está operando abaixo do desempenho esperado porque o firmware veio em modo SATA IDE legado, sem virtualização Intel VT-x, sem perfil XMP e com Secure Boot desativado. Ajuste o Setup Avançado da BIOS UEFI e aplique a política de segurança do sistema."
+  },
+  "conhecimentosPrevios": [
+    {
+      "id": "cp-m09-1",
+      "pergunta": "Por que o controlador SATA deve estar configurado em modo AHCI em vez de IDE legado ao utilizar um SSD SATA III?",
+      "opcoes": [
+        "Porque o modo IDE desliga automaticamente a memória RAM DDR4",
+        "Porque o modo AHCI habilita recursos nativos como NCQ e comando TRIM, garantindo desempenho e vida útil adequados ao SSD",
+        "Porque o modo AHCI elimina a necessidade de fonte ATX",
+        "Porque o modo IDE só funciona em monitores HDMI"
+      ],
+      "correta": 1,
+      "explicacao": "AHCI (Advanced Host Controller Interface) permite Native Command Queuing (NCQ) e TRIM, essenciais para SSDs SATA III (RN-CFG-01).",
+      "regras": ["RN-CFG-01"]
+    },
+    {
+      "id": "cp-m09-2",
+      "pergunta": "Qual recurso do processador deve ser ativado na BIOS/UEFI para permitir a execução acelerada de máquinas virtuais (VirtualBox/KVM)?",
+      "opcoes": [
+        "Desativar o cooler da CPU",
+        "Virtualização de Hardware (Intel VT-x / AMD-V)",
+        "Reduzir a frequência da memória RAM para 800 MHz",
+        "Ativar boot exclusivo pela rede PXE"
+      ],
+      "correta": 1,
+      "explicacao": "Intel VT-x (ou AMD-V) fornece extensões de virtualização no hardware necessárias para hypervisors modernos.",
+      "regras": ["RN-CFG-01"]
+    }
+  ],
+  "microaula": {
+    "titulo": "Parâmetros críticos de firmware UEFI: AHCI, Virtualização, XMP e Secure Boot",
+    "topicos": [
+      "Modo SATA AHCI: substitui o modo IDE legado, liberando TRIM e NCQ para o SSD SATA III.",
+      "Intel VT-x: habilita virtualização assistida por hardware para aulas de sistemas operacionais e redes.",
+      "Perfil XMP (Extreme Memory Profile): aplica a frequência nominal de 2666 MHz dos módulos DDR4 instalados.",
+      "Secure Boot UEFI: garante que apenas carregadores de boot assinados sejam executados na partida."
+    ],
+    "glossario": [
+      {
+        "termo": "AHCI (Advanced Host Controller Interface)",
+        "definicao": "Modo padrão moderno de operação para controladores SATA, habilitando NCQ e TRIM em SSDs."
+      },
+      {
+        "termo": "XMP (Extreme Memory Profile)",
+        "definicao": "Perfil pré-gravado nos módulos DDR4 que configura frequência e latências nominais sem overclock manual arriscado."
+      },
+      {
+        "termo": "Secure Boot",
+        "definicao": "Recurso do firmware UEFI que verifica a assinatura criptográfica do bootloader para bloquear rootkits de inicialização."
+      }
+    ]
+  },
+  "pecasDisponiveis": ["monitor-virtual"],
+  "estadoInicial": {
+    "esdColocada": true,
+    "fonteLigada": false,
+    "pastaTermicaAplicada": true,
+    "espacadoresInstalados": true,
+    "pecasInstaladas": [
+      { "pecaId": "bancada-esd", "ponto": "bancada" },
+      { "pecaId": "monitor-virtual", "ponto": "ponto_monitor" },
+      { "pecaId": "gabinete-atx", "ponto": "ponto_gabinete" },
+      { "pecaId": "espelho-traseiro", "ponto": "ponto_espelho_traseiro" },
+      { "pecaId": "espacadores-atx", "ponto": "ponto_espacadores" },
+      { "pecaId": "placa-mae-lga1151", "ponto": "ponto_placa_mae" },
+      { "pecaId": "cpu-lga1151-i3", "ponto": "ponto_soquete" },
+      { "pecaId": "cooler-lga1151", "ponto": "ponto_cooler" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram1" },
+      { "pecaId": "ram-ddr4-8gb", "ponto": "ponto_ram2" },
+      { "pecaId": "fonte-750w-bivolt", "ponto": "ponto_fonte" },
+      { "pecaId": "ssd-sata-480gb", "ponto": "ponto_armazenamento" },
+      { "pecaId": "gpu-gtx-pcie", "ponto": "ponto_pcie1" },
+      { "pecaId": "cabo-atx-24p", "ponto": "ponto_24pinos" },
+      { "pecaId": "cabo-eps-8p", "ponto": "ponto_eps" },
+      { "pecaId": "cabo-pcie-6p", "ponto": "ponto_pcie_energia" },
+      { "pecaId": "cabo-sata-dados", "ponto": "ponto_sata1" },
+      { "pecaId": "cabo-painel-frontal", "ponto": "ponto_f_panel_power" },
+      { "pecaId": "cabo-forca-ac", "ponto": "ponto_tomada_nbr_115" },
+      { "pecaId": "cabo-video-hdmi", "ponto": "ponto_hdmi_placa" }
+    ]
+  },
+  "passos": [
+    {
+      "id": "ligar-fonte",
+      "descricao": "Ligar a chave traseira da fonte ATX para a posição (I)",
+      "preRequisitos": [],
+      "acaoEsperada": { "tipo": "ligar_fonte", "peca": "fonte-750w-bivolt", "em": "ponto_fonte" }
+    },
+    {
+      "id": "acionar-power",
+      "descricao": "Pressionar Ligar PC (Power) e confirmar o POST no monitor virtual",
+      "preRequisitos": ["ligar-fonte"],
+      "acaoEsperada": {
+        "tipo": "jump_power",
+        "peca": "cabo-painel-frontal",
+        "em": "ponto_f_panel_power"
+      }
+    },
+    {
+      "id": "configurar-bios-avancada",
+      "descricao": "No Setup BIOS (aba 4), ativar SATA AHCI, Intel VT-x, Perfil XMP 2666 MHz e Secure Boot UEFI",
+      "preRequisitos": ["acionar-power"],
+      "acaoEsperada": {
+        "tipo": "configurar_bios_avancada",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra \"Setup BIOS\" → aba 4 (Configuração Avançada), troque SATA de IDE para AHCI, ative VT-x, XMP e Secure Boot e clique em Aplicar."
+    },
+    {
+      "id": "aplicar-politica-seguranca",
+      "descricao": "Em Configuração do Sistema, aplicar perfil Usuário Padrão para aluno.lab, Firewall UFW e atualizações automáticas",
+      "preRequisitos": ["configurar-bios-avancada"],
+      "acaoEsperada": {
+        "tipo": "configurar_seguranca_sistema",
+        "peca": "monitor-virtual",
+        "em": "ponto_monitor"
+      },
+      "dica": "Abra \"Configuração do Sistema\" → aba 2 (Permissões e Segurança), defina aluno.lab como Usuário Padrão e ative Firewall UFW + Atualizações."
+    }
+  ],
+  "tempoReferenciaSeg": 420,
+  "cartoes": [
+    {
+      "tipo": "atencao",
+      "gatilhoPassoId": "configurar-bios-avancada",
+      "titulo": "AHCI × IDE em SSDs SATA (RN-CFG-01)",
+      "conteudo": "Deixar o controlador em modo IDE legado limita a taxa de transferência e desabilita o TRIM, acelerando o desgaste do SSD."
+    },
+    {
+      "tipo": "seguranca",
+      "gatilhoPassoId": "aplicar-politica-seguranca",
+      "titulo": "Princípio do Menor Privilégio (RN-CFG-03)",
+      "conteudo": "Em laboratórios escolares, a conta do estudante deve ser Usuário Padrão; apenas a conta técnica mantém privilégios administrativos (sudo)."
+    }
+  ],
+  "questoes": ["q-m09-01", "q-m09-02", "q-m09-03"]
+}

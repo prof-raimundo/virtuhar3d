@@ -1,20 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Cpu, HardDrive, Save, Volume2, X } from 'lucide-react';
-import type { EstadoBancada, PecaCatalogo } from '@virtuhar3d/rules';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Cpu,
+  HardDrive,
+  Save,
+  Sliders,
+  Volume2,
+  X,
+} from 'lucide-react';
+import type { EstadoBancada, PecaCatalogo, ResultadoRegra } from '@virtuhar3d/rules';
 import { emitAudioCue, type AudioCueType } from '../audio/biosAudio.js';
+
+export type BiosTab = 'hardware' | 'boot' | 'bipes' | 'avancado';
 
 interface BiosSetupModalProps {
   open: boolean;
+  abaInicial?: BiosTab;
   estado: EstadoBancada;
   catalogo: Record<string, PecaCatalogo>;
   audioMuted: boolean;
   ordemBootAtual: string[];
   onSaveBootOrder: (novaOrdem: string[]) => void;
+  onSaveAdvancedBios?: (config: {
+    modoSata: 'AHCI' | 'IDE';
+    virtualizacaoVtx: boolean;
+    perfilXmp: boolean;
+    secureBoot: boolean;
+  }) => ResultadoRegra;
   onEmitCaption: (caption: string) => void;
   onClose: () => void;
 }
-
-type BiosTab = 'hardware' | 'boot' | 'bipes';
 
 const GUIA_BIPES: Array<{
   cue: AudioCueType;
@@ -65,26 +83,41 @@ export function montarDispositivosBootPadrao(
 
 export function BiosSetupModal({
   open,
+  abaInicial = 'hardware',
   estado,
   catalogo,
   audioMuted,
   ordemBootAtual,
   onSaveBootOrder,
+  onSaveAdvancedBios,
   onEmitCaption,
   onClose,
 }: BiosSetupModalProps) {
-  const [aba, setAba] = useState<BiosTab>('hardware');
+  const [aba, setAba] = useState<BiosTab>(abaInicial);
   const [ordemLocal, setOrdemLocal] = useState<string[]>(ordemBootAtual);
   const [legendaBipeLocal, setLegendaBipeLocal] = useState<string | null>(null);
+  const [modoSata, setModoSata] = useState<'AHCI' | 'IDE'>(estado.biosAvancada?.modoSata ?? 'IDE');
+  const [virtualizacaoVtx, setVirtualizacaoVtx] = useState<boolean>(
+    estado.biosAvancada?.virtualizacaoVtx ?? false,
+  );
+  const [perfilXmp, setPerfilXmp] = useState<boolean>(estado.biosAvancada?.perfilXmp ?? false);
+  const [secureBoot, setSecureBoot] = useState<boolean>(estado.biosAvancada?.secureBoot ?? false);
+  const [feedbackAvancado, setFeedbackAvancado] = useState<ResultadoRegra | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
+      setAba(abaInicial);
       setOrdemLocal(ordemBootAtual);
       setLegendaBipeLocal(null);
+      setModoSata(estado.biosAvancada?.modoSata ?? 'IDE');
+      setVirtualizacaoVtx(estado.biosAvancada?.virtualizacaoVtx ?? false);
+      setPerfilXmp(estado.biosAvancada?.perfilXmp ?? false);
+      setSecureBoot(estado.biosAvancada?.secureBoot ?? false);
+      setFeedbackAvancado(null);
     }
     wasOpenRef.current = open;
-  }, [open, ordemBootAtual]);
+  }, [open, abaInicial, ordemBootAtual, estado.biosAvancada]);
 
   const hardwareDetectado = useMemo(() => {
     const instaladas = Object.values(estado.instaladas)
@@ -226,6 +259,22 @@ export function BiosSetupModal({
             <Volume2 className="h-4 w-4" aria-hidden="true" />
             <span>3. Guia de Bipes POST</span>
           </button>
+          {onSaveAdvancedBios && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={aba === 'avancado'}
+              onClick={() => setAba('avancado')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                aba === 'avancado'
+                  ? 'bg-sky-700 text-white'
+                  : 'border border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Sliders className="h-4 w-4" aria-hidden="true" />
+              <span>4. Configuração Avançada</span>
+            </button>
+          )}
         </div>
 
         {/* Conteúdo da aba ativa */}
@@ -341,12 +390,149 @@ export function BiosSetupModal({
               )}
             </section>
           )}
+
+          {aba === 'avancado' && onSaveAdvancedBios && (
+            <section
+              aria-label="Configuração avançada de firmware UEFI (AHCI, VT-x, XMP e Secure Boot)"
+              className="space-y-4"
+            >
+              <p className="text-sm text-slate-300">
+                Ajuste os parâmetros avançados do firmware UEFI para otimizar o SSD SATA III,
+                habilitar virtualização de hardware e proteger a inicialização do sistema:
+              </p>
+
+              {feedbackAvancado && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+                    feedbackAvancado.permitido
+                      ? 'border-emerald-700 bg-emerald-950/70 text-emerald-100'
+                      : 'border-red-700 bg-red-950/80 text-red-100'
+                  }`}
+                >
+                  {feedbackAvancado.permitido ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="font-semibold">{feedbackAvancado.mensagem}</p>
+                    {feedbackAvancado.comoCorrigir && (
+                      <p className="mt-0.5 text-xs opacity-90">
+                        Como corrigir: {feedbackAvancado.comoCorrigir}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+                <label
+                  htmlFor="bios-modo-sata"
+                  className="block text-sm font-semibold text-slate-100"
+                >
+                  Modo do Controlador SATA
+                </label>
+                <select
+                  id="bios-modo-sata"
+                  value={modoSata}
+                  onChange={(e) => setModoSata(e.target.value as 'AHCI' | 'IDE')}
+                  className="mt-2 min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                >
+                  <option value="IDE">IDE (Modo Legado — sem NCQ e sem TRIM)</option>
+                  <option value="AHCI">AHCI (Recomendado para SSD SATA III · NCQ + TRIM)</option>
+                </select>
+              </div>
+
+              <fieldset className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900 p-4">
+                <legend className="px-1 text-sm font-semibold text-sky-300">
+                  Recursos de Desempenho e Segurança UEFI
+                </legend>
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 hover:border-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={virtualizacaoVtx}
+                    onChange={(e) => setVirtualizacaoVtx(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-sky-500"
+                  />
+                  <span>
+                    <strong className="block font-semibold text-white">
+                      Intel VT-x (Virtualização de Hardware)
+                    </strong>
+                    <span className="text-xs text-slate-300">
+                      Habilita aceleração de hardware para máquinas virtuais (KVM / VirtualBox).
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 hover:border-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={perfilXmp}
+                    onChange={(e) => setPerfilXmp(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-sky-500"
+                  />
+                  <span>
+                    <strong className="block font-semibold text-white">
+                      Perfil XMP (DDR4-2666 MHz Nominal)
+                    </strong>
+                    <span className="text-xs text-slate-300">
+                      Aplica a frequência e latências nominais de fábrica dos módulos DDR4.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 hover:border-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={secureBoot}
+                    onChange={(e) => setSecureBoot(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-sky-500"
+                  />
+                  <span>
+                    <strong className="block font-semibold text-white">
+                      Secure Boot UEFI (Inicialização Segura)
+                    </strong>
+                    <span className="text-xs text-slate-300">
+                      Valida a assinatura criptográfica do carregador de boot contra rootkits.
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const res = onSaveAdvancedBios({
+                    modoSata,
+                    virtualizacaoVtx,
+                    perfilXmp,
+                    secureBoot,
+                  });
+                  setFeedbackAvancado(res);
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-sky-700 px-5 text-sm font-semibold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              >
+                <Sliders className="h-4 w-4" aria-hidden="true" />
+                <span>Aplicar Configuração Avançada</span>
+              </button>
+            </section>
+          )}
         </div>
 
         {/* Rodapé com ação Salvar e Sair (F10) */}
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-5 py-3.5">
           <span className="font-mono text-xs text-slate-300">
-            1º Boot: {ordemLocal[0] ?? 'Padrão'}
+            {aba === 'avancado'
+              ? `SATA: ${modoSata} · VT-x: ${virtualizacaoVtx ? 'ON' : 'OFF'} · XMP: ${perfilXmp ? 'ON' : 'OFF'} · Secure Boot: ${secureBoot ? 'ON' : 'OFF'}`
+              : `1º Boot: ${ordemLocal[0] ?? 'Padrão'}`}
           </span>
           <div className="flex items-center gap-2.5">
             <button
@@ -359,6 +545,19 @@ export function BiosSetupModal({
             <button
               type="button"
               onClick={() => {
+                if (aba === 'avancado' && onSaveAdvancedBios) {
+                  const res = onSaveAdvancedBios({
+                    modoSata,
+                    virtualizacaoVtx,
+                    perfilXmp,
+                    secureBoot,
+                  });
+                  setFeedbackAvancado(res);
+                  if (res.permitido) {
+                    onClose();
+                  }
+                  return;
+                }
                 onSaveBootOrder(ordemLocal);
                 onClose();
               }}

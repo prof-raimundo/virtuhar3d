@@ -2135,4 +2135,256 @@ describe('Motor de Regras — V1 US-13 / M02 (Montagem Completa no Gabinete)', (
     expect(bootFinal.resultado.permitido).toBe(true);
     expect(bootFinal.novoEstado.passosConcluidos).toHaveLength(5);
   });
+
+  it('valida trilha V3 (Configuração M09/M10: BIOS avançada AHCI/VT-x/XMP/Secure Boot, drivers 64-bit e segurança RN-CFG-01..03)', () => {
+    const missaoV3Fixture: MissaoDefinicao = {
+      id: 'M10',
+      titulo: 'Configuração de BIOS, Drivers e Segurança',
+      tempoReferenciaSeg: 480,
+      estadoInicial: {
+        esdColocada: true,
+        fonteLigada: true,
+        pastaTermicaAplicada: true,
+        espacadoresInstalados: true,
+        pecasInstaladas: [
+          { pecaId: 'placa-mae-lga1151', ponto: 'ponto_placa_mae' },
+          { pecaId: 'cpu-lga1151', ponto: 'ponto_soquete' },
+          { pecaId: 'cooler-1151', ponto: 'ponto_cooler' },
+          { pecaId: 'ram-ddr4', ponto: 'ponto_ram1' },
+          { pecaId: 'fonte-500w', ponto: 'ponto_fonte' },
+          { pecaId: 'cabo-24p', ponto: 'ponto_24pinos' },
+          { pecaId: 'cabo-eps', ponto: 'ponto_eps' },
+          { pecaId: 'cabo-hdmi', ponto: 'ponto_hdmi_placa' },
+        ],
+      },
+      passos: [
+        {
+          id: 'configurar-bios-avancada',
+          descricao: 'Configurar BIOS avançada',
+          preRequisitos: [],
+          acaoEsperada: {
+            tipo: 'configurar_bios_avancada',
+            peca: 'monitor-virtual',
+            em: 'ponto_monitor',
+          },
+        },
+        {
+          id: 'instalar-driver-chipset',
+          descricao: 'Instalar chipset',
+          preRequisitos: [],
+          acaoEsperada: {
+            tipo: 'instalar_driver',
+            peca: 'driver-chipset-intel-64',
+            em: 'ponto_monitor',
+          },
+        },
+        {
+          id: 'instalar-driver-gpu',
+          descricao: 'Instalar GPU',
+          preRequisitos: ['instalar-driver-chipset'],
+          acaoEsperada: {
+            tipo: 'instalar_driver',
+            peca: 'driver-gpu-gtx-64',
+            em: 'ponto_monitor',
+          },
+        },
+        {
+          id: 'configurar-permissoes-firewall',
+          descricao: 'Configurar segurança',
+          preRequisitos: ['instalar-driver-gpu'],
+          acaoEsperada: {
+            tipo: 'configurar_seguranca_sistema',
+            peca: 'monitor-virtual',
+            em: 'ponto_monitor',
+          },
+        },
+      ],
+    };
+
+    let estado = { ...criarEstadoInicial(missaoV3Fixture, 'guiado'), postExibido: true };
+
+    // 1. BIOS avançada: IDE legado recusado (RN-CFG-01) e recursos faltando recusados
+    const sataIde = executarAcaoBancada(
+      {
+        tipo: 'configurar_bios_avancada',
+        modoSata: 'IDE',
+        virtualizacaoVtx: true,
+        perfilXmp: true,
+        secureBoot: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(sataIde.resultado.permitido).toBe(false);
+    expect(sataIde.resultado.regraId).toBe('RN-CFG-01');
+    expect(sataIde.resultado.subcodigo).toBe('bios_sata_modo_legado');
+
+    const semVtx = executarAcaoBancada(
+      {
+        tipo: 'configurar_bios_avancada',
+        modoSata: 'AHCI',
+        virtualizacaoVtx: false,
+        perfilXmp: true,
+        secureBoot: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(semVtx.resultado.permitido).toBe(false);
+    expect(semVtx.resultado.subcodigo).toBe('bios_recursos_desativados');
+
+    const biosOk = executarAcaoBancada(
+      {
+        tipo: 'configurar_bios_avancada',
+        modoSata: 'AHCI',
+        virtualizacaoVtx: true,
+        perfilXmp: true,
+        secureBoot: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(biosOk.resultado.permitido).toBe(true);
+    estado = biosOk.novoEstado;
+
+    // 2. Drivers: recusa booster não oficial, recusa 32-bit, recusa GPU antes do chipset
+    const boosterRecusado = executarAcaoBancada(
+      {
+        tipo: 'instalar_driver',
+        driverId: 'driver-booster',
+        nome: 'Super Driver Booster',
+        dispositivo: 'chipset',
+        arquitetura: '64-bit',
+        oficial: false,
+        compativelHardware: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(boosterRecusado.resultado.permitido).toBe(false);
+    expect(boosterRecusado.resultado.subcodigo).toBe('driver_origem_insegura');
+
+    const drv32Recusado = executarAcaoBancada(
+      {
+        tipo: 'instalar_driver',
+        driverId: 'driver-gpu-32',
+        nome: 'Driver GPU 32-bit',
+        dispositivo: 'gpu',
+        arquitetura: '32-bit',
+        oficial: true,
+        compativelHardware: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(drv32Recusado.resultado.permitido).toBe(false);
+    expect(drv32Recusado.resultado.subcodigo).toBe('driver_incompativel');
+
+    const gpuAntesChipset = executarAcaoBancada(
+      {
+        tipo: 'instalar_driver',
+        driverId: 'driver-gpu-gtx-64',
+        nome: 'Driver Oficial GTX 64-bit',
+        dispositivo: 'gpu',
+        arquitetura: '64-bit',
+        oficial: true,
+        compativelHardware: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(gpuAntesChipset.resultado.permitido).toBe(false);
+    expect(gpuAntesChipset.resultado.subcodigo).toBe('pre_requisito');
+
+    // Instala chipset 64-bit e depois GPU 64-bit -> OK
+    estado = executarAcaoBancada(
+      {
+        tipo: 'instalar_driver',
+        driverId: 'driver-chipset-intel-64',
+        nome: 'Chipset Intel LGA1151',
+        dispositivo: 'chipset',
+        arquitetura: '64-bit',
+        oficial: true,
+        compativelHardware: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    ).novoEstado;
+    estado = executarAcaoBancada(
+      {
+        tipo: 'instalar_driver',
+        driverId: 'driver-gpu-gtx-64',
+        nome: 'Driver Oficial GTX 64-bit',
+        dispositivo: 'gpu',
+        arquitetura: '64-bit',
+        oficial: true,
+        compativelHardware: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    ).novoEstado;
+    expect(estado.driversInstalados).toEqual(['driver-chipset-intel-64', 'driver-gpu-gtx-64']);
+
+    // 3. Segurança do sistema: recusa aluno como administrador e recusa firewall desligado (RN-CFG-03)
+    const adminRecusado = executarAcaoBancada(
+      {
+        tipo: 'configurar_seguranca_sistema',
+        perfilUsuarioAluno: 'administrador',
+        firewallAtivo: true,
+        atualizacoesAutomaticas: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(adminRecusado.resultado.permitido).toBe(false);
+    expect(adminRecusado.resultado.subcodigo).toBe('privilegio_excessivo');
+
+    const semFirewall = executarAcaoBancada(
+      {
+        tipo: 'configurar_seguranca_sistema',
+        perfilUsuarioAluno: 'padrao',
+        firewallAtivo: false,
+        atualizacoesAutomaticas: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(semFirewall.resultado.permitido).toBe(false);
+    expect(semFirewall.resultado.subcodigo).toBe('firewall_desativado');
+
+    const segOk = executarAcaoBancada(
+      {
+        tipo: 'configurar_seguranca_sistema',
+        perfilUsuarioAluno: 'padrao',
+        firewallAtivo: true,
+        atualizacoesAutomaticas: true,
+      },
+      estado,
+      catalogoFixture,
+      regrasPadrao,
+      missaoV3Fixture,
+    );
+    expect(segOk.resultado.permitido).toBe(true);
+    expect(segOk.novoEstado.passosConcluidos).toHaveLength(4);
+  });
 });

@@ -511,6 +511,9 @@ export function registerMissoesSessoesRoutes(
     ) {
       candidatas.push('instalador-seguro');
     }
+    if (missao.versao === 'V3' && pontuacao.aprovado) {
+      candidatas.push('especialista-configuracao');
+    }
 
     for (const insigniaId of candidatas) {
       const existe = await authCtx.db.query<{ insignia_id: string }>(

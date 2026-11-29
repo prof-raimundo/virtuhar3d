@@ -379,6 +379,102 @@
       "explicacao": "Retornar a prioridade de boot para o SSD interno conclui o ciclo de instalação e evita reinicialização recorrente na mídia de instalação (RN-SO-02).",
       "regras": ["RN-SO-02"],
       "tags": ["RN-SO-02", "bios", "boot", "instalacao_so"]
+    },
+    {
+      "id": "q-m09-01",
+      "missao": "M09",
+      "nivel": "compreensao",
+      "enunciado": "Qual impacto ocorre quando o controlador SATA de uma placa-mãe com SSD fica configurado em modo IDE legado em vez de AHCI?",
+      "opcoes": [
+        "O SSD passa a operar sem suporte a NCQ e TRIM, perdendo desempenho e acelerando o desgaste das células flash",
+        "A placa de vídeo dedicada dobra a quantidade de memória VRAM",
+        "O cabo HDMI deixa de transmitir áudio e vídeo",
+        "A fonte ATX muda automaticamente de 115V para 230V"
+      ],
+      "correta": 0,
+      "explicacao": "O modo AHCI é obrigatório para extrair velocidade e ativar o comando TRIM em SSDs SATA III (RN-CFG-01).",
+      "regras": ["RN-CFG-01"],
+      "tags": ["RN-CFG-01", "ahci", "bios", "ssd"]
+    },
+    {
+      "id": "q-m09-02",
+      "missao": "M09",
+      "nivel": "aplicacao",
+      "enunciado": "Em um laboratório de programação, os alunos não conseguem executar máquinas virtuais 64-bit e a memória DDR4-2666 está rodando a 2133 MHz. Quais recursos da BIOS/UEFI corrigem ambos os problemas?",
+      "opcoes": [
+        "Desativar Secure Boot e ativar modo IDE",
+        "Ativar Virtualização de Hardware (Intel VT-x) e habilitar o Perfil XMP (2666 MHz)",
+        "Remover um dos dois pentes de memória RAM",
+        "Desconectar o cabo EPS 8 pinos da CPU"
+      ],
+      "correta": 1,
+      "explicacao": "Intel VT-x libera a virtualização acelerada por hardware e o perfil XMP aplica a frequência nominal de 2666 MHz da memória DDR4 (RN-CFG-01).",
+      "regras": ["RN-CFG-01"],
+      "tags": ["RN-CFG-01", "vtx", "xmp", "bios"]
+    },
+    {
+      "id": "q-m09-03",
+      "missao": "M09",
+      "nivel": "analise",
+      "enunciado": "Qual é a principal função do recurso Secure Boot no firmware UEFI durante a inicialização do computador?",
+      "opcoes": [
+        "Aumentar a rotação da ventoinha do cooler",
+        "Verificar a assinatura criptográfica do carregador de boot para impedir execução de rootkits e bootloaders adulterados",
+        "Formatar automaticamente o SSD a cada reinicialização",
+        "Substituir a pulseira antiestática durante a montagem"
+      ],
+      "correta": 1,
+      "explicacao": "O Secure Boot valida a cadeia de confiança do bootloader UEFI antes de carregar o kernel do sistema operacional.",
+      "regras": ["RN-CFG-01"],
+      "tags": ["secure_boot", "uefi", "seguranca"]
+    },
+    {
+      "id": "q-m10-01",
+      "missao": "M10",
+      "nivel": "aplicacao",
+      "enunciado": "Por que a instalação do driver oficial do Chipset deve preceder a instalação do driver da placa de vídeo dedicada após formatar a estação?",
+      "opcoes": [
+        "Porque o chipset configura corretamente o barramento PCIe e os controladores da placa-mãe para que a GPU e demais dispositivos sejam reconhecidos com estabilidade",
+        "Porque o driver do chipset substitui o sistema operacional",
+        "Porque sem o driver do chipset a chave 115V/230V não se move",
+        "A ordem de instalação de drivers nunca interfere no sistema"
+      ],
+      "correta": 0,
+      "explicacao": "O driver do chipset é a base de comunicação entre o SO e os barramentos da placa-mãe; instalá-lo primeiro evita conflitos de dispositivos (RN-CFG-02).",
+      "regras": ["RN-CFG-02"],
+      "tags": ["RN-CFG-02", "drivers", "chipset", "ordem"]
+    },
+    {
+      "id": "q-m10-02",
+      "missao": "M10",
+      "nivel": "analise",
+      "enunciado": "Em uma estação Kubuntu 64-bit, um técnico encontra três arquivos: (A) Driver Oficial 64-bit do fabricante, (B) Driver 32-bit antigo e (C) 'Super Driver Booster Free' de site desconhecido. Qual escolher?",
+      "opcoes": [
+        "Instalar o pacote (C) porque promete baixar tudo automaticamente",
+        "Instalar o driver (B) de 32-bit por ser menor",
+        "Instalar exclusivamente o driver (A) oficial 64-bit compatível com o hardware",
+        "Instalar os três juntos para garantir redundância"
+      ],
+      "correta": 2,
+      "explicacao": "Drivers 32-bit são incompatíveis com o kernel 64-bit e 'driver boosters' não oficiais trazem risco de adware e instabilidade (RN-CFG-02).",
+      "regras": ["RN-CFG-02"],
+      "tags": ["RN-CFG-02", "drivers", "arquitetura", "seguranca"]
+    },
+    {
+      "id": "q-m10-03",
+      "missao": "M10",
+      "nivel": "integracao",
+      "enunciado": "Qual conjunto de medidas implementa corretamente o Princípio do Menor Privilégio e a proteção de rede em estações de um laboratório escolar?",
+      "opcoes": [
+        "Conceder privilégio Administrador (sudo) a todos os alunos e desativar o firewall",
+        "Manter a conta aluno.lab como Usuário Padrão, ativar o Firewall UFW e manter Atualizações Automáticas de Segurança habilitadas",
+        "Remover a senha da conta técnica e desinstalar o navegador",
+        "Bloquear apenas a resolução de tela do monitor"
+      ],
+      "correta": 1,
+      "explicacao": "Conta padrão para usuários finais, firewall ativo e atualizações de segurança são pilares da configuração segura de estações (RN-CFG-03).",
+      "regras": ["RN-CFG-03"],
+      "tags": ["RN-CFG-03", "permissoes", "firewall", "seguranca"]
     }
   ]
 }

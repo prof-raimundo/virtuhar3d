@@ -546,4 +546,86 @@ test.describe.serial('VIRTUHAR3D — E2E MVP e Auditoria WCAG AA', () => {
     await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
     await expect(page.getByRole('heading', { name: /Relatório da Sessão — M08/ })).toBeVisible();
   });
+
+  test('V3 (Trilha de Configuração): Professor libera M09/M10, aluno executa BIOS Avançada (M09) e Drivers 64-bit + Segurança (M10) com WCAG AA', async ({
+    page,
+  }) => {
+    // 1. Professor libera M09 e M10 para a turma 2º Info A
+    await loginAs(page, 'prof.raimundo', 'Prof@Virtuhar2026');
+    await page.getByRole('button', { name: /M09:/i }).click();
+    await expect(page.getByRole('button', { name: /M09: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: /M10:/i }).click();
+    await expect(page.getByRole('button', { name: /M10: Liberada/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    // 2. Aluno abre M09 e valida BIOS Avançada (RN-CFG-01) + Política de Segurança (RN-CFG-03)
+    await loginAs(page, 'aluno.teste', 'Aluno@Virtuhar2026');
+    await page.locator('article', { hasText: 'M09' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M09 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    await page.getByRole('button', { name: /Fonte: Desligada \(0\)/i }).click();
+    await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
+
+    await page.getByRole('button', { name: 'Abrir Setup BIOS (Avançado)', exact: true }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal BIOS Avançada M09');
+
+    // Tenta aplicar mantendo modo IDE -> deve ser bloqueado por RN-CFG-01
+    await page.getByRole('button', { name: 'Aplicar Configuração Avançada' }).click();
+    await expect(page.getByText(/Modo SATA IDE \(Legado\)/i).first()).toBeVisible();
+
+    // Ajusta para AHCI + VT-x + XMP + Secure Boot e salva (F10)
+    await page.getByLabel('Modo do Controlador SATA').selectOption('AHCI');
+    await page.getByLabel(/Intel VT-x/i).check();
+    await page.getByLabel(/Perfil XMP/i).check();
+    await page.getByLabel(/Secure Boot UEFI/i).check();
+    await page.getByRole('button', { name: /Salvar e Sair \(F10\)/i }).click();
+
+    // Volta à trilha e conclui M10 (Drivers 64-bit + Segurança + Relatório)
+    await page.getByRole('button', { name: 'Trilha' }).click();
+    await page.locator('article', { hasText: 'M10' }).getByRole('button').click();
+    await expect(page.getByRole('heading', { name: /M10 —/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Bancada 3D' }).click();
+    await page.waitForFunction(() => Boolean(window.__VIRTUHAR3D_TEST__?.enabled));
+
+    await page.getByRole('button', { name: /Fonte: Desligada \(0\)/i }).click();
+    await page.getByRole('button', { name: /Ligar PC \(Power\)/i }).click();
+    await expect(
+      page.getByRole('button', { name: 'Configuração do Sistema', exact: true }),
+    ).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Abrir Configuração do Sistema', exact: true }).click();
+    await assertNoSeriousA11yViolations(page, 'Modal Configuração do Sistema M10');
+
+    // Distrator não oficial bloqueado por RN-CFG-02
+    await page.getByRole('button', { name: /Instalar Auto Driver Booster Pro Free/i }).click();
+    await expect(page.getByText(/Driver recusado:/i).first()).toBeVisible();
+
+    // Instala Chipset 64-bit e depois GPU 64-bit
+    await page
+      .getByRole('button', { name: /Instalar Driver Oficial Chipset Intel LGA1151/i })
+      .click();
+    await page
+      .getByRole('button', { name: /Instalar Driver Oficial Placa de Vídeo GTX PCIe/i })
+      .click();
+
+    // Aba 2: Permissões e Segurança -> bloqueio RN-CFG-03 com Administrador, depois aplica Usuário Padrão + UFW + Atualizações
+    await page.getByRole('tab', { name: /2\. Permissões e Segurança/i }).click();
+    await page.getByRole('button', { name: 'Aplicar Política de Segurança' }).click();
+    await expect(page.getByText(/Princípio do Menor Privilégio violado/i).first()).toBeVisible();
+
+    await page.locator('#perfil-usuario-aluno').selectOption('padrao');
+    await page.getByLabel(/Firewall UFW/i).check();
+    await page.getByLabel(/Atualizações Automáticas de Segurança/i).check();
+    await page.getByRole('button', { name: 'Aplicar Política de Segurança' }).click();
+    await expect(page.getByText(/Segurança aplicada:/i).first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Fechar Configuração do Sistema/i }).click();
+
+    await expect(page.getByRole('button', { name: 'Concluir Missão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir Missão' }).click();
+    await page.getByRole('button', { name: 'Finalizar e ver relatório' }).click();
+    await expect(page.getByRole('heading', { name: /Relatório da Sessão — M10/ })).toBeVisible();
+  });
 });

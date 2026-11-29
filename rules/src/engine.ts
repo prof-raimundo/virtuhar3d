@@ -105,6 +105,18 @@ export function criarEstadoInicial(
     soInstalado: null,
     softwaresInstalados: [],
     softwaresRemovidos: [],
+    biosAvancada: {
+      modoSata: 'IDE',
+      virtualizacaoVtx: false,
+      perfilXmp: false,
+      secureBoot: false,
+    },
+    driversInstalados: [],
+    segurancaSistema: {
+      perfilUsuarioAluno: 'administrador',
+      firewallAtivo: false,
+      atualizacoesAutomaticas: false,
+    },
   };
 }
 
@@ -1866,6 +1878,246 @@ export function executarAcaoBancada(
         resultado: {
           permitido: true,
           mensagem: `Programa indesejado "${acao.nome}" desinstalado de forma limpa.`,
+        },
+      };
+    }
+
+    case 'configurar_bios_avancada': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de ajustar a configuração avançada da BIOS.',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'configurar_bios_avancada');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      if (acao.modoSata !== 'AHCI') {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, 'bios:sata_ide'),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-01',
+            subcodigo: 'bios_sata_modo_legado',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              'Modo SATA IDE (Legado) reduz o desempenho e desabilita o comando TRIM no SSD SATA III.',
+            comoCorrigir:
+              'Altere o modo do controlador SATA para AHCI na aba 4 (Configuração Avançada) da BIOS.',
+          },
+        };
+      }
+
+      const faltantes: string[] = [];
+      if (!acao.virtualizacaoVtx) {
+        faltantes.push('Virtualização de Hardware (Intel VT-x)');
+      }
+      if (!acao.perfilXmp) {
+        faltantes.push('Perfil XMP (DDR4 2666 MHz)');
+      }
+      if (!acao.secureBoot) {
+        faltantes.push('Secure Boot UEFI');
+      }
+      if (faltantes.length > 0) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-01',
+            subcodigo: 'bios_recursos_desativados',
+            tipoErro: 'ordem',
+            mensagem: `Configuração avançada da BIOS incompleta — faltou ativar: ${faltantes.join(', ')}.`,
+            comoCorrigir:
+              'Ative AHCI, Intel VT-x, XMP 2666 MHz e Secure Boot na aba 4 da BIOS e salve (F10).',
+          },
+        };
+      }
+
+      const comBiosAvancada: EstadoBancada = {
+        ...estado,
+        biosAvancada: {
+          modoSata: acao.modoSata,
+          virtualizacaoVtx: acao.virtualizacaoVtx,
+          perfilXmp: acao.perfilXmp,
+          secureBoot: acao.secureBoot,
+        },
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comBiosAvancada,
+        missao,
+        'configurar_bios_avancada',
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            'Configuração avançada da BIOS aplicada: SATA AHCI, Intel VT-x, XMP 2666 MHz e Secure Boot ativos.',
+        },
+      };
+    }
+
+    case 'instalar_driver': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Ligue o computador e conclua o POST antes de instalar drivers.',
+            comoCorrigir: 'Acione a fonte (I) e Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      if (!acao.oficial) {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, acao.driverId),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-02',
+            subcodigo: 'driver_origem_insegura',
+            tipoErro: 'compatibilidade',
+            mensagem: `Driver recusado: "${acao.nome}" vem de pacote não oficial ("driver booster" de terceiros) com risco de instabilidade e adware.`,
+            comoCorrigir:
+              'Instale apenas o driver oficial assinado do fabricante ou repositório homologado da placa-mãe/GPU.',
+          },
+        };
+      }
+
+      if (acao.arquitetura !== '64-bit' || !acao.compativelHardware) {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, acao.driverId),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-02',
+            subcodigo: 'driver_incompativel',
+            tipoErro: 'compatibilidade',
+            mensagem: `Driver incompatível: "${acao.nome}" (${acao.arquitetura}) não corresponde ao sistema 64-bit e ao hardware instalado.`,
+            comoCorrigir:
+              'Verifique o modelo exato do componente e selecione o driver oficial 64-bit compatível.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'instalar_driver', acao.driverId);
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      const atuais = estado.driversInstalados ?? [];
+      const atualizados = atuais.includes(acao.driverId) ? atuais : [...atuais, acao.driverId];
+      const comDriver: EstadoBancada = {
+        ...estado,
+        driversInstalados: atualizados,
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comDriver,
+        missao,
+        'instalar_driver',
+        acao.driverId,
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem: `Driver oficial "${acao.nome}" (${acao.arquitetura}) instalado e dispositivo operacional.`,
+        },
+      };
+    }
+
+    case 'configurar_seguranca_sistema': {
+      if (!estado.postExibido) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'ORDEM',
+            subcodigo: 'pre_requisito',
+            tipoErro: 'ordem',
+            mensagem: 'Conclua o POST antes de aplicar políticas de segurança do sistema.',
+            comoCorrigir: 'Ligue a fonte (I) e pressione Ligar PC (Power) primeiro.',
+          },
+        };
+      }
+
+      const preReq = validarPreRequisitosMissao(estado, missao, 'configurar_seguranca_sistema');
+      if (preReq) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: preReq,
+        };
+      }
+
+      if (acao.perfilUsuarioAluno !== 'padrao') {
+        return {
+          novoEstado: registrarErroCompatibilidade(estado, 'seguranca:privilegio'),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-03',
+            subcodigo: 'privilegio_excessivo',
+            tipoErro: 'compatibilidade',
+            mensagem:
+              'Princípio do Menor Privilégio violado: a conta "aluno.lab" não pode permanecer como Administrador (sudo/root).',
+            comoCorrigir:
+              'Altere o perfil da conta "aluno.lab" para "Usuário Padrão" mantendo privilégios administrativos apenas para o técnico.',
+          },
+        };
+      }
+
+      if (!acao.firewallAtivo || !acao.atualizacoesAutomaticas) {
+        return {
+          novoEstado: registrarErroOrdem(estado),
+          resultado: {
+            permitido: false,
+            regraId: 'RN-CFG-03',
+            subcodigo: 'firewall_desativado',
+            tipoErro: 'ordem',
+            mensagem:
+              'Política de segurança incompleta: ative o Firewall UFW e as Atualizações Automáticas de Segurança.',
+            comoCorrigir:
+              'Marque Firewall UFW ativo e Atualizações Automáticas antes de aplicar as configurações.',
+          },
+        };
+      }
+
+      const comSeguranca: EstadoBancada = {
+        ...estado,
+        segurancaSistema: {
+          perfilUsuarioAluno: acao.perfilUsuarioAluno,
+          firewallAtivo: acao.firewallAtivo,
+          atualizacoesAutomaticas: acao.atualizacoesAutomaticas,
+        },
+      };
+      const novoEstado = registrarPassoSeAplicavel(
+        comSeguranca,
+        missao,
+        'configurar_seguranca_sistema',
+      );
+      return {
+        novoEstado,
+        resultado: {
+          permitido: true,
+          mensagem:
+            'Segurança aplicada: conta aluno.lab definida como Usuário Padrão, Firewall UFW e atualizações automáticas ativos.',
         },
       };
     }

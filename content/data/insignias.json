@@ -42,6 +42,13 @@
       "descricao": "Concluiu missão da trilha de Instalação (V2) respeitando licenças oficiais, backup prévio e particionamento GPT.",
       "criterio": "trilha_instalacao_aprovada",
       "textoAlternativo": "Ícone de disco rígido com selo verde indicando instalação segura de software e sistema operacional."
+    },
+    {
+      "id": "especialista-configuracao",
+      "nome": "Especialista em Configuração",
+      "descricao": "Concluiu missão da trilha V3 configurando BIOS avançada (AHCI/VT-x/XMP/Secure Boot), drivers oficiais 64-bit e segurança do sistema.",
+      "criterio": "trilha_configuracao_v3_aprovada",
+      "textoAlternativo": "Engrenagem azul e escudo verde simbolizando domínio de configuração de firmware, drivers e segurança."
     }
   ]
 }

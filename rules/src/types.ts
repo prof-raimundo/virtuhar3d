@@ -214,7 +214,10 @@ export interface PassoMissaoDefinicao {
       | 'particionar_disco'
       | 'instalar_so'
       | 'instalar_software'
-      | 'desinstalar_software';
+      | 'desinstalar_software'
+      | 'configurar_bios_avancada'
+      | 'instalar_driver'
+      | 'configurar_seguranca_sistema';
     peca: string;
     em: string;
   };
@@ -264,6 +267,18 @@ export interface EstadoBancada {
   soInstalado?: string | null;
   softwaresInstalados?: string[];
   softwaresRemovidos?: string[];
+  biosAvancada?: {
+    modoSata: 'AHCI' | 'IDE';
+    virtualizacaoVtx: boolean;
+    perfilXmp: boolean;
+    secureBoot: boolean;
+  };
+  driversInstalados?: string[];
+  segurancaSistema?: {
+    perfilUsuarioAluno: 'padrao' | 'administrador';
+    firewallAtivo: boolean;
+    atualizacoesAutomaticas: boolean;
+  };
 }
 
 export type TipoErroRegra = 'compatibilidade' | 'ordem' | 'esd' | 'energia' | 'montagem';
@@ -311,7 +326,13 @@ export type SubcodigoRegra =
   | 'particoes_obrigatorias_ausentes'
   | 'origem_software_nao_confiavel'
   | 'software_nao_instalado'
-  | 'so_nao_instalado';
+  | 'so_nao_instalado'
+  | 'bios_sata_modo_legado'
+  | 'bios_recursos_desativados'
+  | 'driver_incompativel'
+  | 'driver_origem_insegura'
+  | 'privilegio_excessivo'
+  | 'firewall_desativado';
 
 export interface ResultadoRegra {
   permitido: boolean;
@@ -350,6 +371,28 @@ export type AcaoBancada =
   | { tipo: 'instalar_so'; sistema: string; usuario: string; fuso: string }
   | { tipo: 'instalar_software'; pacoteId: string; nome: string; origem: OrigemSoftware }
   | { tipo: 'desinstalar_software'; pacoteId: string; nome: string }
+  | {
+      tipo: 'configurar_bios_avancada';
+      modoSata: 'AHCI' | 'IDE';
+      virtualizacaoVtx: boolean;
+      perfilXmp: boolean;
+      secureBoot: boolean;
+    }
+  | {
+      tipo: 'instalar_driver';
+      driverId: string;
+      nome: string;
+      dispositivo: 'chipset' | 'gpu' | 'audio';
+      arquitetura: '64-bit' | '32-bit';
+      oficial: boolean;
+      compativelHardware: boolean;
+    }
+  | {
+      tipo: 'configurar_seguranca_sistema';
+      perfilUsuarioAluno: 'padrao' | 'administrador';
+      firewallAtivo: boolean;
+      atualizacoesAutomaticas: boolean;
+    }
   | { tipo: 'usar_dica'; passoId?: string };
 
 export interface RelatorioPontuacao {

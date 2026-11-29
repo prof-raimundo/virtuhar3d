@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [3.0.0-alpha] - V3 — Trilha de Configuração (BIOS Avançada, Drivers Oficiais 64-bit e Segurança: M09 e M10)
+
+### Adicionado
+
+- **Novas missões V3 do Documento 1 §14 e Documento 13 §2** com 6 novas questões graduadas (`content/data/questoes.json`, total 30 questões) e nova insígnia `especialista-configuracao` (`content/data/insignias.json`, total 7 insígnias):
+  - **M09 (`m09-bios-seguranca-desempenho.json`, trilha `configuracao`)**: configuração avançada do firmware UEFI — troca de SATA IDE legado para **AHCI**, habilitação de **Intel VT-x**, **Perfil XMP DDR4-2666 MHz** e **Secure Boot UEFI** (`RN-CFG-01`), seguida de política de menor privilégio e proteção do sistema (`RN-CFG-03`).
+  - **M10 (`m10-drivers-permissoes-sistema.json`, trilha `configuracao`)**: instalação de drivers oficiais 64-bit na ordem técnica (**Chipset Intel LGA1151** → **Placa de Vídeo GTX PCIe**) recusando atualizadores não oficiais ("Driver Booster") e drivers 32-bit incompatíveis (`RN-CFG-02`), seguida da restrição da conta `aluno.lab` para Usuário Padrão com **Firewall UFW** e **Atualizações Automáticas** (`RN-CFG-03`).
+- **Interface acessível V3**: aba **4. Configuração Avançada** no `BiosSetupModal.tsx`, novo modal `ConfiguracaoSistemaModal.tsx` (Gerenciador de Drivers e Permissões/Segurança), banner contextual e clique no monitor 3D em `BancadaWorkspace.tsx`, além de telas dinâmicas de status V3 em `monitorTexture.ts`.
+- **Regras puras V3 em `@virtuhar3d/rules`**: ações `configurar_bios_avancada`, `instalar_driver` e `configurar_seguranca_sistema`, concessão automática da insígnia `especialista-configuracao` na API, cobertura unitária e fluxo E2E + WCAG 2.1 AA para `M09` e `M10`.
+
 ## [2.0.0-alpha] - V2 — Trilha de Instalação (Software e Sistema Operacional: M07 e M08)
 
 ### Adicionado
